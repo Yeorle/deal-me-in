@@ -46,10 +46,11 @@ On the **Control Panel**, click **New Tournament** and fill in:
 - **Structure** — which blind schedule to use.
 - **Number of tables** and **Max players / table** — used to check you have enough seats. A warning appears if you've selected more players than seats.
 - **Auto-Balance Tables** — when on, the app rebalances tables (and pauses the clock) when they become uneven by 2+ players.
-- **Auto-Merge Tables** — when on, the app collapses a table once the remaining players fit on fewer tables.
+- **Auto-Merge Tables** — when on, the app collapses a table once the remaining players fit on fewer tables. The clock pauses.
+- **Shuffle Final Table** — when on, the app pauses the clock and draws new seats for everyone once the remaining players fit on one table. This is **on** unless you switch it off.
 - **Entry fee** — the amount each player pays to enter, in your chosen currency. A player's earnings for the tournament are their prize minus this fee, so a player who doesn't cash ends up negative. Leave it at 0 for a free game.
 - **Prize distribution** — add a payout amount per finishing place. Empty places are ignored.
-- **Select players** — tick everyone playing (use Select All / Deselect All).
+- **Select players** — everyone on your roster starts selected. Click a player who is **not** playing to remove them, or use Deselect All and pick the players yourself.
 
 Click **Create Tournament**. Players start **unassigned** — they aren't seated yet.
 
@@ -60,7 +61,7 @@ Click **Create Tournament**. Players start **unassigned** — they aren't seated
 Open **Players** on the running tournament card (the *Manage Players* panel of the main control window).
 
 - Click **Randomize** to seat all unassigned players across tables automatically.
-- Or **drag** an unassigned player onto any empty seat to place them manually.
+- Once there are tables, you can also **drag** an unassigned player onto an empty seat, for example after bringing someone back. The first seating always uses **Randomize**.
 - Use the **search box** to find a specific player.
 
 The clock **cannot be started until every player is seated** — a reminder appears if players are still unassigned.
@@ -112,7 +113,7 @@ Then choose:
 - **Archive without results** — just files the tournament away with no per-player results (it will show an empty results page in History).
 - **Cancel** — keeps the tournament running; nothing is saved.
 
-> Running several tournaments at once? Others appear under **Other Running Tournaments** with a **Switch to** button. Tournaments are saved automatically and restored (paused) if you close and reopen the app.
+> You can have several tournaments open, but **only one clock runs at a time**. The others are paused and appear under **Other Running Tournaments** with a **Switch to** button. Switching, or creating a new tournament, pauses the current one. Tournaments are saved automatically and restored (paused) if you close and reopen the app.
 
 ---
 
@@ -153,6 +154,9 @@ Changes apply immediately to every open window.
 ### Backing up your data
 
 - **Export all data** saves a single `.dmibak` file containing all players, tournaments, structures, results, settings and photos.
-- **Import backup** restores a backup file. Everything currently in the app is replaced; a safety backup of the pre-import data is saved to the `backups` folder inside the app's data directory first.
+- **Import backup** restores a backup file. Everything currently in the app is replaced; a safety backup of the pre-import data is saved first, to the `backups` folder inside the app's data folder:
+  - Linux: `~/.config/deal-me-in/`
+  - macOS: `~/Library/Application Support/deal-me-in/`
+  - Windows: `%APPDATA%\deal-me-in\`
 
 Backups contain player names, emails and photos unencrypted — store them accordingly.

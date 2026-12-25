@@ -24,7 +24,7 @@ The processes communicate only through the IPC bridge in `electron/preload.ts`, 
 
 `tournamentManager` (instantiated at the bottom of `electron/tournament.ts`) holds the entire live tournament — levels, tables, seats, busted players, timer interval. The renderer is a thin view: it calls IPC methods to mutate state and re-renders from `timer-update` broadcasts. **Do not mirror tournament state in the renderer**; always read it from `window.api.getTournamentState()` (initial fetch) or the `timer-update` broadcast payload.
 
-Multiple `BrowserWindow`s (main control panel, projector, structure editor) can be open simultaneously. Windows that display tournament state must be registered via `tournamentManager.addWindow(win)` so they receive broadcasts (the structure-editor window is deliberately *not* registered — it doesn't render tournament state). `broadcastState()` is called after every mutation and also persists state to SQLite via `save()`. `addWindow()` also sends an immediate `timer-update` so newly opened windows render correctly without an explicit fetch.
+Multiple `BrowserWindow`s (main control panel, projector, structure editor) can be open simultaneously. Windows that display tournament state must be registered via `tournamentManager.addWindow(win)` so they receive broadcasts (the structure-editor window is deliberately *not* registered — it doesn't render tournament state). `broadcastState()` is called after every mutation and also persists state to SQLite via `save()`. `addWindow()` also sends an immediate `timer-update`, but a new page is not listening yet when it goes out: every view must still fetch `getTournamentState()` when it mounts.
 
 ### Tournament persistence and resume
 
@@ -43,7 +43,7 @@ When a tournament is finalized, one row per player is written to `TournamentResu
 How the engine knows each player's place and playtime:
 - **Elimination order + time** — `bustPlayer()` records `elapsedTime` into the `bustElapsed` map (keyed by player id) and appends to `bustedPlayers[]`; `unbustPlayer()` reverses both. The append order of `bustedPlayers[]` is the finishing order (first out = last place); `bustElapsed[id]` is that player's playtime.
 - **Survivors** — players still seated (or unassigned) at finalize time take the top places. The engine can't know their relative order, so `getStandings()` returns them pre-ordered by seating and the operator reorders them in `FinalizeStandingsModal`; `finalize(orderedSurvivorIds)` applies that order. Survivors' playtime is the full `elapsedTime`.
-- **Earnings are never stored** — `earnings = prize − entry_fee` is always computed in the renderer.
+- **Earnings are never stored** — `earnings = prize − entry_fee` is computed on read: per row in the renderer, totals per currency in `getPlayerProfile()`.
 
 `entryFee` and `bustElapsed` are part of the persisted `state` JSON (round-tripped through `getStateForSave()` / `applySavedRow()`), so a finalize works correctly even after an app restart.
 
@@ -57,7 +57,7 @@ How the engine knows each player's place and playtime:
 
 `electron/db.ts` opens `better-sqlite3` at `app.getPath('userData')/poker_manager.db` (`main.ts` points `userData` at a separate `deal-me-in-dev` folder when the app is not packaged, or at `DEAL_ME_IN_DATA_DIR` if set, and allows only one running copy per folder) in WAL mode (with `foreign_keys = ON`) and creates: `Players`, `Structures`, `Tournaments`, `TournamentResults`, `Settings`. On first run it seeds 10 default players and 2 default structures. **`better-sqlite3` is a native module and is marked `external` in `vite.config.ts`** — do not try to bundle it.
 
-`migrateSchema()` runs on every startup and is the only migration mechanism for *table columns* — it adds missing columns (`Players.is_deleted`, `Tournaments.entry_fee/currency/structure_id/structure_name`) idempotently via `PRAGMA table_info`. Add new columns there too; SQLite can't change a column's constraints in place, so don't rely on the `CREATE TABLE` body for existing DBs. (The `state` JSON column is *not* migrated this way — see `/edit-tournament-state`.)
+`migrateSchema()` runs on every startup and is the only migration mechanism for *table columns* — it adds missing columns (`Players.is_deleted`, `Tournaments.entry_fee/currency/structure_id/structure_name`) idempotently via `PRAGMA table_info`. **A new column or table must also be added to the backup code, or its data is silently lost in every export: follow `/change-db-schema`.** Add new columns to `migrateSchema()` too; SQLite can't change a column's constraints in place, so don't rely on the `CREATE TABLE` body for existing DBs. (The `state` JSON column is *not* migrated this way — see `/edit-tournament-state`.)
 
 - **`Tournaments`** snapshots `entry_fee`, `currency`, and `structure_name` at creation so historical money/labels stay correct if settings or structures change later.
 - **`TournamentResults`** is the per-player result table (FK to `Tournaments` cascades on delete; FK to `Players` does **not**). See "Per-player results" above.
@@ -69,7 +69,16 @@ Player photos are not stored in SQLite; `db:add-player` / `db:update-player` cop
 
 ### Backup export/import
 
-`electron/backup.ts` implements the Settings-page backup feature: a `.dmibak` zip containing `manifest.json` (format id + version), `data.json` (dump of all five tables, primary keys preserved) and the `photos/` / `projector/` media files. The DB stores absolute media paths in three places (`Players.photo_path`, embedded players inside `Tournaments.state`, `backgroundImage`/`logoPath` in the `projectorTheme` setting); export rewrites them archive-relative, import rewrites them back under the destination `userData`. Export reads via `getAllRowsForExport()`, which deliberately does **not** filter `is_deleted` — soft-deleted rows must round-trip or result joins break. Import is full-replace: validate the whole archive before any write, save a safety backup to `userData/backups/pre-import-<ts>.dmibak`, extract media (entry names sanitized against zip-slip), swap all rows in one transaction (`replaceAllData()`), then `main.ts` pauses the timer, rehydrates the singleton via `tournamentManager.reloadFromDb()` (which nulls the tournament id *first* so no save() can hit a freshly imported row) and reloads every window. **Do not switch this to `app.relaunch()`** — it strands dev against a dead vite server (vite-plugin-electron exits with the electron process) and is a no-op from an AppImage's unmounted squashfs. If you add a media-path field or a new table, update `relativizeDump`/`absolutizeDump`/`validateDump` and bump/handle `BACKUP_FORMAT_VERSION` accordingly (older versions must always import; newer ones are rejected). The path/dump logic is pure and covered by `tests/backup.test.ts`. Full design: `docs/PRD-data-import-export.md`.
+`electron/backup.ts` implements the Settings-page backup feature: a `.dmibak` zip containing `manifest.json` (format id + version), `data.json` (dump of all five tables, primary keys preserved) and the `photos/` / `projector/` media files. The DB stores absolute media paths in three places (`Players.photo_path`, embedded players inside `Tournaments.state`, `backgroundImage`/`logoPath` in the `projectorTheme` setting); export rewrites them archive-relative, import rewrites them back under the destination `userData`. Export reads via `getAllRowsForExport()`, which deliberately does **not** filter `is_deleted` — soft-deleted rows must round-trip or result joins break. Import is full-replace, and the order protects data:
+
+1. `main.ts` pauses the timer, so no tick can save over imported rows.
+2. `importAllData()` validates the whole archive before any write.
+3. It saves a safety backup to `userData/backups/pre-import-<ts>.dmibak`.
+4. It swaps all rows in one transaction (`replaceAllData()`).
+5. Only then does it extract media (entry names sanitized against zip-slip), so a failed import cannot overwrite existing photos. A failure here throws `MediaExtractionError`: the new data is already in place and the app must still reload.
+6. `main.ts` rehydrates the singleton via `tournamentManager.reloadFromDb()` (which nulls the tournament id *first* so no save() can hit a freshly imported row) and reloads every window.
+
+**Do not switch this to `app.relaunch()`** — it strands dev against a dead vite server (vite-plugin-electron exits with the electron process) and is a no-op from an AppImage's unmounted squashfs. For any new column, table or media path, follow `/change-db-schema`. Older backups must always import; newer format versions are rejected. The path/dump logic is pure and covered by `tests/backup.test.ts`. Full design: `docs/PRD-data-import-export.md`.
 
 ### Structure data shape (watch the units)
 
@@ -101,6 +110,11 @@ Domain methods (use `window.api.*`, defined in `electron/preload.ts`):
 | `getStandings`                              | `tournament:get-standings`           | provisional finalize standings |
 | `finalizeTournament`                        | `tournament:finalize`                | writes `TournamentResults` + archives |
 | `randomizeSeating`                          | `tournament:randomize-seating`       |                      |
+| `seatPlayer`                                | `tournament:seat-player`             | seats an unassigned player on a free seat |
+| `getRunningTournaments / switchTournament`  | `tournament:get-running-tournaments` / `tournament:switch` | switching saves and pauses the current one; the target starts paused |
+| `getSettings / setSetting`                  | `db:get-settings` / `db:set-setting` | `setSetting` broadcasts `settings-update` to every window |
+| `importProjectorImage`                      | `projector:import-image`             | copies an image into `userData/projector` |
+| `getPathForFile`                            | none (runs in the preload)           | path of a file picked in an `<input type="file">` |
 | `bustPlayer / unbustPlayer`                 | `tournament:bust-player` / `unbust-player` | triggers `checkTableHealth`; records/clears `bustElapsed`; both handle unassigned players |
 | `stopTournament`                            | `tournament:stop`                    | archives + resets (no results); invoke so the renderer can await the archive |
 | `setTimeLeft / nextLevel / previousLevel`   | `tournament:set-time-left` / `next-level` / `previous-level` | fire-and-forget `send`-backed controls |
@@ -117,7 +131,7 @@ Renderer subscribes to `timer-update` (full `TournamentState` snapshot) and `str
 
 ### Type duplication caveat
 
-`Player`, `Seat`, `Table`, `SeatMove`, and the tournament state shape are declared in **both** `electron/tournament.ts` and `src/types.d.ts` (they cannot share a file across the process boundary in this Vite setup). When changing a shape, update both sides.
+`Player`, `Seat`, `Table`, `Level`, `Prize`, `StandingRow`, `SeatLocation`, `SeatMove`, and the tournament state shape are declared in **both** `electron/tournament.ts` and `src/types.d.ts`. Until they move into one shared file (nothing technical prevents that), change both sides.
 
 ### Prize places may have gaps
 
@@ -136,5 +150,6 @@ When a player busts, their seat is cleared (`seat.player = null`) and the `Playe
 When the relevant scenario comes up, invoke these skills with `/<skill-name>`:
 
 - `/add-ipc-channel` — checklist for plumbing a new IPC method through `db.ts` / `tournament.ts` → `main.ts` → `preload.ts` → `types.d.ts` → renderer.
-- `/edit-tournament-state` — checklist for adding or changing a field on `TournamentState`, including persistence (`save`/`load`) and the dual type declarations.
+- `/edit-tournament-state` — checklist for adding or changing a field on `TournamentState`, including saving and restoring it and the dual type declarations.
+- `/change-db-schema` — every place a new column or table must be added, including the backup code.
 - `/tournament-results` — the results/history/profile reporting model: where `TournamentResults` data comes from, the finalize/standings flow, and the soft-delete / currency-snapshot / derived-earnings rules.

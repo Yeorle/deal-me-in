@@ -4,8 +4,8 @@ Deal me in is an Electron desktop app for running live poker tournaments: a blin
 timer, table seating with automatic balancing/merging, player and structure management,
 prize pools, per-player results history, and a full-screen projector display.
 
-This document describes how the system is put together. For the current list of known
-defects and debt, see [ISSUES.md](./ISSUES.md). For contributor conventions and
+This document describes how the system is put together. [ISSUES.md](./ISSUES.md) is
+the log of past audits, not a current list of defects. For contributor conventions and
 gotchas, see [CLAUDE.md](../CLAUDE.md).
 
 ## Contents
@@ -99,7 +99,7 @@ renderers are disposable views*.
 Key consequences:
 
 - **Renderers never mirror tournament state.** They fetch it once on mount (`window.api.getTournamentState()`) and then re-render from each `timer-update` broadcast, which carries the *entire* `TournamentState` snapshot.
-- **Every mutation broadcasts and persists.** `broadcastState()` calls `save()` (write the state JSON to SQLite) and then pushes the snapshot to every registered window. A newly registered window immediately receives one snapshot from `addWindow()`, so it renders correctly without an explicit fetch.
+- **Every mutation broadcasts and persists.** `broadcastState()` calls `save()` (write the state JSON to SQLite) and then pushes the snapshot to every registered window. `addWindow()` also sends one snapshot right away, but a new page is not listening yet, so the fetch on mount is what makes a new window render.
 - **Windows must be registered.** `tournamentManager.addWindow(win)` subscribes a window to broadcasts and auto-unsubscribes on `closed`. The main and projector windows are registered; the structure editor is intentionally not (it only edits DB rows and never shows live state).
 - **`HashRouter` is mandatory** because production loads the bundle via `file://`, where path-based routing cannot work.
 
@@ -247,11 +247,11 @@ Design rules that everything else depends on:
 
 - **Snapshots over joins for money/labels.** `Tournaments` copies `entry_fee`, `currency`, and `structure_name` at creation time, and `TournamentResults` copies `entry_fee` per row — so history stays correct when settings or structures change or get deleted later.
 - **`TournamentResults` is the canonical reporting source.** History and profile pages query it (via `getTournamentResults` / `getPlayerProfile` with their aggregate SQL); nothing re-derives results from the `state` JSON.
-- **Earnings are never stored.** `earnings = prize − entry_fee` is always computed at render time.
+- **Earnings are never stored.** `earnings = prize − entry_fee` is computed on read: per row in the renderer, totals per currency in `getPlayerProfile()`.
 - **Soft delete.** `deletePlayer()` sets `is_deleted = 1`, blanks `name` (legacy `NOT NULL`), nulls the PII columns, deletes the photo file, and scrubs the player from every tournament's `state` JSON snapshot. `getPlayers()` filters deleted rows and `getPlayerProfile()` returns `null` for them; result joins keep them, rendered as `???` (`common.deletedPlayer`).
 - **State snapshots are PII-sanitized.** `getStateForSave()` persists only `id`/`name`/`nickname`/`photo_path` per player — never `email`.
 - **Units gotcha.** `Structures.data` stores level `duration` in **minutes**; the `tournament:create` handler multiplies by 60 once, and everything downstream (engine, timer, state JSON) is in **seconds**.
-- **`state` JSON round-trip.** `getStateForSave()` / `applySavedRow()` define exactly which engine fields persist (including `entryFee` and `bustElapsed`, so finalize survives an app restart). `applySavedRow` applies `??`-defaults for fields added after old rows were written.
+- **`state` JSON round-trip.** `getStateForSave()` / `applySavedRow()` define exactly which engine fields persist (including `entryFee` and `bustElapsed`, so finalize survives an app restart). `applySavedRow` checks the type of every field and falls back to a default, for rows written by older versions or damaged ones.
 
 ## Tournament lifecycle
 
@@ -302,7 +302,7 @@ projector, t(), formatCurrency(), set* }` via `useSettings()`.
 
 - **i18n**: `translations.ts` holds flat `en`/`fr` dictionaries; `TranslationKey` is derived from the `en` object so `t()` is fully typed. `{placeholders}` are interpolated by `translate()`.
 - **Accent theming**: `applyAccent()` writes an accent palette onto CSS custom properties consumed by the Tailwind semantic tokens.
-- **Currency**: the *app* currency setting formats live views via `formatCurrency`; archived pages must use `formatCurrencyWith(amount, tournament.currency, language)` with the snapshot instead.
+- **Currency**: the *app* currency setting applies to new tournaments (`formatCurrency`, used by the creator). Anything about an existing tournament, live or archived, must use its own snapshot: `formatCurrencyWith(amount, tournament.currency, language)`.
 - **Projector theme**: stored as a JSON blob under the `projectorTheme` key, hardened by `parseProjectorTheme` (hex-color and range validation) so a corrupt value can never break the projector window.
 
 ## Media and assets
@@ -328,4 +328,4 @@ Sound cues are bundled mp3s in `src/assets/sounds/`, played only in the primary 
 - `npm run build` — `tsc` (typecheck only, app) → `tsc -p tsconfig.node.json --noEmit` (Vite configs) → `vite build` (renderer to `dist/`, main/preload to `dist-electron/` via `vite-plugin-electron`) → `electron-builder` (config in `electron-builder.json5`; artifacts under `release/<version>/`, git-ignored).
 - `npm run lint` — ESLint over the repo with `--max-warnings 0`.
 - **`better-sqlite3` is a native module**: it is declared `external` in the main-process Rollup options (`vite.config.ts`) and loaded from `node_modules` at runtime. Since version 13 it ships ready-made Node-API binaries that work in both Node and Electron, so nothing is compiled on install or when packaging (`npmRebuild` is off), and the tests can use real SQLite. Do not try to bundle it.
-- The two TypeScript "projects" (`tsconfig.json` includes both `src/` and `electron/`; `tsconfig.node.json` covers the Vite config files) are why type declarations are duplicated across the process boundary — when changing a shared shape, update **both** `electron/tournament.ts` and `src/types.d.ts` (the `/edit-tournament-state` skill enforces this).
+- `tsconfig.json` type-checks `src/`, `electron/` and `tests/` together; `tsconfig.node.json` covers the Vite and Vitest config files. Shared shapes are still declared twice, in `electron/tournament.ts` and `src/types.d.ts`: change both until they move into one shared file.
