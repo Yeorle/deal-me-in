@@ -1,94 +1,21 @@
 import { app, BrowserWindow, powerSaveBlocker } from 'electron';
+import type {
+    Level,
+    Player,
+    Prize,
+    Seat,
+    SeatLocation,
+    SeatMove,
+    SoundCue,
+    StandingRow,
+    Table,
+    TournamentState,
+} from '../shared/types';
 
 // Engine logs mention player names, so like the SQL logging in db.ts they are
 // dev-only.
 function devLog(...args: unknown[]) {
     if (!app?.isPackaged) console.log(...args);
-}
-
-export interface Level {
-    smallBlind: number;
-    bigBlind: number;
-    ante?: number;
-    duration: number; // in seconds
-    isBreak?: boolean;
-}
-
-export interface Player {
-    id?: number;
-    name: string;
-    nickname?: string;
-    email?: string;
-    total_winnings?: number;
-    photo_path?: string;
-}
-
-export type SeatLocation = { kind: 'unassigned' } | { kind: 'seat'; tableNumber: number; seatNumber: number };
-
-export type SeatMoveReason = 'random' | 'manual' | 'merge' | 'balance' | 'final-table';
-
-export interface SeatMove {
-    playerName: string;
-    from: SeatLocation;
-    to: SeatLocation;
-    reason: SeatMoveReason;
-}
-
-export interface Prize {
-    place: number;
-    amount: number;
-}
-
-export interface StandingRow {
-    place: number;
-    playerId: number;
-    name: string;
-    photoPath?: string | null;
-    playtimeSec: number;
-    prize: number;
-    isSurvivor: boolean; // true = still seated at finalize time (operator orders these)
-}
-
-export interface Seat {
-    seatNumber: number;
-    player: Player | null; // null if empty seat
-}
-
-export interface Table {
-    tableNumber: number;
-    seats: Seat[];
-}
-
-export interface TournamentState {
-    id?: number;
-    currentLevelIndex: number;
-    timeLeftInLevel: number; // in seconds
-    isPaused: boolean;
-    playersRemaining: number;
-    totalEntries: number;
-    currentLevel?: Level;
-    nextLevel?: Level;
-    levels: Level[];
-    tables: Table[];
-    unassignedPlayers: Player[];
-    bustedPlayers: Player[];
-    isActive: boolean;
-    name?: string;
-    autoBalance?: boolean;
-    autoMerge?: boolean;
-    shuffleFinalTable?: boolean;
-    startingChips?: number;
-    timeUntilNextBreak?: number | null;
-    elapsedTime: number; // total seconds the tournament has been running
-    prizes: Prize[];
-    entryFee?: number;
-    // Currency snapshot taken at tournament creation — live money displays
-    // must use it, not the current settings currency (which can change
-    // mid-tournament and would mislabel the prize panel/projector).
-    currency?: string;
-    // The last attempt to write this state to the database failed: whatever happened
-    // since the last good save would be lost if the app closed now.
-    saveFailed: boolean;
 }
 
 import {
@@ -495,7 +422,7 @@ export class TournamentManager {
         this.primaryWindow = window;
     }
 
-    private emitSoundCue(cue: 'level-warning' | 'level-start' | 'break-start' | 'eliminate') {
+    private emitSoundCue(cue: SoundCue) {
         // Prefer the designated primary window; fall back to any live window so
         // a cue is never silently dropped if the main window was re-created.
         const target =

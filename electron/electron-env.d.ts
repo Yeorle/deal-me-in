@@ -21,4 +21,4 @@ declare namespace NodeJS {
     }
 }
 
-// Renderer-side typings for `window.ipcRenderer` and `window.api` live in `src/types.d.ts`.
+// Renderer-side typings for `window.ipcRenderer` and `window.api` live in `src/window.d.ts`.

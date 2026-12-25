@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import Database from 'better-sqlite3';
-import type { TournamentState } from '../../src/types';
+import type { TournamentState } from '../../shared/types';
 
 // Plays a short tournament in the real app, through the real interface. It covers
 // what the unit tests cannot see: startup, the preload bridge, IPC, SQLite and the

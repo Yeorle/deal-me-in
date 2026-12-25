@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useSettings } from '../i18n/useSettings';
 import { accentPalettes } from '../i18n/accents';
-import { AccentName, CurrencyCode, Language } from '../types';
+import { AccentName, CurrencyCode, Language } from '../../shared/types';
 import ConfirmationModal from './ConfirmationModal';
 
 type BackupStatus = { kind: 'success' | 'error' | 'reloading'; text: string } | null;

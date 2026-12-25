@@ -34,7 +34,7 @@ money, so regressions there are the expensive kind.
 - [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) — how the system fits together
   (process model, IPC bridge, persistence, seating algorithms).
 - [CLAUDE.md](./CLAUDE.md) — a dense contributor's map of conventions and
-  gotchas (dual type declarations, structure duration units, prize-place gaps,
+  gotchas (structure duration units, prize-place gaps,
   …). Written for AI coding assistants but just as useful for humans.
 
 Two rules worth knowing before your first change:
@@ -42,9 +42,9 @@ Two rules worth knowing before your first change:
 - **Tournament state lives in the main process.** The renderer never holds the
   source of truth — it calls IPC methods and re-renders from `timer-update`
   broadcasts.
-- **Shared shapes are declared twice** — in `electron/tournament.ts` and
-  `src/types.d.ts`. If you change `Player`, `Table`, `TournamentState`, etc.,
-  update both sides.
+- **The two processes are separate** — `electron/` has no browser globals and `src/` no
+  Node access. Types both of them use live in `shared/types.ts`; neither may import from
+  the other.
 
 ## Reporting bugs
 

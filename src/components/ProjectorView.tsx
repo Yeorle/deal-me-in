@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { TournamentState, Level, Prize } from '../types';
+import { TournamentState, Level, Prize } from '../../shared/types';
 import { formatEuropeanTime, formatHMS, formatCurrencyWith } from '../utils/format';
 import { placeLabel } from '../utils/place';
 import { mediaUrl } from '../utils/media';

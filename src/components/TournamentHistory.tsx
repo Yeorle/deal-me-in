@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArchivedTournament } from '../types';
+import { ArchivedTournament } from '../../shared/types';
 import { useSettings } from '../i18n/useSettings';
 import { formatEuropeanDateTime, formatCurrencyWith } from '../utils/format';
 import ConfirmationModal from './ConfirmationModal';

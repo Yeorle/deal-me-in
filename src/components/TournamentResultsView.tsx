@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { TournamentResultsData } from '../types';
+import { TournamentResultsData } from '../../shared/types';
 import { useSettings } from '../i18n/useSettings';
 import { formatEuropeanDateTime, formatCurrencyWith, formatDuration } from '../utils/format';
 import { placeLabel } from '../utils/place';

@@ -23,7 +23,8 @@ import {
     getTournamentResults,
     getPlayerProfile,
 } from './db';
-import { tournamentManager, Player, MAX_PLAYERS_PER_TABLE } from './tournament';
+import { tournamentManager, MAX_PLAYERS_PER_TABLE } from './tournament';
+import type { Player } from '../shared/types';
 import { exportAllData, importAllData, MediaExtractionError } from './backup';
 import { chooseProjectorDisplay } from './display';
 import { MEDIA_FOLDERS, deleteMedia } from './media';

@@ -11,7 +11,7 @@ A new column has to be added in all of these places:
 2. **`electron/db.ts`, `migrateSchema()`**: an `ALTER TABLE ... ADD COLUMN` guarded by `hasColumn`, for existing databases. SQLite cannot change existing constraints this way. Create an index on a new column *after* `migrateSchema()` has run, or existing databases will fail to open.
 3. **`electron/db.ts`, export and import**: the `*ExportRow` type, the `SELECT` in `getAllRowsForExport()` and the `INSERT` in `replaceAllData()`.
 4. **`electron/backup.ts`, `validateDump()`**: read the column, with a default for backups made before it existed. Older backups must always import.
-5. **The queries and types that use it** (`src/types.d.ts` for the renderer).
+5. **The queries and types that use it** (`shared/types.ts`).
 
 A new table also needs its place in the delete and insert order of `replaceAllData()` (children are deleted first and inserted last), and in `DataDumpRows` and `validateDump()`. If an older app could not read the new backup correctly, raise `BACKUP_FORMAT_VERSION`.
 

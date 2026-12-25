@@ -1,6 +1,6 @@
 ---
 name: edit-tournament-state
-description: Use when adding, removing, or changing a field on TournamentState (the shape broadcast to all windows via `timer-update`). Forces you to update both the main-process and renderer type declarations and to handle the persistence/restore round-trip, which is easy to forget.
+description: Use when adding, removing, or changing a field on TournamentState (the shape broadcast to all windows via `timer-update`). Covers the persistence/restore round-trip, which is easy to forget.
 ---
 
 # Editing the tournament state shape
@@ -10,13 +10,13 @@ description: Use when adding, removing, or changing a field on TournamentState (
 ## Files that must move together
 
 1. **`electron/tournament.ts`**
-   - The `TournamentState` interface and `getState()`.
+   - `getState()`.
    - For a field that is stored and not derived:
      - a private property on `TournamentManager`, set in `initialize()`;
      - `getStateForSave()`, or it is lost on restart;
      - `applySavedState()`, which restores it;
      - `clearInMemory()`, or it leaks into the next tournament. `reset()`, `finalize()` and `reloadFromDb()` all use it.
-2. **`src/types.d.ts`**: the same change to the renderer's `TournamentState`, and any new shape.
+2. **`shared/types.ts`**: the `TournamentState` interface, and any new shape.
 3. **`src/components/`**: `ControlPanel.tsx` and `ProjectorView.tsx` each copy the snapshot into their own `TimerState`; update both. `ManagePlayersPanel` gets its data as props.
 4. **If the operator chooses the value**: `TournamentCreator.tsx`, and the `tournament:create` handler in `main.ts`, which validates it and calls `initialize()`.
 

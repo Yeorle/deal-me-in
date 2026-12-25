@@ -1,4 +1,4 @@
-import { AccentName } from '../types';
+import { AccentName } from '../../shared/types';
 
 export interface AccentPalette {
     50: string;

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Player, Prize, Structure } from '../types';
+import { CreateTournamentConfig, Player, Prize, Structure } from '../../shared/types';
 import { useSettings } from '../i18n/useSettings';
 import { blurOnWheel } from '../utils/blurOnWheel';
 import { placeLabel } from '../utils/place';
@@ -7,18 +7,7 @@ import { currencySymbol } from '../utils/format';
 
 interface TournamentCreatorProps {
     onClose: () => void;
-    onSave: (config: {
-        structureId: number;
-        playerIds: number[];
-        tableCount: number;
-        maxPlayersPerTable: number;
-        name: string;
-        autoBalance: boolean;
-        autoMerge: boolean;
-        shuffleFinalTable: boolean;
-        prizes: Prize[];
-        entryFee: number;
-    }) => Promise<void>;
+    onSave: (config: CreateTournamentConfig) => Promise<void>;
 }
 
 const TournamentCreator: React.FC<TournamentCreatorProps> = ({ onClose, onSave }) => {
