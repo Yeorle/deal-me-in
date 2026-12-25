@@ -205,8 +205,8 @@ describe('manifest', () => {
     });
 
     it('rejects a foreign or missing format id', () => {
-        expect(() => validateManifest(null)).toThrow(/not a Deal Me In backup/);
-        expect(() => validateManifest({ format: 'other', formatVersion: 1 })).toThrow(/not a Deal Me In backup/);
+        expect(() => validateManifest(null)).toThrow(/not a Deal me in backup/);
+        expect(() => validateManifest({ format: 'other', formatVersion: 1 })).toThrow(/not a Deal me in backup/);
     });
 
     it('rejects a newer formatVersion but accepts older ones', () => {
@@ -460,7 +460,7 @@ describe('exportAllData / importAllData round-trip', () => {
     it('rejects a non-backup file without touching the database', () => {
         const bogus = path.join(srcDir, 'not-a-backup.dmibak');
         fs.writeFileSync(bogus, 'this is not a zip');
-        expect(() => importAllData(bogus)).toThrow(/could not be read/);
+        expect(() => importAllData(bogus)).toThrow(/not a Deal me in backup/);
         expect(replaceAllData).not.toHaveBeenCalled();
     });
 
@@ -503,7 +503,7 @@ describe('exportAllData / importAllData round-trip', () => {
         // during extraction — a disk-level failure after the DB transaction.
         fs.writeFileSync(path.join(dstDir, 'projector'), 'not a directory');
 
-        expect(() => importAllData(archivePath)).toThrow(/media file/);
+        expect(() => importAllData(archivePath)).toThrow(/could not be restored/);
         // The DB swap must have committed before the failure, which is why the
         // caller has to rehydrate rather than resume the previous singleton.
         expect(replaceAllData).toHaveBeenCalledTimes(1);
@@ -532,7 +532,7 @@ describe('exportAllData / importAllData round-trip', () => {
         zip.writeZip(archivePath);
         declareSize(archivePath, 'photos/111-aaa.jpg', 0);
 
-        expect(() => importAllData(archivePath)).toThrow(/media file/);
+        expect(() => importAllData(archivePath)).toThrow(/could not be restored/);
         expect(fs.existsSync(path.join(dstDir, 'photos', '111-aaa.jpg'))).toBe(false);
     });
 

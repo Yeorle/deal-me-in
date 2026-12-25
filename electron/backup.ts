@@ -12,6 +12,7 @@ import {
     TournamentResultExportRow,
     SettingExportRow,
 } from './db';
+import { UserError } from './texts';
 
 // Full-data backup archive (.dmibak — a plain zip):
 //   manifest.json   format id/version, app version, export date, row counts
@@ -38,6 +39,10 @@ const MAX_TOTAL_UNCOMPRESSED_BYTES = 1024 * 1024 * 1024;
 
 // Zip compression method: no compression.
 const STORED = 0;
+
+// Only a damaged or hand-made file gets here, so the detail is for whoever looks into it
+// and not translated.
+const damaged = (detail: string) => new UserError('backup.damaged', { detail });
 
 export interface BackupManifest {
     format: string;
@@ -207,13 +212,13 @@ export function buildManifest(dump: DataDumpRows, appVersion: string): BackupMan
 export function validateManifest(json: unknown): BackupManifest {
     const m = json as Partial<BackupManifest> | null;
     if (!m || typeof m !== 'object' || m.format !== BACKUP_FORMAT) {
-        throw new Error('This file is not a Deal Me In backup.');
+        throw new UserError('backup.notABackup');
     }
     if (typeof m.formatVersion !== 'number' || !Number.isInteger(m.formatVersion) || m.formatVersion < 1) {
-        throw new Error('This backup has an invalid format version.');
+        throw damaged('invalid format version');
     }
     if (m.formatVersion > BACKUP_FORMAT_VERSION) {
-        throw new Error('This backup was created by a newer version of the app. Update the app, then import again.');
+        throw new UserError('backup.newer');
     }
     return m as BackupManifest;
 }
@@ -242,7 +247,7 @@ function strOrNull(v: unknown): string | null {
 
 function reqId(v: unknown, table: string): number {
     if (typeof v !== 'number' || !Number.isInteger(v)) {
-        throw new Error(`Invalid backup: a row in "${table}" has a missing or invalid id.`);
+        throw damaged(`a row in "${table}" has a missing or invalid id`);
     }
     return v;
 }
@@ -264,11 +269,11 @@ function isJsonObject(json: string | null): boolean {
 export function validateDump(json: unknown): DataDumpRows {
     const d = json as Record<string, unknown> | null;
     if (!d || typeof d !== 'object' || Array.isArray(d)) {
-        throw new Error('Invalid backup: data.json is not an object.');
+        throw damaged('data.json is not an object');
     }
     for (const key of ['players', 'structures', 'tournaments', 'tournamentResults', 'settings'] as const) {
         if (!Array.isArray(d[key])) {
-            throw new Error(`Invalid backup: data.json is missing the "${key}" table.`);
+            throw damaged(`data.json is missing the "${key}" table`);
         }
     }
     const players = (d.players as Raw[]).map((p): PlayerExportRow => ({
@@ -320,7 +325,7 @@ export function validateDump(json: unknown): DataDumpRows {
     }));
     const settings = (d.settings as Raw[]).map((s): SettingExportRow => {
         if (typeof s.key !== 'string' || !s.key) {
-            throw new Error('Invalid backup: a settings row has no key.');
+            throw damaged('a settings row has no key');
         }
         return { key: s.key, value: str(s.value, '') };
     });
@@ -336,7 +341,7 @@ export function validateReferentialIntegrity(dump: DataDumpRows): void {
         const seen = new Set<number>();
         for (const r of rows) {
             if (seen.has(r.id)) {
-                throw new Error(`Invalid backup: duplicate id ${r.id} in "${table}".`);
+                throw damaged(`duplicate id ${r.id} in "${table}"`);
             }
             seen.add(r.id);
         }
@@ -349,7 +354,7 @@ export function validateReferentialIntegrity(dump: DataDumpRows): void {
     const seenKeys = new Set<string>();
     for (const s of dump.settings) {
         if (seenKeys.has(s.key)) {
-            throw new Error(`Invalid backup: duplicate settings key "${s.key}".`);
+            throw damaged(`duplicate settings key "${s.key}"`);
         }
         seenKeys.add(s.key);
     }
@@ -359,14 +364,14 @@ export function validateReferentialIntegrity(dump: DataDumpRows): void {
     const seenPairs = new Set<string>();
     for (const r of dump.tournamentResults) {
         if (!tournamentIds.has(r.tournament_id)) {
-            throw new Error(`Invalid backup: a result references missing tournament ${r.tournament_id}.`);
+            throw damaged(`a result references missing tournament ${r.tournament_id}`);
         }
         if (!playerIds.has(r.player_id)) {
-            throw new Error(`Invalid backup: a result references missing player ${r.player_id}.`);
+            throw damaged(`a result references missing player ${r.player_id}`);
         }
         const pair = `${r.tournament_id}:${r.player_id}`;
         if (seenPairs.has(pair)) {
-            throw new Error('Invalid backup: duplicate result rows for the same tournament and player.');
+            throw damaged('duplicate result rows for the same tournament and player');
         }
         seenPairs.add(pair);
     }
@@ -420,7 +425,7 @@ export function exportAllData(targetFilePath: string, userDataDir?: string): voi
         } catch {
             // best-effort cleanup
         }
-        throw new Error(`The backup could not be saved: ${e instanceof Error ? e.message : String(e)}`, { cause: e });
+        throw new UserError('backup.notSaved', { detail: e instanceof Error ? e.message : String(e) }, { cause: e });
     }
 }
 
@@ -431,7 +436,7 @@ function readArchive(filePath: string): { zip: AdmZip; dump: DataDumpRows } {
     try {
         zip = new AdmZip(filePath);
     } catch {
-        throw new Error('This file could not be read as a backup archive.');
+        throw new UserError('backup.notABackup');
     }
     // Reject an archive that would decompress to an unreasonable size BEFORE
     // reading any entry (AdmZip loads the whole file up front and getData()
@@ -440,11 +445,11 @@ function readArchive(filePath: string): { zip: AdmZip; dump: DataDumpRows } {
     for (const entry of zip.getEntries()) {
         const size = entry.header.size;
         if (size > MAX_ENTRY_UNCOMPRESSED_BYTES) {
-            throw new Error('Invalid backup: the archive contains an unexpectedly large entry.');
+            throw damaged('the archive contains an unexpectedly large entry');
         }
         totalUncompressed += size;
         if (totalUncompressed > MAX_TOTAL_UNCOMPRESSED_BYTES) {
-            throw new Error('Invalid backup: the archive is larger than 1 GB. Use smaller player photos.');
+            throw new UserError('backup.tooLarge');
         }
     }
     validateManifest(parseJsonEntry(zip, 'manifest.json'));
@@ -453,31 +458,32 @@ function readArchive(filePath: string): { zip: AdmZip; dump: DataDumpRows } {
     return { zip, dump };
 }
 
-// Thrown when media files could not be extracted AFTER the DB swap already
-// committed. The caller must not resume the previously loaded in-memory
-// tournament state in this case — doing so would let the next tick's save()
-// overwrite the freshly imported rows. The singleton must be rehydrated from
-// the imported DB instead.
-export class MediaExtractionError extends Error {
-    readonly dbCommitted = true;
-    constructor(failedEntries: string[], safetyBackupPath: string) {
-        super(
-            `The database was imported, but ${failedEntries.length} media file(s) could not be ` +
-                `restored (${failedEntries.join(', ')}). Your previous data was saved to ${safetyBackupPath}.`,
-        );
-        this.name = 'MediaExtractionError';
+// The data was replaced, but images could not be written afterwards. The caller must load
+// the imported data as after any other import: going on with the tournament in memory would
+// overwrite it.
+export class MediaExtractionError extends UserError {
+    constructor(
+        failedEntries: string[],
+        readonly safetyBackupPath: string,
+    ) {
+        const shown = failedEntries.slice(0, 5).join(', ');
+        super('backup.missingImages', {
+            n: failedEntries.length,
+            files: failedEntries.length > 5 ? `${shown}, …` : shown,
+            path: safetyBackupPath,
+        });
     }
 }
 
 function parseJsonEntry(zip: AdmZip, entryName: string): unknown {
     const entry = zip.getEntry(entryName);
     if (!entry) {
-        throw new Error(`This file is not a Deal Me In backup (missing ${entryName}).`);
+        throw new UserError('backup.notABackup');
     }
     try {
         return JSON.parse(entry.getData().toString('utf-8'));
     } catch {
-        throw new Error(`Invalid backup: ${entryName} is not valid JSON.`);
+        throw damaged(`${entryName} is not valid JSON`);
     }
 }
 

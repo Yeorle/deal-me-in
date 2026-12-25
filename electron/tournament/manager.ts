@@ -12,6 +12,7 @@ import {
     type TournamentRow,
 } from '../db';
 import { Clock, timeUntilNextBreak } from './clock';
+import { UserError } from '../texts';
 import { closeIfUnneeded, emptyTables, openTablesForWaiting, seatAt, seatEveryone, tidyTables } from './seating';
 import { readSnapshot, toSnapshot } from './snapshot';
 import { bringBack, eliminate, rankPlayers } from './standings';
@@ -75,7 +76,7 @@ export class TournamentManager {
         const row = getTournamentById(id);
         if (row?.status !== 'running') throw new Error(`Tournament ${id} is not running`);
         const saved = readSnapshot(row);
-        if (!saved) throw new Error(`The saved state of tournament ${id} cannot be read`);
+        if (!saved) throw new UserError('tournament.unreadable');
 
         this.pauseTimer();
         this.saveBeforeLeaving();
@@ -137,7 +138,7 @@ export class TournamentManager {
         this.persist();
         if (this.saveFailed) {
             this.broadcastState();
-            throw new Error('The current tournament could not be saved');
+            throw new UserError('tournament.notSaved');
         }
     }
 

@@ -1,6 +1,7 @@
 import type { Database } from 'better-sqlite3';
 import path from 'node:path';
 import fs from 'node:fs';
+import { UserError } from '../texts';
 import { removeEmails } from './saved-state';
 
 // Each entry takes the database from one version to the next; the version is the number
@@ -16,7 +17,7 @@ const MIGRATIONS: ((db: Database) => void)[] = [baseline];
 export function migrate(db: Database, backupDir: string | null, migrations = MIGRATIONS) {
     const version = db.pragma('user_version', { simple: true }) as number;
     if (version > migrations.length) {
-        throw new Error('This data was saved by a newer version of Deal me in. Please update the app.');
+        throw new UserError('startup.newerData');
     }
     if (version === migrations.length) return;
 
@@ -39,11 +40,7 @@ function copyDatabase(db: Database, backupDir: string, version: number) {
         } catch {
             // The message below matters more than a leftover file.
         }
-        throw new Error(
-            'Before updating your data, the app keeps a copy of it, and that copy could not be made. ' +
-                `Please check that there is free disk space and that this folder can be written to:\n${backupDir}`,
-            { cause: e },
-        );
+        throw new UserError('startup.noCopy', { folder: backupDir }, { cause: e });
     }
 }
 

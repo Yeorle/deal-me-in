@@ -9,6 +9,7 @@ import {
     getStructure,
     getTournamentResults,
 } from '../db';
+import { UserError } from '../texts';
 import { MAX_PLAYERS_PER_TABLE, tournamentManager } from '../tournament';
 
 // Wrong numbers here would end up in the results or make the seating loop forever, so
@@ -37,7 +38,7 @@ export function toLevels(structure: Structure): Level[] {
     try {
         levels = JSON.parse(structure.data) as Level[];
     } catch {
-        throw new Error('The levels of this structure cannot be read. Save it again in the editor.');
+        throw new UserError('structure.unreadable');
     }
     if (!Array.isArray(levels) || levels.length === 0) throw new Error('This structure has no levels');
     return levels.map((level) => ({ ...level, duration: level.duration * 60 }));
@@ -54,7 +55,7 @@ export const tournamentHandlers = {
     createTournament(config) {
         checkConfig(config);
         const structure = getStructure(config.structureId);
-        if (!structure) throw new Error('Structure not found');
+        if (!structure) throw new UserError('structure.missing');
         tournamentManager.initialize(
             {
                 name: config.name,

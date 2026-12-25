@@ -3,8 +3,9 @@ import path from 'node:path';
 import { closeDB, initDB } from './db';
 import { registerHandlers } from './ipc';
 import { registerMediaScheme, serveMedia } from './media';
+import { setTextLanguage, text } from './texts';
 import { tournamentManager } from './tournament';
-import { askEditorBeforeQuitting, installAppMenu, showControlPanel } from './windows';
+import { applyLanguage, askEditorBeforeQuitting, showControlPanel } from './windows';
 
 // Development gets its own data folder, so `npm run dev` can never open, migrate
 // or overwrite the installed app's database. DEAL_ME_IN_DATA_DIR picks any other
@@ -46,8 +47,9 @@ app.whenReady()
         // app.quit() above is asynchronous: never touch the database from a second copy.
         if (!mayStart) return;
 
+        setTextLanguage(app.getLocale()); // in case the database, with the settings, does not open
         initDB();
-        installAppMenu();
+        applyLanguage();
         serveMedia();
         registerHandlers();
         showControlPanel();
@@ -58,6 +60,6 @@ app.whenReady()
         // For example a damaged or locked database. Without this the app would just not
         // appear.
         console.error('Startup failed:', e);
-        dialog.showErrorBox('Deal me in failed to start', e instanceof Error ? e.message : String(e));
+        dialog.showErrorBox(text('startup.failed'), e instanceof Error ? e.message : String(e));
         app.quit();
     });

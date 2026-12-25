@@ -2,7 +2,7 @@ import type { Handlers } from '.';
 import type { SettingKey } from '../../shared/types';
 import { getSettings, setSetting } from '../db';
 import { deleteMedia, importMedia } from '../media';
-import { broadcast } from '../windows';
+import { applyLanguage, broadcast } from '../windows';
 
 // The settings the page may change. The database also holds some of the app's own.
 const EDITABLE: Record<SettingKey, true> = {
@@ -29,6 +29,7 @@ export const settingsHandlers = {
         if (!(key in EDITABLE) || typeof value !== 'string') throw new Error(`Invalid setting: ${key}`);
         const previousTheme = getSettings().projectorTheme;
         setSetting(key, value);
+        if (key === 'language') applyLanguage();
         if (key === 'projectorTheme') {
             // Every picked image is a new copy, so the replaced one has to go.
             const stillUsed = themeImages(value);

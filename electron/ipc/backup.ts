@@ -1,19 +1,25 @@
-import { dialog } from 'electron';
+import { dialog, type BrowserWindow } from 'electron';
 import type { Handlers } from '.';
 import { exportAllData, importAllData, MediaExtractionError } from '../backup';
+import { text } from '../texts';
 import { tournamentManager } from '../tournament';
-import { getControlPanel, reloadAllWindowsSoon } from '../windows';
+import { applyLanguage, getControlPanel, reloadAllWindowsSoon } from '../windows';
 
 const errorMessage = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 // The data in memory is outdated once an import has replaced the database.
-function showImportedData() {
+async function showImportedData(parent: BrowserWindow, warning?: string) {
     try {
         tournamentManager.reloadFromDb();
     } catch (e) {
         // Reload the windows anyway: going on with the old tournament would overwrite
         // imported rows.
         console.error('Failed to load the imported tournament', e);
+    }
+    applyLanguage();
+    // Not on the page, which is about to be reloaded.
+    if (warning) {
+        await dialog.showMessageBox(parent, { type: 'warning', message: text('backup.imported'), detail: warning });
     }
     reloadAllWindowsSoon();
 }
@@ -27,7 +33,7 @@ export const backupHandlers = {
             const date = new Date().toLocaleDateString('sv-SE'); // local date as yyyy-mm-dd
             const { canceled, filePath } = await dialog.showSaveDialog(parent, {
                 defaultPath: `deal-me-in-backup-${date}.dmibak`,
-                filters: [{ name: 'Deal me in backup', extensions: ['dmibak'] }],
+                filters: [{ name: text('backup.fileType'), extensions: ['dmibak'] }],
             });
             if (canceled || !filePath) return { ok: true, canceled: true };
             tournamentManager.persist(); // include the current tournament as of now
@@ -44,7 +50,7 @@ export const backupHandlers = {
         let wasRunning = false;
         try {
             const { canceled, filePaths } = await dialog.showOpenDialog(parent, {
-                filters: [{ name: 'Deal me in backup', extensions: ['dmibak', 'zip'] }],
+                filters: [{ name: text('backup.fileType'), extensions: ['dmibak', 'zip'] }],
                 properties: ['openFile'],
             });
             const [source] = filePaths;
@@ -54,13 +60,15 @@ export const backupHandlers = {
             wasRunning = !tournamentManager.getState().isPaused;
             tournamentManager.pauseTimer();
             const { safetyBackupPath } = importAllData(source);
-            showImportedData();
+            await showImportedData(parent);
             return { ok: true, backupPath: safetyBackupPath };
         } catch (e) {
-            // Only photos are missing: the database has been replaced.
-            if (e instanceof MediaExtractionError) showImportedData();
+            if (e instanceof MediaExtractionError) {
+                await showImportedData(parent, e.message);
+                return { ok: true, backupPath: e.safetyBackupPath };
+            }
             // Anything else left the database as it was, so the evening can go on.
-            else if (wasRunning) tournamentManager.startTimer();
+            if (wasRunning) tournamentManager.startTimer();
             return { ok: false, error: errorMessage(e) };
         }
     },
