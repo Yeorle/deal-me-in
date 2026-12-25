@@ -132,7 +132,7 @@ Manual playhead controls (`setTimeLeftInLevel`, `goToNextLevel`, `goToPreviousLe
 re-anchor the timer if it is running. `goToPreviousLevel` has "media-player" semantics:
 more than 10 s into a level restarts the level; otherwise it jumps to the previous one.
 
-**Seating and table health.** `checkTableHealth()` runs after every bust/un-bust and
+**Seating and table health.** `checkTableHealth()` runs after every bust, and when the last waiting player has been seated. It
 applies, in priority order (`checkTableHealth()` in `electron/tournament.ts`):
 
 1. **Final-table shuffle** (if `shuffleFinalTable` and >1 table and all remaining players fit one table): gather all seated *and unassigned* players, shuffle, reseat everyone on table 1.
@@ -287,8 +287,8 @@ TournamentCreator ──tournament:create──►  initialize()
 
 Details worth knowing:
 
-- **Places and playtime.** `bustPlayer()` records the tournament `elapsedTime` into `bustElapsed[playerId]`; `unbustPlayer()` reverses it. Busted player *N-from-the-end* gets place `numSurvivors + (bustedCount − index)`. Survivors take places `1..numSurvivors` in the operator's chosen order and get the full `elapsedTime` as playtime.
-- **`finalize(orderedSurvivorIds)`** is defensive: unknown ids are ignored and unmentioned survivors are appended in seating order, so nobody is dropped from the results.
+- **Places and playtime.** `bustPlayer()` records the elapsed time and an elimination number for the player; both are kept after an un-bust until the player is seated again, so an un-bust by mistake is undone exactly by busting them again. `rankPlayers()` lists survivors first, then eliminated players from last out to first out, and assigns places and prizes in that order. Survivors get the full `elapsedTime` as playtime.
+- **`finalize(survivorIds, eliminatedIds)`** takes the order the operator confirmed for both groups. Unknown ids are ignored and players left out keep their order after the others, so nobody is dropped from the results.
 - **`reset()` vs `finalize()`** both archive and both call the shared `clearInMemory()`; archiving is the caller's responsibility (never double-archive).
 - **Multiple running tournaments.** Creating a tournament while another runs first saves the old one; both stay `status='running'`. The ControlPanel lists "other running tournaments" and `switchTournament(id)` re-hydrates the singleton from any running row (always paused after a switch). On app startup, `load()` resumes the *most recent* running tournament, paused.
 

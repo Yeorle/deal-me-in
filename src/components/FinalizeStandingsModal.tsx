@@ -5,6 +5,7 @@ import { formatDuration, formatCurrencyWith } from '../utils/format';
 import { placeLabel } from '../utils/place';
 import { mediaUrl } from '../utils/media';
 import { defaultAvatar } from '../utils/avatar';
+import ConfirmationModal from './ConfirmationModal';
 
 interface FinalizeStandingsModalProps {
     isOpen: boolean;
@@ -24,6 +25,7 @@ const FinalizeStandingsModal: React.FC<FinalizeStandingsModalProps> = ({ isOpen,
     const [currency, setCurrency] = useState<string | null>(null);
     const [isSaving, setIsSaving] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
+    const [isConfirmingSkip, setIsConfirmingSkip] = useState(false);
 
     useEffect(() => {
         if (!isOpen) return;
@@ -53,6 +55,7 @@ const FinalizeStandingsModal: React.FC<FinalizeStandingsModalProps> = ({ isOpen,
             // and let the operator act on — stale players and money.
             setSurvivors([]);
             setEliminated([]);
+            setIsConfirmingSkip(false);
             setPrizes([]);
             setEntryFee(0);
             setCurrency(null);
@@ -84,23 +87,23 @@ const FinalizeStandingsModal: React.FC<FinalizeStandingsModalProps> = ({ isOpen,
 
     const prizeForPlace = (place: number) => prizes.find(p => p.place === place)?.amount ?? 0;
 
-    const move = (index: number, dir: -1 | 1) => {
+    const move = (rows: StandingRow[], setRows: (rows: StandingRow[]) => void, index: number, dir: -1 | 1) => {
         // No reordering while finalize is in flight — the order was already
         // serialized into the IPC call, and moving rows now would desync the
         // UI from what was actually saved if the finalize later fails.
         if (isSaving) return;
         const target = index + dir;
-        if (target < 0 || target >= survivors.length) return;
-        const next = [...survivors];
+        if (target < 0 || target >= rows.length) return;
+        const next = [...rows];
         [next[index], next[target]] = [next[target], next[index]];
-        setSurvivors(next);
+        setRows(next);
     };
 
     const handleConfirm = async () => {
         if (isSaving || isLoading) return;
         setIsSaving(true);
         try {
-            await window.api.finalizeTournament(survivors.map(s => s.playerId));
+            await window.api.finalizeTournament(survivors.map(s => s.playerId), eliminated.map(s => s.playerId));
             onFinalized();
         } catch (e) {
             console.error('Failed to finalize tournament', e);
@@ -130,7 +133,9 @@ const FinalizeStandingsModal: React.FC<FinalizeStandingsModalProps> = ({ isOpen,
     const renderRow = (
         row: StandingRow,
         place: number,
-        opts: { reorderIndex?: number } = {}
+        index: number,
+        rows: StandingRow[],
+        setRows: (rows: StandingRow[]) => void
     ) => {
         const prize = prizeForPlace(place);
         const earnings = prize - entryFee;
@@ -152,24 +157,24 @@ const FinalizeStandingsModal: React.FC<FinalizeStandingsModalProps> = ({ isOpen,
                 <td className="px-4 py-2.5 tabular text-ink-soft text-right">{formatCurrencyWith(prize, currency ?? settingsCurrency, language)}</td>
                 <td className={`px-4 py-2.5 tabular text-right font-medium ${earningsClass(earnings)}`}>{formatCurrencyWith(earnings, currency ?? settingsCurrency, language)}</td>
                 <td className="px-3 py-2.5 w-20 text-right">
-                    {opts.reorderIndex !== undefined && (
-                        <div className="inline-flex gap-1">
-                            <button
-                                type="button"
-                                onClick={() => move(opts.reorderIndex!, -1)}
-                                disabled={isSaving || opts.reorderIndex === 0}
-                                title={t('finalize.moveUp')}
-                                className="px-1.5 py-0.5 rounded border border-line text-ink-muted hover:text-ink hover:bg-surface-sunken disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-                            >↑</button>
-                            <button
-                                type="button"
-                                onClick={() => move(opts.reorderIndex!, 1)}
-                                disabled={isSaving || opts.reorderIndex === survivors.length - 1}
-                                title={t('finalize.moveDown')}
-                                className="px-1.5 py-0.5 rounded border border-line text-ink-muted hover:text-ink hover:bg-surface-sunken disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-                            >↓</button>
-                        </div>
-                    )}
+                    <div className="inline-flex gap-1">
+                        <button
+                            type="button"
+                            onClick={() => move(rows, setRows, index, -1)}
+                            disabled={isSaving || index === 0}
+                            title={t('finalize.moveUp')}
+                            aria-label={`${t('finalize.moveUp')}: ${row.name}`}
+                            className="px-1.5 py-0.5 rounded border border-line text-ink-muted hover:text-ink hover:bg-surface-sunken disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                        >↑</button>
+                        <button
+                            type="button"
+                            onClick={() => move(rows, setRows, index, 1)}
+                            disabled={isSaving || index === rows.length - 1}
+                            title={t('finalize.moveDown')}
+                            aria-label={`${t('finalize.moveDown')}: ${row.name}`}
+                            className="px-1.5 py-0.5 rounded border border-line text-ink-muted hover:text-ink hover:bg-surface-sunken disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                        >↓</button>
+                    </div>
                 </td>
             </tr>
         );
@@ -203,7 +208,7 @@ const FinalizeStandingsModal: React.FC<FinalizeStandingsModalProps> = ({ isOpen,
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        {survivors.map((row, i) => renderRow(row, i + 1, { reorderIndex: i }))}
+                                        {survivors.map((row, i) => renderRow(row, i + 1, i, survivors, setSurvivors))}
                                     </tbody>
                                 </table>
                             </div>
@@ -213,6 +218,7 @@ const FinalizeStandingsModal: React.FC<FinalizeStandingsModalProps> = ({ isOpen,
                     {eliminated.length > 0 && (
                         <div>
                             <h3 className="text-micro uppercase text-ink-muted mb-2">{t('finalize.eliminated')}</h3>
+                            <p className="text-xs text-ink-muted mb-3">{t('finalize.eliminatedHint')}</p>
                             <div className="bg-surface-raised border border-line rounded overflow-hidden">
                                 <table className="w-full text-sm">
                                     <thead className="text-micro uppercase text-ink-muted">
@@ -226,7 +232,7 @@ const FinalizeStandingsModal: React.FC<FinalizeStandingsModalProps> = ({ isOpen,
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        {eliminated.map(row => renderRow(row, row.place))}
+                                        {eliminated.map((row, i) => renderRow(row, survivors.length + i + 1, i, eliminated, setEliminated))}
                                     </tbody>
                                 </table>
                             </div>
@@ -236,19 +242,19 @@ const FinalizeStandingsModal: React.FC<FinalizeStandingsModalProps> = ({ isOpen,
 
                 <div className="px-6 py-4 border-t border-line flex justify-end items-center gap-3">
                     <button
-                        onClick={onClose}
-                        disabled={isSaving}
-                        className="px-4 py-2 rounded text-sm font-medium text-ink-muted hover:text-ink transition-colors mr-auto"
+                        onClick={() => setIsConfirmingSkip(true)}
+                        disabled={isSaving || isLoading}
+                        className="px-4 py-2 rounded text-sm font-medium bg-surface border border-line text-danger hover:bg-danger-soft transition-colors disabled:opacity-50 mr-auto"
                     >
-                        {t('common.cancel')}
+                        {t('finalize.skip')}
                     </button>
                     {isLoading && <span className="text-xs text-ink-muted mr-2">{t('common.loading')}</span>}
                     <button
-                        onClick={handleSkip}
-                        disabled={isSaving || isLoading}
-                        className="px-4 py-2 rounded text-sm font-medium bg-surface border border-line text-danger hover:bg-danger-soft transition-colors disabled:opacity-50"
+                        onClick={onClose}
+                        disabled={isSaving}
+                        className="px-4 py-2 rounded text-sm font-medium text-ink-muted hover:text-ink transition-colors"
                     >
-                        {t('finalize.skip')}
+                        {t('common.cancel')}
                     </button>
                     <button
                         onClick={handleConfirm}
@@ -259,6 +265,16 @@ const FinalizeStandingsModal: React.FC<FinalizeStandingsModalProps> = ({ isOpen,
                     </button>
                 </div>
             </div>
+
+            <ConfirmationModal
+                isOpen={isConfirmingSkip}
+                onClose={() => setIsConfirmingSkip(false)}
+                onConfirm={() => { setIsConfirmingSkip(false); handleSkip(); }}
+                title={t('finalize.skipTitle')}
+                message={t('finalize.skipMessage')}
+                confirmButtonText={t('finalize.skip')}
+                isDestructive={true}
+            />
         </div>
     );
 };

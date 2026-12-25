@@ -2,7 +2,7 @@ import { app, BrowserWindow, dialog, ipcMain, Menu, protocol, net } from 'electr
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import path from 'node:path'
 import fs from 'node:fs'
-import { initDB, closeDB, getPlayers, addPlayer, saveStructure, getStructures, updatePlayer, deletePlayer, getStructure, updateStructure, deleteStructure, getArchivedTournaments, deleteTournament, getRunningTournaments, getSettings, setSetting, getTournamentResults, getPlayerProfile } from './db'
+import { initDB, closeDB, getPlayers, addPlayer, saveStructure, getStructures, updatePlayer, deletePlayer, getRunningTournamentsWithPlayer, getStructure, updateStructure, deleteStructure, getArchivedTournaments, deleteTournament, getRunningTournaments, getSettings, setSetting, getTournamentResults, getPlayerProfile } from './db'
 import { tournamentManager, Player, MAX_PLAYERS_PER_TABLE } from './tournament'
 import { exportAllData, importAllData, MediaExtractionError } from './backup'
 
@@ -357,10 +357,10 @@ app.whenReady().then(() => {
   })
 
   ipcMain.handle('db:delete-player', (_event, id) => {
-    // If the player is in the live tournament, drop them first: otherwise the
-    // next broadcast would re-save their PII/photo path over the scrub below.
-    tournamentManager.removePlayerFromTournament(id)
-    return deletePlayer(id)
+    const runningTournaments = getRunningTournamentsWithPlayer(id)
+    if (runningTournaments.length > 0) return { deleted: false, runningTournaments }
+    deletePlayer(id)
+    return { deleted: true, runningTournaments }
   })
 
   // Structure mutations notify every window so open lists refresh without
@@ -633,8 +633,8 @@ app.whenReady().then(() => {
     return tournamentManager.getStandings();
   })
 
-  ipcMain.handle('tournament:finalize', (_event, orderedSurvivorIds: number[]) => {
-    return tournamentManager.finalize(orderedSurvivorIds ?? []);
+  ipcMain.handle('tournament:finalize', (_event, survivorIds: number[], eliminatedIds: number[]) => {
+    return tournamentManager.finalize(survivorIds, eliminatedIds);
   })
 
   ipcMain.handle('db:get-tournament-results', (_event, id: number) => {

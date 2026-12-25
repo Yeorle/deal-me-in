@@ -161,7 +161,7 @@ describe('bust / unbust', () => {
         expect(state.playersRemaining).toBe(9);
     });
 
-    it('unbusting clears the recorded playtime so a re-bust records fresh time', () => {
+    it('records a new playtime for a player who came back and was seated again', () => {
         vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
         try {
             vi.setSystemTime(0);
@@ -169,12 +169,12 @@ describe('bust / unbust', () => {
             manager.startTimer();
             vi.advanceTimersByTime(10_000);
             manager.bustPlayer(2);   // playtime 10s
-            manager.unbustPlayer(2); // bustElapsed entry must be deleted
+            manager.unbustPlayer(2);
+            manager.randomizeSeating();
             manager.startTimer();
             vi.advanceTimersByTime(10_000); // total elapsed now 20s
             manager.bustPlayer(2);
             const playtime = manager.getStandings().find(r => r.playerId === 2)!.playtimeSec;
-            // Without the bustElapsed cleanup this would still read the stale 10s.
             expect(playtime).toBe(20);
         } finally {
             vi.useRealTimers();
@@ -552,60 +552,6 @@ describe('seating edge cases', () => {
         expect(state.unassignedPlayers).toHaveLength(0);
         expect(seatedCount(manager)).toBe(10);
         expect(state.playersRemaining).toBe(10);
-    });
-
-    it('first seating does not resurrect players removed while unassigned', () => {
-        const manager = new TournamentManager();
-        manager.initialize(
-            fakeWindow(),
-            [{ smallBlind: 100, bigBlind: 200, duration: 900 }],
-            makePlayers(10),
-            9,
-            'Test Tournament',
-            true, true, false,
-            10000,
-            [],
-            { entryFee: 50, currency: 'EUR', structureId: 1, structureName: 'Turbo' },
-        );
-        manager.removePlayerFromTournament(1); // soft-deleted before seating
-        manager.randomizeSeating();
-        const state = manager.getState();
-        // totalEntries - bustedPlayers.length would re-inflate this to 10.
-        expect(state.playersRemaining).toBe(9);
-        expect(seatedCount(manager)).toBe(9);
-    });
-});
-
-describe('removePlayerFromTournament (delete while running)', () => {
-    it('drops the player from every live list so no result row is written', () => {
-        const manager = setup({ players: 5, playersPerTable: 9, autoMerge: false, autoBalance: false });
-        manager.bustPlayer(2);
-        manager.removePlayerFromTournament(1); // was seated
-
-        const state = manager.getState();
-        expect(state.bustedPlayers.map(p => p.id)).toEqual([2]);
-        expect(state.playersRemaining).toBe(3);
-        expect(seatedCount(manager)).toBe(3);
-
-        const standings = manager.getStandings();
-        expect(standings.find(r => r.playerId === 1)).toBeUndefined();
-        expect(standings).toHaveLength(4);
-
-        manager.finalize(standings.filter(r => r.isSurvivor).map(r => r.playerId));
-        const [, rows] = vi.mocked(finalizeTournament).mock.calls.at(-1)!;
-        expect(rows.find(r => r.player_id === 1)).toBeUndefined();
-        expect(rows).toHaveLength(4);
-    });
-
-    it('removing an already-busted player does not decrement playersRemaining twice', () => {
-        const manager = setup({ players: 5, playersPerTable: 9, autoMerge: false, autoBalance: false });
-        manager.bustPlayer(2);
-        expect(manager.getState().playersRemaining).toBe(4);
-
-        // The busted list is where their trace lives — dropping it must not
-        // count the bust again.
-        manager.removePlayerFromTournament(2);
-        expect(manager.getState().playersRemaining).toBe(4);
     });
 });
 
@@ -1225,6 +1171,87 @@ describe('rules the operator relies on', () => {
             unassignedPlayers: [{ id: 1, nickname: 'Ace', photo_path: '/photos/1.jpg' }],
         });
         expect(restored.getStandings().map(r => r.prize)).toEqual([300, 0, 50, 0, 0, 0]);
+    });
+
+    describe('correcting a mistake', () => {
+        const prizes = [{ place: 1, amount: 500 }, { place: 2, amount: 300 }, { place: 3, amount: 200 }];
+        const seating = (manager: TournamentManager) => manager.getState().tables.map(t => t.seats.map(s => s.player?.id ?? null));
+
+        it('gives a player un-busted by mistake their own place, prize and playtime back', () => {
+            const { manager } = start(7, { prizes });
+            for (const id of [7, 6, 5, 4, 3]) {
+                manager.startTimer();
+                vi.advanceTimersByTime(10_000);
+                manager.bustPlayer(id);
+            }
+            const before = manager.getStandings();
+            manager.unbustPlayer(7);
+            manager.unbustPlayer(5);
+            manager.bustPlayer(7);
+            manager.bustPlayer(5);
+            expect(manager.getStandings()).toEqual(before);
+            expect(before.at(-1)).toMatchObject({ playerId: 7, place: 7, prize: 0, playtimeSec: 10 });
+        });
+
+        it('still knows about the mistake after a restart', () => {
+            const { manager } = start(5, { prizes });
+            for (const id of [5, 4, 3]) manager.bustPlayer(id);
+            const before = manager.getStandings();
+            manager.unbustPlayer(5);
+            vi.mocked(getRunningTournament).mockReturnValueOnce({ id: 1, name: 'Rules', status: 'running', state: JSON.stringify(savedState()) });
+            const restored = new TournamentManager();
+            restored.load();
+            restored.bustPlayer(5);
+            expect(restored.getStandings().map(r => [r.place, r.playerId])).toEqual(before.map(r => [r.place, r.playerId]));
+        });
+
+        it('treats a player who was seated again as newly eliminated', () => {
+            const { manager } = start(5, { prizes });
+            for (const id of [5, 4]) manager.bustPlayer(id);
+            manager.unbustPlayer(5);
+            manager.randomizeSeating();
+            manager.bustPlayer(5);
+            expect(manager.getStandings().filter(r => !r.isSurvivor).map(r => r.playerId)).toEqual([5, 4]);
+        });
+
+        it('moves nobody when a player is un-busted into a full room by mistake', () => {
+            const { manager, main } = start(10, { playersPerTable: 9, autoMerge: true, autoBalance: true, shuffleFinalTable: true });
+            manager.bustPlayer(1); // nine left: final table
+            const before = seating(manager);
+            const moves = main.received('seat-moves-notification').length;
+
+            manager.unbustPlayer(1);
+            expect(manager.getState().tables).toHaveLength(2); // room to sit down
+            expect(seating(manager)[0]).toEqual(before[0]);
+            manager.bustPlayer(1);
+            expect(seating(manager)).toEqual(before);
+            expect(main.received('seat-moves-notification')).toHaveLength(moves);
+
+            // If they really are back, the tables are evened out once they sit down.
+            manager.unbustPlayer(1);
+            manager.randomizeSeating();
+            expect(tableCounts(manager)).toEqual([5, 5]);
+        });
+
+        it('saves the order the operator confirms, for eliminated players too', () => {
+            const { manager } = start(5, { prizes });
+            for (const id of [5, 4, 3]) manager.bustPlayer(id); // 4 and 3 were busted in the wrong order
+            manager.finalize([2, 1], [4, 3]); // 5 is left out and keeps last place
+            const [, rows] = vi.mocked(finalizeTournament).mock.calls.at(-1)!;
+            expect(rows.map(r => [r.place, r.player_id, r.prize])).toEqual([[1, 2, 500], [2, 1, 300], [3, 4, 200], [4, 3, 0], [5, 5, 0]]);
+        });
+
+        it('reads eliminations saved by versions without an elimination number', () => {
+            const { manager } = start(5);
+            for (const id of [5, 4]) manager.bustPlayer(id);
+            const { bustNumber, ...old } = savedState();
+            expect(bustNumber).toEqual({ 5: 1, 4: 2 });
+            vi.mocked(getRunningTournament).mockReturnValueOnce({ id: 1, name: 'Rules', status: 'running', state: JSON.stringify(old) });
+            const restored = new TournamentManager();
+            restored.load();
+            restored.bustPlayer(3);
+            expect(restored.getStandings().filter(r => !r.isSurvivor).map(r => r.playerId)).toEqual([3, 4, 5]);
+        });
     });
 
     it('leaves tables alone when merging and balancing are switched off', () => {

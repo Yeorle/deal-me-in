@@ -158,6 +158,15 @@ describe('deletePlayer', () => {
         expect(tournament(id).state).toContain(other.name);
     });
 
+    it('knows which running tournaments a player is in', () => {
+        const [seated, waiting, busted, other] = players().map(p => ({ id: p.id, name: p.name }));
+        const id = createTournament({ tables: [{ seats: [{ player: seated }, { player: null }] }], unassignedPlayers: [waiting], bustedPlayers: [busted] });
+        for (const p of [seated, waiting, busted]) expect(db.getRunningTournamentsWithPlayer(p.id)).toEqual(['Friday Night']);
+        expect(db.getRunningTournamentsWithPlayer(other.id)).toEqual([]);
+        db.archiveTournament(id);
+        expect(db.getRunningTournamentsWithPlayer(seated.id)).toEqual([]);
+    });
+
     it('deletes the photo file, and a deleted player cannot be edited back', () => {
         const photo = path.join(env.userData, 'alice.jpg');
         fs.writeFileSync(photo, 'x');

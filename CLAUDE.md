@@ -32,7 +32,7 @@ Tournaments are rows in the `Tournaments` table with `status = 'running' | 'arch
 
 Two ways a tournament ends, both of which archive it:
 - `reset()` (wired to `tournament:stop`) archives the current tournament and clears the singleton — the "archive without results" path.
-- `finalize(orderedSurvivorIds)` (wired to `tournament:finalize`) writes per-player results **then** archives and clears. See the results model below.
+- `finalize(survivorIds, eliminatedIds)` (wired to `tournament:finalize`) writes per-player results and archives in one transaction, then clears. See the results model below.
 
 `reset()` and `finalize()` share `clearInMemory()` for the singleton teardown; archiving is the caller's responsibility (don't double-archive).
 
@@ -41,15 +41,15 @@ Two ways a tournament ends, both of which archive it:
 When a tournament is finalized, one row per player is written to `TournamentResults` (place, `playtime_sec`, `prize`, `entry_fee`). This is the **canonical reporting source** for the History and Player-profile pages — query it, don't re-derive from the `state` JSON.
 
 How the engine knows each player's place and playtime:
-- **Elimination order + time** — `bustPlayer()` records `elapsedTime` into the `bustElapsed` map (keyed by player id) and appends to `bustedPlayers[]`; `unbustPlayer()` reverses both. The append order of `bustedPlayers[]` is the finishing order (first out = last place); `bustElapsed[id]` is that player's playtime.
-- **Survivors** — players still seated (or unassigned) at finalize time take the top places. The engine can't know their relative order, so `getStandings()` returns them pre-ordered by seating and the operator reorders them in `FinalizeStandingsModal`; `finalize(orderedSurvivorIds)` applies that order. Survivors' playtime is the full `elapsedTime`.
+- **Elimination order + time** — `bustPlayer()` adds the player to `bustedPlayers[]` and records their `bustElapsed` (their playtime) and `bustNumber` (increases with every elimination), both keyed by player id. `bustedPlayers[]` is ordered by that number: first out = last place. `unbustPlayer()` keeps both records until the player is **seated again**. Busting them before that corrects a mistaken un-bust, so they get their own place and playtime back; after that, their next elimination is a new one.
+- **Survivors** — players still seated (or unassigned) at finalize time take the top places. The engine can't know their relative order, so `getStandings()` returns them ordered by seating and the operator reorders them in `FinalizeStandingsModal`, which can also correct the order of the eliminated players. `rankPlayers()` applies both orders and is the only place that assigns places and prizes. Survivors' playtime is the full `elapsedTime`.
 - **Earnings are never stored** — `earnings = prize − entry_fee` is computed on read: per row in the renderer, totals per currency in `getPlayerProfile()`.
 
-`entryFee` and `bustElapsed` are part of the persisted `state` JSON (round-tripped through `getStateForSave()` / `applySavedRow()`), so a finalize works correctly even after an app restart.
+`entryFee`, `bustElapsed` and `bustNumber` are part of the persisted `state` JSON (round-tripped through `getStateForSave()` / `applySavedRow()`), so a finalize works correctly even after an app restart.
 
 ### Auto-balance / auto-merge / final table
 
-`checkTableHealth()` runs after every bust/unbust. Priority: final-table shuffle (everyone fits one table and `shuffleFinalTable` is on) → auto-merge (`autoMerge` on and active players fit into N-1 tables: removes the last table and redistributes) → auto-balance (`autoBalance` on and `max - min >= 2` players across tables: rebalances one player at a time). All three pause the timer before moving players, and all three emit `SeatMove[]` arrays via `broadcastMoves()` — the renderer's `SeatMovePopup` listens for `seat-moves-notification` and queues batches (a merge can immediately trigger a balance).
+`checkTableHealth()` runs after every bust, and when the last waiting player has been seated. Priority: final-table shuffle (everyone fits one table and `shuffleFinalTable` is on) → auto-merge (`autoMerge` on and active players fit into N-1 tables: removes the last table and redistributes) → auto-balance (`autoBalance` on and `max - min >= 2` players across tables: rebalances one player at a time). All three pause the timer before moving players, and all three emit `SeatMove[]` arrays via `broadcastMoves()` — the renderer's `SeatMovePopup` listens for `seat-moves-notification` and queues batches (a merge can immediately trigger a balance).
 
 **Capacity counts unassigned players.** `checkTableHealth()`'s `totalActive` includes `unassignedPlayers`, so a merge/collapse never removes seats a pending player needs, and `collapseToFinalTable()` draws unassigned players into the final table. `unbustPlayer()` calls `ensureSeatCapacity()`, which opens a new table if the room is full — otherwise un-busting into a full room would deadlock the tournament (play is blocked while anyone is unassigned). `bustPlayer()` also works on unassigned players so an accidental un-bust is always reversible. Seat draws use the exported Fisher–Yates `shuffle()` helper — don't reintroduce `sort(() => Math.random() - 0.5)`.
 
@@ -61,6 +61,7 @@ How the engine knows each player's place and playtime:
 
 - **`Tournaments`** snapshots `entry_fee`, `currency`, and `structure_name` at creation so historical money/labels stay correct if settings or structures change later.
 - **`TournamentResults`** is the per-player result table (FK to `Tournaments` cascades on delete; FK to `Players` does **not**). See "Per-player results" above.
+- **Deleting a player** is refused while they are in a running tournament (`getRunningTournamentsWithPlayer()`): dropping them would move everyone below up a place, prizes included.
 - **Soft delete:** `deletePlayer()` does *not* remove the row — it sets `is_deleted = 1`, blanks `name` (to `''`, satisfying the legacy `NOT NULL`) and nulls the other PII, deletes the photo file from disk, and scrubs the player's fields out of every tournament's `state` JSON snapshot (`scrubPlayerFromTournamentStates`). `getPlayers()` filters `is_deleted = 0`, `getPlayerProfile()` returns `null` for deleted players, and `updatePlayer()` refuses to write onto a deleted row; result joins keep the row, so a deleted player shows as `???` (the `common.deletedPlayer` string) in history.
 
 Player photos are not stored in SQLite; `db:add-player` / `db:update-player` copy the source file into `userData/photos/<timestamp-rand><ext>` (via `importFileToUserData` in `main.ts`) and store the absolute path in `photo_path`; replacing a photo unlinks the old file. Photos are then loaded in the renderer via the `media://` protocol (`mediaUrl(...)`), not `file://` — the protocol handler only serves files under `userData/photos` and `userData/projector`.
@@ -115,7 +116,7 @@ Domain methods (use `window.api.*`, defined in `electron/preload.ts`):
 | `getSettings / setSetting`                  | `db:get-settings` / `db:set-setting` | `setSetting` broadcasts `settings-update` to every window |
 | `importProjectorImage`                      | `projector:import-image`             | copies an image into `userData/projector` |
 | `getPathForFile`                            | none (runs in the preload)           | path of a file picked in an `<input type="file">` |
-| `bustPlayer / unbustPlayer`                 | `tournament:bust-player` / `unbust-player` | triggers `checkTableHealth`; records/clears `bustElapsed`; both handle unassigned players |
+| `bustPlayer / unbustPlayer`                 | `tournament:bust-player` / `unbust-player` | a bust triggers `checkTableHealth`, an un-bust does not (nobody moves until the player is seated); both handle unassigned players |
 | `stopTournament`                            | `tournament:stop`                    | archives + resets (no results); invoke so the renderer can await the archive |
 | `setTimeLeft / nextLevel / previousLevel`   | `tournament:set-time-left` / `next-level` / `previous-level` | fire-and-forget `send`-backed controls |
 | `openProjector / openStructureEditor`       | `window:open-projector` / `open-structure-editor` | creates a `BrowserWindow`; reuses/focuses the existing one instead of duplicating |

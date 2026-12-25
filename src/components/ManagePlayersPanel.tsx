@@ -15,6 +15,7 @@ const ManagePlayersPanel: React.FC<ManagePlayersPanelProps> = ({ tables, unassig
     const { t } = useSettings();
     const [searchTerm, setSearchTerm] = useState('');
     const [bustTarget, setBustTarget] = useState<Player | null>(null);
+    const [unbustTarget, setUnbustTarget] = useState<Player | null>(null);
     const [draggingPlayerId, setDraggingPlayerId] = useState<number | null>(null);
     const [dragOverSeat, setDragOverSeat] = useState<string | null>(null);
 
@@ -66,11 +67,15 @@ const ManagePlayersPanel: React.FC<ManagePlayersPanelProps> = ({ tables, unassig
         }
     };
 
-    const handleUnbust = async (playerId: number) => {
+    const confirmUnbust = async () => {
         try {
-            await window.api.unbustPlayer(playerId);
+            if (unbustTarget?.id != null) {
+                await window.api.unbustPlayer(unbustTarget.id);
+            }
         } catch (e) {
             console.error('Failed to un-bust player', e);
+        } finally {
+            setUnbustTarget(null);
         }
     };
 
@@ -243,7 +248,7 @@ const ManagePlayersPanel: React.FC<ManagePlayersPanelProps> = ({ tables, unassig
                                     <div className="flex justify-between items-center">
                                         <span className="text-sm text-ink-muted line-through truncate" title={player.name}>{player.name}</span>
                                         <button
-                                            onClick={() => handleUnbust(player.id!)}
+                                            onClick={() => setUnbustTarget(player)}
                                             className="text-micro uppercase text-ink-muted hover:text-ink transition-colors font-medium"
                                         >
                                             {t('manage.unbust')}
@@ -270,6 +275,14 @@ const ManagePlayersPanel: React.FC<ManagePlayersPanelProps> = ({ tables, unassig
                 message={bustTarget ? t('manage.bustMessage', { name: bustTarget.name }) : ''}
                 confirmButtonText={t('manage.bustConfirm')}
                 isDestructive={true}
+            />
+            <ConfirmationModal
+                isOpen={unbustTarget !== null}
+                onClose={() => setUnbustTarget(null)}
+                onConfirm={confirmUnbust}
+                title={t('manage.unbustTitle')}
+                message={unbustTarget ? t('manage.unbustMessage', { name: unbustTarget.name }) : ''}
+                confirmButtonText={t('manage.unbust')}
             />
         </div>
     );

@@ -20,7 +20,7 @@ The app has these sections, reachable from the left sidebar:
 Go to **Players**. Fill in a name (required), and optionally a nickname, email, and photo, then click **Add Player**. Players appear in the table below.
 
 - **Click a player's row** to open their **profile**, where you can change their info and photo, and review their stats and play history (see [section 8](#8-player-profiles)).
-- Use **Delete** on a row to remove a player. Their personal info is cleared and they leave the roster, but their results in past tournaments are kept (they appear as `???` there).
+- Use **Delete** on a row to remove a player. Their personal info is cleared and they leave the roster, but their results in past tournaments are kept (they appear as `???` there). A player in a running tournament cannot be deleted until it has ended.
 
 > The app ships with a few sample players so you can try things immediately. You can delete them once you've added your own.
 
@@ -82,7 +82,8 @@ On the Control Panel tournament card:
 In the **Manage Players** panel:
 
 - Click **Bust** on a seated player when they're eliminated. Their seat empties and "players remaining" decreases. The app then auto-balances or auto-merges if enabled.
-- Click **Unbust** to bring a player back — they return to **unassigned** and must be re-seated (Randomize or drag). You can still pause the clock while they're unassigned.
+- Click **Unbust** to bring a player back. They return to **unassigned** and need a seat (Randomize or drag) before the clock can start.
+- Clicked Unbust by mistake? Just **Bust** the player again before giving them a seat: they get their original place and playing time back.
 
 ---
 
@@ -103,14 +104,14 @@ It updates live and needs no interaction. Close it any time; the tournament keep
 
 When you're done, click **Terminate** on the tournament card. This opens the **Finalize Standings** dialog so the results get recorded correctly:
 
-- **Eliminated players** are already placed by the order they busted out (first out = last place). Their time played is how long they lasted.
+- **Eliminated players** are already placed by the order they busted out (first out = last place). Their time played is how long they lasted. If two players were busted in the wrong order, correct it with the arrows.
 - **Players still in** are listed at the top. Use the **↑ / ↓** arrows to put them in their finishing order (1st, 2nd, …). Usually you'll just confirm the winner.
 - Each row shows the place, time played, prize, and **earnings** (prize minus the entry fee).
 
 Then choose:
 
 - **Save Results & Archive** — records every player's place, playtime, and earnings, and moves the tournament to **History**.
-- **Archive without results** — just files the tournament away with no per-player results (it will show an empty results page in History).
+- **Archive without results** — files the tournament away with no per-player results (it will show an empty results page in History). The app asks you to confirm, because this cannot be undone.
 - **Cancel** — keeps the tournament running; nothing is saved.
 
 > You can have several tournaments open, but **only one clock runs at a time**. The others are paused and appear under **Other Running Tournaments** with a **Switch to** button. Switching, or creating a new tournament, pauses the current one. Tournaments are saved automatically and restored (paused) if you close and reopen the app.

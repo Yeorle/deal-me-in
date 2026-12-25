@@ -246,10 +246,7 @@ function tryUnlink(filePath: string) {
 // Remove a player's trace from every tournament's `state` JSON snapshot.
 // Snapshots embed full Player objects (tables / unassignedPlayers /
 // bustedPlayers) and outlive the player row, so "delete player" must drop them
-// everywhere or the data would remain readable in the DB indefinitely — and a
-// still-running (but not currently loaded) tournament would keep the player
-// seated and later write a result row for them. This mirrors what
-// TournamentManager.removePlayerFromTournament does to the live singleton.
+// everywhere or the data would remain readable in the DB indefinitely.
 function scrubPlayerFromTournamentStates(playerId: number) {
   const rows = getDB().prepare('SELECT id, state FROM Tournaments').all() as { id: number; state: string | null }[];
   const update = getDB().prepare('UPDATE Tournaments SET state = ? WHERE id = ?');
@@ -333,6 +330,25 @@ export function updatePlayer(player: { id: number; name: string; nickname?: stri
     tryUnlink(previous.photo_path);
   }
   return result;
+}
+
+// Names of the running tournaments a player takes part in, still playing or
+// eliminated. Deleting them would remove their place and move everyone below up,
+// prizes included.
+export function getRunningTournamentsWithPlayer(playerId: number): string[] {
+  const rows = getDB().prepare("SELECT name, state FROM Tournaments WHERE status = 'running' ORDER BY id").all() as { name: string; state: string | null }[];
+  return rows.filter(row => {
+    try {
+      const state = JSON.parse(row.state ?? 'null');
+      return [
+        ...(state?.tables ?? []).flatMap((t: { seats?: { player: unknown }[] }) => (t.seats ?? []).map(s => s.player)),
+        ...(state?.unassignedPlayers ?? []),
+        ...(state?.bustedPlayers ?? []),
+      ].some((p: { id?: number } | null) => p?.id === playerId);
+    } catch {
+      return false; // unreadable snapshot: it cannot be resumed either
+    }
+  }).map(row => row.name);
 }
 
 // Soft delete: keep the row (so TournamentResults stay linked) but strip all
