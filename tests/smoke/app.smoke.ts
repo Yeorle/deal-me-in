@@ -118,7 +118,14 @@ test('a tournament can be created, played, resumed after a crash and saved', asy
 
     // The projector opens in its own window.
     const [projector] = await Promise.all([app!.waitForEvent('window'), button(page, 'PROJECTOR').click()]);
+    await app!.evaluate(({ BrowserWindow }) => {
+        const window = BrowserWindow.getAllWindows().find(w => w.webContents.getURL().includes('#/projector'))!;
+        window.setFullScreen(false);
+        window.setContentSize(1280, 720); // its text scales with the window
+    });
     await projector.getByText('Smoke Night').waitFor();
+    await button(page, 'CLOSE PROJECTOR').click();
+    await button(page, 'PROJECTOR').waitFor();
 
     // Save the results and read them back from the history.
     await button(page, 'TERMINATE').click();

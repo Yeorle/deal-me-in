@@ -27,6 +27,19 @@ body,
     padding: 0;
 }
 
+/* The projector's last minute. Stays readable at its faintest. */
+@media (prefers-reduced-motion: no-preference) {
+    .countdown-pulse {
+        animation: countdown-pulse 1s ease-in-out infinite;
+    }
+}
+
+@keyframes countdown-pulse {
+    50% {
+        opacity: 0.75;
+    }
+}
+
 @layer base {
     html {
         font-family: 'DM Sans', system-ui, -apple-system, sans-serif;

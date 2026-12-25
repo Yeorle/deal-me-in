@@ -223,6 +223,9 @@ declare global {
             unbustPlayer: (playerId: number) => Promise<void>;
             seatPlayer: (playerId: number, tableNumber: number, seatNumber: number) => Promise<void>;
             openProjector: () => Promise<void>;
+            closeProjector: () => Promise<void>;
+            isProjectorOpen: () => Promise<boolean>;
+            onProjectorOpen: (callback: (isOpen: boolean) => void) => () => void;
             getStructures: () => Promise<Structure[]>;
             openStructureEditor: (id?: number) => Promise<void>;
             createTournament: (config: { structureId: number; playerIds: number[]; tableCount: number; maxPlayersPerTable: number; name: string; autoBalance: boolean; autoMerge: boolean; shuffleFinalTable: boolean; prizes: Prize[]; entryFee: number }) => Promise<{ success: boolean }>;

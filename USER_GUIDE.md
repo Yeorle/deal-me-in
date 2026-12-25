@@ -92,14 +92,17 @@ In the **Manage Players** panel:
 
 ## 5. The projector display
 
-Click **Projector** on the tournament card to open a full-screen window — put it on a second monitor or projector for the room. It shows:
+Click **Projector** on the tournament card to open a full-screen window for the room. If a second monitor or projector is connected, it opens there and leaves your controls visible. It shows:
 
 - The wall clock, total elapsed time, and a **countdown to the next break**.
-- The big level countdown, current blinds/ante, and the **next** level's blinds.
+- The big level countdown, current blinds/ante, and the **next** level's blinds. Before a break, it shows the blinds that follow it.
 - **Players remaining / total entries** and the **average stack**.
-- The **prize distribution**.
+- The **prize distribution** (the first 10 places).
 
-It updates live and needs no interaction. Close it any time; the tournament keeps running.
+It updates live and needs no interaction.
+
+- **Wrong screen?** Press **Esc** on the projector window to leave full screen, drag it to the right screen, and press **F11** (**Ctrl+Cmd+F** on a Mac). The app remembers the screen for next time.
+- **Close it** with **Close projector** on the tournament card. The tournament keeps running.
 
 ---
 

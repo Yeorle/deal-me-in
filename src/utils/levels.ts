@@ -1,0 +1,11 @@
+import { Level } from '../types';
+
+// The number players know a level by. Breaks do not count: "Level 2, break, Level 3".
+export function levelNumber(levels: Level[], index: number): number {
+    return levels.slice(0, index + 1).filter(l => !l.isBreak).length;
+}
+
+// The blinds that come next, looking past any break, or undefined after the last level.
+export function nextBlinds(levels: Level[], index: number): Level | undefined {
+    return levels.slice(index + 1).find(l => !l.isBreak);
+}

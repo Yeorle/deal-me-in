@@ -90,7 +90,7 @@ Structures store their levels as JSON in the `data` column — a bare array of l
 Three window types, all loading the same renderer bundle but routing via the URL hash:
 
 - Main window — `/` (`ControlPanel`), `/players` (`PlayerManagement`), `/players/:id` (`PlayerProfile`), `/history` (`TournamentHistory`), `/history/:id` (`TournamentResultsView`), `/structure` (`StructureList`), `/settings` (`Settings`), `/projector-designer` (`ProjectorDesigner`)
-- Projector window — `#/projector` (`ProjectorView`), opened by `window:open-projector`, fullscreen, no sidebar
+- Projector window — `#/projector` (`ProjectorView`), opened by `window:open-projector`, fullscreen, no sidebar. `chooseProjectorDisplay()` picks the display. All its sizes use the CSS variable `--u` (1% of the width, limited by the height), so nothing is cut off on any screen shape: do not add fixed pixel or `vw` sizes
 - Structure editor window — `#/structure-editor` or `#/structure-editor?id=<id>` (`StructureEditor`), opened by `window:open-structure-editor`
 
 `AppContent` in `src/App.tsx` hides the sidebar when the route is the projector or structure editor so those windows render standalone.
@@ -119,6 +119,7 @@ Domain methods (use `window.api.*`, defined in `electron/preload.ts`):
 | `bustPlayer / unbustPlayer`                 | `tournament:bust-player` / `unbust-player` | a bust triggers `checkTableHealth`, an un-bust does not (nobody moves until the player is seated); both handle unassigned players |
 | `stopTournament`                            | `tournament:stop`                    | archives + resets (no results); invoke so the renderer can await the archive |
 | `setTimeLeft / nextLevel / previousLevel`   | `tournament:set-time-left` / `next-level` / `previous-level` | fire-and-forget `send`-backed controls |
+| `closeProjector / isProjectorOpen`          | `window:close-projector` / `is-projector-open` | the `projector-open` broadcast (`onProjectorOpen`) keeps the control panel's button right |
 | `openProjector / openStructureEditor`       | `window:open-projector` / `open-structure-editor` | creates a `BrowserWindow`; reuses/focuses the existing one instead of duplicating |
 | `exportData / importData`                   | `data:export` / `data:import`        | full-data backup (see "Backup export/import" below); returns structured `{ ok, error }`, never throws across IPC |
 | `onSeatMoves(callback)`                     | listens on `seat-moves-notification` |                      |
