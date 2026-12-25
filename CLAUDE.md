@@ -13,7 +13,7 @@ afterwards, so correctness and visible failures come before everything else.
 - `npm run check`: everything CI's `checks` job runs (formatting, lint, types, unit tests, `vite build`). Run it before every commit. `npm run format` fixes the formatting.
 - `npm run test:smoke`: plays tournaments in the built app (`npx vite build` first). Run it after touching `electron/`, IPC, dialogs, packaging or dependencies: a missing native module passes every other check. `SMOKE_APP=<executable>` tests a packaged app.
 - `npx vitest run tests/tournament.test.ts -t "part of a name"`: one test. `RANDOM_PLAYS=5000 npx vitest run tests/tournament.random.test.ts`: more random tournaments; a failure prints the seed and the shortest sequence of actions.
-- `npm run build`: the installer for this system, in `release/<version>/`.
+- `npm run build`: the installer for this system, in `release/<version>/`. **A packaged app opens the user's real data and converts it.** Set `DEAL_ME_IN_DATA_DIR` to an empty folder whenever you start one.
 
 ## Where things are
 
@@ -40,6 +40,7 @@ Use these skills; they name every place that has to change together:
 - **Pages never keep a copy of the tournament.** They render what `useTournamentState()` returns. `null` means that it has not arrived yet, not that nothing runs (`isActive` is false).
 - **People waiting for a seat count as playing.** Never take away a seat they need, or the night is blocked: Play is disabled while anyone waits.
 - **"Is this player out?" means "are they in `bustedPlayers`?"** An empty seat says nothing. The order of that list decides the places.
+- **Never remove a player from a running tournament**: everyone below would move up a place, prizes included. The roster refuses to delete them (`getRunningTournamentsWithPlayer()`).
 - `bustElapsed` and `bustNumber` stay after an un-bust until the player is seated again: busting them before that corrects a mistake.
 - Draw with `shuffle()`; `sort(() => Math.random() - 0.5)` is not fair.
 - Level durations are **minutes** in a stored structure and **seconds** in a tournament. `toLevels()` converts, once.
@@ -62,7 +63,7 @@ The installed app has no console. When something the operator asked for fails, s
 
 - In a page, run actions with `useAction()` and load data with `useLoad()`, and show `ErrorBanner` or `LoadError`. A list that could not be loaded must not look empty.
 - In the main process, throw; never return as if it had worked. Throw a `UserError` (`electron/texts.ts`) when the operator can do something about it: the page shows its message as it is.
-- A failed save does not throw, because play must go on. It sets `saveFailed`, the control panel shows a warning, and every later save tries again.
+- A failed save does not throw, because play must go on. It sets `saveFailed`, the control panel shows a warning, and every later save tries again. Until one works the tournament only exists in memory, so creating or switching to another one is refused.
 
 ### Screens
 

@@ -138,7 +138,7 @@ all the side effects:
 - When the computer goes to sleep, `pauseForSleep()` pauses the clock at that moment (`powerMonitor` in `main.ts`). As a fallback, a tick that comes more than a minute after the previous one means the computer slept unannounced, and the clock is paused as of the previous tick.
 - Broadcasts (and therefore SQLite writes) are gated on the whole-second value changing, keeping writes at ~1/sec.
 - Level rollover is a loop, so one late tick can cross several levels. Each new segment is anchored exactly where the previous level ended. After the final level its blinds stay and the elapsed time keeps counting.
-- Sound cues are emitted at level/break start, at the ≤5 s warning crossing, and on elimination — to the control panel only.
+- Sound cues are emitted at level/break start, at the ≤5 s warning crossing, and on elimination — to one window: the control panel, or another one if that is closed.
 
 Manual playhead controls (`setTimeLeftInLevel`, `goToNextLevel`, `goToPreviousLevel`)
 re-anchor the timer if it is running. `goToPreviousLevel` has "media-player" semantics:
@@ -233,7 +233,8 @@ Tournaments        id · name · start_date · end_date · status('running'|'arc
 TournamentResults  id · tournament_id(FK, CASCADE) · player_id(FK, no cascade) ·
                    place · playtime_sec · prize · entry_fee ·
                    UNIQUE(tournament_id, player_id)
-Settings           key · value        (language, accentColor, currency, projectorTheme)
+Settings           key · value        (language, accentColor, currency, projectorTheme;
+                   and the app's own: activeTournamentId, projectorDisplayId)
 ```
 
 Design rules that everything else depends on:
@@ -241,7 +242,7 @@ Design rules that everything else depends on:
 - **Snapshots over joins for money/labels.** `Tournaments` copies `entry_fee`, `currency`, and `structure_name` at creation time, and `TournamentResults` copies `entry_fee` per row — so history stays correct when settings or structures change or get deleted later.
 - **`TournamentResults` is the canonical reporting source.** History and profile pages query it (via `getTournamentResults` / `getPlayerProfile` with their aggregate SQL); nothing re-derives results from the `state` JSON.
 - **Earnings are never stored.** `earnings = prize − entry_fee` is computed on read: per row in the renderer, totals per currency in `getPlayerProfile()`.
-- **Soft delete.** `deletePlayer()` sets `is_deleted = 1`, blanks `name` (legacy `NOT NULL`), nulls the PII columns, deletes the photo file, and scrubs the player from every tournament's `state` JSON snapshot. `getPlayers()` filters deleted rows and `getPlayerProfile()` returns `null` for them; result joins keep them, rendered as `???` (`common.deletedPlayer`).
+- **Soft delete.** `deletePlayer()` sets `is_deleted = 1`, blanks `name` (legacy `NOT NULL`), nulls the PII columns, deletes the photo file, and scrubs the player from every tournament's `state` JSON snapshot. `getPlayers()` filters deleted rows and `getPlayerProfile()` returns `null` for them; result joins keep them, rendered as `???` (`common.deletedPlayer`). The handler refuses it while the player is in a running tournament: without them, everyone below would move up a place, prizes included.
 - **State snapshots are PII-sanitized.** `toPlayer()` keeps only `id`/`name`/`nickname`/`photo_path` of each player — never `email`.
 - **Units gotcha.** `Structures.data` stores level `duration` in **minutes**; the `createTournament` handler multiplies by 60 once, and everything downstream (engine, timer, state JSON) is in **seconds**.
 - **`state` JSON round-trip.** `toSnapshot()` stores the whole `Tournament` object and `readSnapshot()` rebuilds it (including `entryFee` and `bustElapsed`, so finalize survives an app restart). `readSnapshot()` checks the type of every field and falls back to a default, for rows written by older versions or damaged ones.
@@ -343,10 +344,12 @@ backup that is reported as saved can be restored.
 3. The current data is saved to `backups/pre-import-….dmibak`.
 4. All rows are replaced in one transaction.
 5. The images are written, last, so an import that fails cannot overwrite existing photos. If
-   some cannot be written, the new data is already in place: `MediaExtractionError` leads to the
-   same steps as a success, after a dialog that says what is missing.
-6. `tournamentManager.reloadFromDb()` drops the tournament in memory without saving it, loads
-   the imported one, and every window reloads.
+   some cannot be written, the new data is already in place, and a `MediaExtractionError` says so.
+6. In both cases `tournamentManager.reloadFromDb()` comes next: it drops the tournament in memory
+   without saving it and loads the imported one. Only then may anything wait for the operator,
+   such as the dialog about missing images: until this step, any save would overwrite imported
+   rows.
+7. Every window reloads.
 
 `validateDump()` repairs what is harmless, such as a reference to a structure that was deleted,
 or a running tournament that cannot be read. A backup of a real database must never be refused.

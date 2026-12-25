@@ -20,14 +20,22 @@ plays a tournament in it, and prepares a draft. Nothing is public until you publ
    ```
 
 4. **Wait for the "Release" workflow** (about 10 minutes, longer when GitHub has few Macs
-   available). If a Mac job never starts, run it again.
+   available). If a Mac job never starts, run the failed jobs again.
 5. **Check the draft** on the [releases page](https://github.com/Yeorle/deal-me-in/releases):
    four installers and the notes. Install the one for your computer over the previous version
    and open an existing tournament.
 6. **Publish it.**
 
-If something is wrong, delete the draft and the tag (`git push --delete origin v1.2.0`), fix
-it and start again. Never move the tag of a release that was published: make a new version.
+If something is wrong before you publish, delete the tag in both places, or the next attempt
+would build the old code again:
+
+```bash
+git tag -d v1.2.0
+git push --delete origin v1.2.0
+```
+
+Fix the problem in a pull request and start again at step 3. The new draft replaces the old one.
+Once a release is published, never move its tag: make a new version.
 
 ## Good to know
 

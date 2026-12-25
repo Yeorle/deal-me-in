@@ -15,7 +15,8 @@ while you are ending a tournament. Press **Play** to go on.
 **Play cannot be pressed.** Someone has no seat yet. They are listed under the tables.
 
 **The app says that changes are not being saved.** Keep it open: the tournament goes on, but
-only in memory. Free up some disk space. The message disappears once saving works again.
+only in memory. Free up some disk space. The message disappears the next time something is
+saved: every second while the clock runs, otherwise with your next action.
 
 **The app or the computer crashed.** Start the app again. The tournament is there as it was
 at the last action, paused.
@@ -47,8 +48,12 @@ It shows a message with the reason and the location of the database.
 2. In the data folder, move `poker_manager.db` and the files `poker_manager.db-wal` and
    `poker_manager.db-shm`, if there are any, to another folder. Do not delete them.
 3. Start the app. It begins with demo data.
-4. Choose **Settings → Import backup…** and pick your latest backup, or the newest `.dmibak`
-   file in the `backups` folder.
+4. Choose **Settings → Import backup…** and pick your latest backup.
+
+No backup of your own? Look in the `backups` folder, at the dates. It can contain
+`pre-import-….dmibak` files, which you import in the same way. Take one from before the problem:
+importing a file adds a new one, with the demo data. A `before-update-….db` file is a whole
+database from before an update: put it back as described below.
 
 **The data was saved by a newer version:** install that version or a later one. Or go back
 to the copy from before the update, which loses everything since then:

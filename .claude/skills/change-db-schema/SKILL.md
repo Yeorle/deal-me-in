@@ -12,7 +12,9 @@ A new column has to be added in all of these places:
 3. **The queries that use it**, in the file for its topic, and `shared/types.ts` if the renderer sees it.
 4. **`electron/backup.ts`, `validateDump()`**: read the column, with a default for backups made before it existed. Older backups must always import.
 
-A new table also needs its place in the delete and insert order of `replaceAllData()` (children are deleted first and inserted last), and in `DataDumpRows` and `validateDump()`. If an older app could not read the new backup correctly, raise `BACKUP_FORMAT_VERSION`.
+A new table also needs its place in the delete and insert order of `replaceAllData()` (children are deleted first and inserted last), and in `DataDumpRows` and `validateDump()`. **Do not add it to the list of tables that `validateDump()` requires**: older backups do not have it and would be refused. Treat a missing table as empty. If an older app could not read the new backup correctly, raise `BACKUP_FORMAT_VERSION`.
+
+Migrations do not run on imported rows. If one repairs or removes data, do the same in `replaceAllData()`, as `removeEmails()` does.
 
 If the column holds a file path, `relativizeDump()` and `absolutizeDump()` must rewrite it. If it holds personal data, `deletePlayer()` must erase it.
 
