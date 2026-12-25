@@ -20,7 +20,7 @@ function countLevels(structure: Structure): number | string {
 }
 
 const StructureList: React.FC = () => {
-    const { t, language } = useSettings();
+    const { t, formatNumber } = useSettings();
     const structures = useLoad(loadStructures);
     const [structureToDelete, setStructureToDelete] = useState<Structure | null>(null);
     const { error, run, clearError } = useAction();
@@ -56,9 +56,7 @@ const StructureList: React.FC = () => {
                             <h3 className="mb-3 break-words text-base font-semibold text-ink">{structure.name}</h3>
                             <dl className="mb-5 grid grid-cols-[1fr_auto] gap-1 text-sm">
                                 <dt className="text-ink-muted">{t('structureList.startingChips')}</dt>
-                                <dd className="text-right tabular">
-                                    {structure.starting_chips.toLocaleString(language === 'fr' ? 'fr-FR' : 'en-US')}
-                                </dd>
+                                <dd className="text-right tabular">{formatNumber(structure.starting_chips)}</dd>
                                 <dt className="text-ink-muted">{t('structureList.levels')}</dt>
                                 <dd className="text-right tabular">{countLevels(structure)}</dd>
                             </dl>

@@ -174,6 +174,8 @@ test('a tournament can be created, played, resumed after a crash and saved', asy
     await page.getByRole('link', { name: 'History' }).click();
     await page.getByText('Smoke Night').click();
     await page.getByText('RANKINGS', { exact: false }).waitFor();
+    await page.getByRole('cell', { name: '+€67.50' }).waitFor(); // decimals only when there are any
+    await page.getByRole('cell', { name: '€75', exact: true }).waitFor();
 
     const [saved] = await page.evaluate(() => window.api.getArchivedTournaments());
     expect(saved).toMatchObject({ name: 'Smoke Night', player_count: 10, prize_pool: 75, entry_fee: 7.5 });

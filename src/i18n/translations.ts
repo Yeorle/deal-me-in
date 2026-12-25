@@ -2,7 +2,7 @@ import { Language } from '../../shared/types';
 
 export type TranslationKey = keyof typeof en;
 
-export const en = {
+const en = {
     // Navigation
     'nav.controlPanel': 'Control Panel',
     'nav.players': 'Players',
@@ -111,7 +111,7 @@ export const en = {
     'creator.invalidAmount': 'Enter amounts like 20 or 7.50.',
     'creator.currentWaits': '"{name}" will be paused. You can go back to it at any time.',
     'creator.pleaseSelectPlayers': 'Select at least one player.',
-    'creator.creating': 'Creating...',
+    'creator.creating': 'Creating…',
     'creator.createFailed': 'The tournament could not be created. Please try again.',
     'creator.create': 'Create Tournament',
 
@@ -130,6 +130,7 @@ export const en = {
     'projector.nextAnte': 'Next Ante',
     'projector.breakNext': 'Break next, then',
     'projector.morePrizes': '+ {n} more',
+    'projector.morePrize': '+ {n} more',
     'projector.keysHint': 'Esc: leave full screen, then drag to another screen · {key}: full screen',
     'projector.prizeDistribution': 'Prize Distribution',
     'projector.players': 'Players',
@@ -199,7 +200,7 @@ export const en = {
     'editor.notFound': 'The requested structure could not be found. Saving would create a new structure.',
 
     // ManagePlayersModal
-    'manage.searchPlaceholder': 'Search players...',
+    'manage.searchPlaceholder': 'Search players…',
     'manage.table': 'Table',
     'manage.dropHere': 'Drop here',
     'manage.empty': 'Empty',
@@ -363,7 +364,7 @@ export const en = {
     'profile.saved': 'Saved',
 } as const;
 
-export const fr: Record<TranslationKey, string> = {
+const fr: Record<TranslationKey, string> = {
     // Navigation
     'nav.controlPanel': 'Panneau de contrôle',
     'nav.players': 'Joueurs',
@@ -412,13 +413,13 @@ export const fr: Record<TranslationKey, string> = {
     'controlPanel.level': 'Niveau',
     'controlPanel.ant': 'ANT',
     'controlPanel.pause': 'PAUSE',
-    'controlPanel.play': 'JOUER',
+    'controlPanel.play': 'DÉMARRER',
     'controlPanel.nextLevel': 'Niveau suivant',
     'controlPanel.prevLevel': 'Niveau précédent',
     'controlPanel.adjustTime': 'Ajuster le temps',
-    'controlPanel.assignSeatsFirst': "Assignez d'abord les sièges des joueurs",
-    'controlPanel.unassignedPlayers': '{n} joueurs non assignés',
-    'controlPanel.unassignedPlayer': '{n} joueur non assigné',
+    'controlPanel.assignSeatsFirst': "Attribuez d'abord un siège à chaque joueur",
+    'controlPanel.unassignedPlayers': '{n} joueurs sans siège',
+    'controlPanel.unassignedPlayer': '{n} joueur sans siège',
     'controlPanel.projector': 'PROJECTEUR',
     'controlPanel.closeProjector': 'FERMER LE PROJECTEUR',
     'controlPanel.terminate': 'TERMINER',
@@ -433,13 +434,13 @@ export const fr: Record<TranslationKey, string> = {
     'controlPanel.noTournamentRunning': 'Aucun tournoi en cours.',
     'controlPanel.noTournamentSubtitle': 'Créez-en un nouveau pour commencer.',
     'controlPanel.otherRunning': 'Autres tournois en cours',
-    'controlPanel.startedAt': 'Commencé {date}',
+    'controlPanel.startedAt': 'Commencé le {date}',
     'controlPanel.switchTo': 'Basculer',
 
     // TournamentCreator
     'creator.title': 'Nouveau tournoi',
     'creator.tournamentName': 'Nom du tournoi',
-    'creator.tournamentNamePlaceholder': 'ex. Vendredi Soir Poker',
+    'creator.tournamentNamePlaceholder': 'ex. Poker du vendredi',
     'creator.structure': 'Structure',
     'creator.numTables': 'Nombre de tables',
     'creator.maxPlayersPerTable': 'Joueurs max / table',
@@ -458,7 +459,7 @@ export const fr: Record<TranslationKey, string> = {
     'creator.shuffleFinalTable': 'Mélanger la table finale',
     'creator.shuffleFinalTableDesc':
         'Met en pause et redistribue tous les sièges sur une seule table une fois la table finale atteinte',
-    'creator.entryFee': "Frais d'inscription",
+    'creator.entryFee': "Droit d'entrée",
     'creator.buyInsTotal': 'Total des entrées',
     'creator.prizeDistribution': 'Répartition des prix',
     'creator.total': 'Total',
@@ -474,7 +475,7 @@ export const fr: Record<TranslationKey, string> = {
     'creator.invalidAmount': 'Saisissez des montants comme 20 ou 7,50.',
     'creator.currentWaits': '« {name} » sera mis en pause. Vous pourrez y revenir à tout moment.',
     'creator.pleaseSelectPlayers': 'Sélectionnez au moins un joueur.',
-    'creator.creating': 'Création...',
+    'creator.creating': 'Création…',
     'creator.createFailed': "Le tournoi n'a pas pu être créé. Veuillez réessayer.",
     'creator.create': 'Créer le tournoi',
 
@@ -482,7 +483,7 @@ export const fr: Record<TranslationKey, string> = {
     'projector.time': 'Heure',
     'projector.totalTime': 'Temps total',
     'projector.nextBreak': 'Prochaine pause',
-    'projector.onBreak': 'En pause',
+    'projector.onBreak': 'En cours',
     'projector.level': 'Niveau',
     'projector.break': 'Pause',
     'projector.smallBlind': 'Petite blinde',
@@ -493,6 +494,7 @@ export const fr: Record<TranslationKey, string> = {
     'projector.nextAnte': 'Ante suivante',
     'projector.breakNext': 'Pause, puis',
     'projector.morePrizes': '+ {n} autres',
+    'projector.morePrize': '+ {n} autre',
     'projector.keysHint': 'Échap : quitter le plein écran, puis glisser vers un autre écran · {key} : plein écran',
     'projector.prizeDistribution': 'Répartition des prix',
     'projector.players': 'Joueurs',
@@ -545,7 +547,7 @@ export const fr: Record<TranslationKey, string> = {
     'editor.addBreak': 'Ajouter une pause',
     'editor.drag': 'Glisser pour déplacer',
     'editor.validationBreak': 'Chaque pause doit durer au moins 1 minute, sans décimales.',
-    'editor.saveAndClose': 'Enregistrer & Fermer',
+    'editor.saveAndClose': 'Enregistrer et fermer',
     'editor.savedAlert': 'Structure enregistrée avec succès !',
     'editor.saveFailedAlert': "Échec de l'enregistrement",
     'editor.deletedMeanwhile':
@@ -563,34 +565,34 @@ export const fr: Record<TranslationKey, string> = {
     'editor.notFound': 'La structure demandée est introuvable. Enregistrer créerait une nouvelle structure.',
 
     // ManagePlayersModal
-    'manage.searchPlaceholder': 'Rechercher des joueurs...',
+    'manage.searchPlaceholder': 'Rechercher des joueurs…',
     'manage.table': 'Table',
     'manage.dropHere': 'Déposer ici',
     'manage.empty': 'Vide',
     'manage.bust': 'Éliminer',
     'manage.seat': 'Placer…',
     'manage.seatTitle': 'Choisir un siège pour {name}',
-    'manage.unassigned': 'Non assignés',
+    'manage.unassigned': 'Sans siège',
     'manage.dragOnto': '— glissez sur un siège vide, ou choisissez-en un',
-    'manage.randomize': 'Aléatoire',
+    'manage.randomize': 'Tirer au sort',
     'manage.busted': 'Éliminés',
     'manage.unbust': 'Réintégrer',
     'manage.noPlayersFound': 'Aucun joueur trouvé pour « {q} »',
     'manage.noPlayersSeated': 'Aucun joueur assis.',
     'manage.bustTitle': 'Éliminer le joueur ?',
-    'manage.bustMessage': 'Êtes-vous sûr de vouloir éliminer {name} ? Il sera retiré de son siège.',
+    'manage.bustMessage': 'Êtes-vous sûr de vouloir éliminer {name} ? Son siège sera libéré.',
     'manage.bustConfirm': 'Éliminer',
     'manage.unbustTitle': 'Réintégrer le joueur ?',
     'manage.unbustMessage':
         "{name} sera de retour dans le tournoi et devra recevoir un siège avant de relancer l'horloge.",
 
     // SeatMovePopup
-    'seatMoves.title': 'Mouvements de sièges',
+    'seatMoves.title': 'Changements de place',
     'seatMoves.player': 'Joueur',
     'seatMoves.from': 'Depuis',
     'seatMoves.to': 'Vers',
     'seatMoves.ok': 'OK',
-    'seatMoves.unassigned': 'Non assigné',
+    'seatMoves.unassigned': 'Sans siège',
     'seatMoves.tableSeat': 'Table {table} Siège {seat}',
     'seatMoves.reasonRandom': 'Attribution aléatoire',
     'seatMoves.reasonManual': 'Attribution manuelle',
@@ -605,7 +607,7 @@ export const fr: Record<TranslationKey, string> = {
     'settings.languageEnglish': 'English',
     'settings.languageFrench': 'Français',
     'settings.accentColor': "Couleur d'accent",
-    'settings.accentColorDesc': 'Utilisée pour les boutons principaux, surlignages et focus.',
+    'settings.accentColorDesc': 'Utilisée pour les boutons principaux et les éléments mis en évidence.',
     'settings.accentMoss': 'Mousse',
     'settings.accentSlate': 'Ardoise',
     'settings.accentTerracotta': 'Terre cuite',
@@ -615,8 +617,8 @@ export const fr: Record<TranslationKey, string> = {
     'settings.currencyDesc': 'Symbole utilisé pour les montants des prix.',
     'settings.currencyEUR': 'Euro (€)',
     'settings.currencyUSD': 'Dollar US ($)',
-    'settings.currencyGBP': 'Livre Sterling (£)',
-    'settings.currencyCHF': 'Franc Suisse (CHF)',
+    'settings.currencyGBP': 'Livre sterling (£)',
+    'settings.currencyCHF': 'Franc suisse (CHF)',
     'settings.backup': 'Sauvegarde',
     'settings.backupDesc':
         'Exportez toutes les données (joueurs, tournois, structures, résultats, paramètres, photos) dans un fichier de sauvegarde unique, ou restaurez-en un. Les sauvegardes contiennent les noms, e-mails et photos des joueurs en clair.',
@@ -634,7 +636,7 @@ export const fr: Record<TranslationKey, string> = {
     'settings.backupImportError': "Échec de l'import : {error}",
 
     // Projector Designer
-    'projectorDesigner.title': 'Concepteur de projecteur',
+    'projectorDesigner.title': 'Apparence du projecteur',
     'projectorDesigner.background': 'Arrière-plan',
     'projectorDesigner.backgroundDesc': "Utilisez une couleur unie ou une image derrière l'affichage du projecteur.",
     'projectorDesigner.typeColor': 'Couleur',
@@ -669,11 +671,11 @@ export const fr: Record<TranslationKey, string> = {
     'finalize.colPlayer': 'Joueur',
     'finalize.colPlaytime': 'Temps de jeu',
     'finalize.colPrize': 'Prix',
-    'finalize.colEarnings': 'Gains',
+    'finalize.colEarnings': 'Résultat net',
     'finalize.colOrder': 'Ordre',
     'finalize.stillIn': 'En lice',
-    'finalize.eliminated': 'Éliminé',
-    'finalize.confirm': 'Enregistrer & archiver',
+    'finalize.eliminated': 'Éliminés',
+    'finalize.confirm': 'Enregistrer et archiver',
     'finalize.skip': 'Archiver sans résultats',
     'finalize.saving': 'Enregistrement…',
     'finalize.saveFailed':
@@ -690,7 +692,7 @@ export const fr: Record<TranslationKey, string> = {
     'history.colWinner': 'Vainqueur',
     'history.colPrizePool': 'Dotation',
     'history.back': "Retour à l'historique",
-    'history.entryFee': "Frais d'inscription",
+    'history.entryFee': "Droit d'entrée",
     'history.prizePool': 'Dotation',
     'history.entrants': 'Participants',
     'history.duration': 'Durée',
@@ -700,7 +702,7 @@ export const fr: Record<TranslationKey, string> = {
     'history.colPlayer': 'Joueur',
     'history.colPlaytime': 'Temps de jeu',
     'history.colPrize': 'Prix',
-    'history.colEarnings': 'Gains',
+    'history.colEarnings': 'Résultat net',
     'history.noResults': "Aucun résultat n'a été enregistré pour ce tournoi.",
     'history.notFound': 'Tournoi introuvable.',
     'history.deleteArchiveTitle': 'Supprimer le tournoi archivé',
@@ -715,7 +717,7 @@ export const fr: Record<TranslationKey, string> = {
     'profile.stats': 'Statistiques',
     'profile.tournamentsPlayed': 'Tournois',
     'profile.totalPlaytime': 'Temps de jeu total',
-    'profile.totalEarnings': 'Gains totaux',
+    'profile.totalEarnings': 'Résultat net total',
     'profile.bestFinish': 'Meilleur résultat',
     'profile.wins': 'Victoires',
     'profile.cashes': 'Places payées',
@@ -724,13 +726,33 @@ export const fr: Record<TranslationKey, string> = {
     'profile.colTournament': 'Tournoi',
     'profile.colPlaytime': 'Temps de jeu',
     'profile.colPlace': 'Place',
-    'profile.colEarnings': 'Gains',
+    'profile.colEarnings': 'Résultat net',
     'profile.noHistory': "Ce joueur n'a encore participé à aucun tournoi.",
     'profile.notFound': 'Joueur introuvable.',
     'profile.saved': 'Enregistré',
 };
 
-const dictionaries: Record<Language, Record<TranslationKey, string>> = { en, fr };
+// French puts a space before these signs, which must not end up at the start of a line.
+const typesetFrench = (text: string): string =>
+    text
+        .replace(/ ([?!;])/g, '\u202f$1')
+        .replace(/ ([:»])/g, '\u00a0$1')
+        .replace(/« /g, '«\u00a0');
+
+export const dictionaries: Record<Language, Record<TranslationKey, string>> = {
+    en,
+    fr: Object.fromEntries(Object.entries(fr).map(([key, text]) => [key, typesetFrench(text)])) as Record<
+        TranslationKey,
+        string
+    >,
+};
+
+const pluralRules: Record<Language, Intl.PluralRules> = {
+    en: new Intl.PluralRules('en'),
+    fr: new Intl.PluralRules('fr'),
+};
+
+export const isOne = (n: number, language: Language): boolean => pluralRules[language].select(n) === 'one';
 
 export function translate(language: Language, key: TranslationKey, vars?: Record<string, string | number>): string {
     const dict = dictionaries[language] ?? en;

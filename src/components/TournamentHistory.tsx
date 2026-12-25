@@ -8,12 +8,12 @@ import LoadError from '../ui/LoadError';
 import Page from '../ui/Page';
 import RowLink from '../ui/RowLink';
 import Table from '../ui/Table';
-import { formatCurrencyWith, formatEuropeanDateTime } from '../utils/format';
+import { formatEuropeanDateTime } from '../utils/format';
 
 const loadTournaments = () => window.api.getArchivedTournaments();
 
 const TournamentHistory: React.FC = () => {
-    const { t, language } = useSettings();
+    const { t, formatMoney } = useSettings();
     const tournaments = useLoad(loadTournaments);
     const [idToDelete, setIdToDelete] = useState<number | null>(null);
     const { error, run, clearError } = useAction();
@@ -63,7 +63,7 @@ const TournamentHistory: React.FC = () => {
                                     {hasResults ? at.winner_name || t('common.deletedPlayer') : '–'}
                                 </td>
                                 <td className="text-right text-ink-soft tabular">
-                                    {hasResults ? formatCurrencyWith(at.prize_pool, at.currency, language) : '–'}
+                                    {hasResults ? formatMoney(at.prize_pool, at.currency) : '–'}
                                 </td>
                                 <td className="text-right">
                                     <Button

@@ -222,10 +222,7 @@ Where things are:
 - **`src/ui/`**: the parts every screen is made of, such as `Button`, `Modal` and `Table`.
 - **`src/hooks/`**: `useTournamentState()` gives a window the tournament as the main process last announced it. `useLoad()` loads what a page shows, and can say that it failed. `useAction()` runs what the operator asked for and keeps the error to show.
 
-Shared utilities: `format.ts` (European date/time, `formatDuration`,
-`formatCurrencyWith` for *snapshotted* currencies), `place.ts` (localized ordinals),
-`media.ts` (`mediaUrl()` → `media://` URLs), `SoundCuePlayer` (maps `onSoundCue`
-payloads to cached `Audio` elements).
+Text and money go through `useSettings()`: `t()` and `tn()` for texts (`tn` picks singular or plural), and `formatMoney(amount, currency?)`. Pass the tournament's own currency; without one it uses the settings. Decimals only show when there are any.
 
 ## Data model
 

@@ -128,7 +128,7 @@ const Ante: React.FC<{ label: string; amount?: number; fontSize: number }> = ({ 
     ) : null;
 
 const PrizesAndPlayers: React.FC<{ state: TournamentState }> = ({ state }) => {
-    const { t, language } = useSettings();
+    const { t, formatNumber } = useSettings();
     const { playersRemaining, totalEntries, startingChips = 0 } = state;
     const averageStack = playersRemaining > 0 ? Math.round((totalEntries * startingChips) / playersRemaining) : 0;
     return (
@@ -147,9 +147,7 @@ const PrizesAndPlayers: React.FC<{ state: TournamentState }> = ({ state }) => {
                 <Figure label={t('projector.players')}>
                     {playersRemaining} <span className="text-[color:var(--proj-ink-faint)]">/</span> {totalEntries}
                 </Figure>
-                <Figure label={t('projector.avgStack')}>
-                    {averageStack > 0 ? averageStack.toLocaleString(language === 'fr' ? 'fr-FR' : 'en-US') : '–'}
-                </Figure>
+                <Figure label={t('projector.avgStack')}>{averageStack > 0 ? formatNumber(averageStack) : '–'}</Figure>
             </div>
         </aside>
     );

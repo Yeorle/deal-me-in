@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AccentName, AppSettings, CurrencyCode, Language, ProjectorTheme } from '../../shared/types';
-import { translate } from './translations';
+import { formatMoney, formatNumber } from '../utils/format';
+import { isOne, translate } from './translations';
 import { applyAccent } from './accents';
 import { SettingsContext, SettingsContextValue } from './context';
 import { DEFAULT_PROJECTOR_THEME, DEFAULT_SETTINGS } from './defaults';
@@ -68,19 +69,6 @@ function parseSettings(raw: Record<string, string>): AppSettings {
     return { language, accentColor, currency, projector };
 }
 
-const localeMap: Record<Language, string> = { en: 'en-US', fr: 'fr-FR' };
-
-function buildFormatCurrency(language: Language, currency: CurrencyCode) {
-    const formatter = new Intl.NumberFormat(localeMap[language], {
-        style: 'currency',
-        currency,
-        currencyDisplay: 'narrowSymbol',
-        maximumFractionDigits: 0,
-        minimumFractionDigits: 0,
-    });
-    return (amount: number) => formatter.format(amount);
-}
-
 export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
     const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
     // The newest settings, also between two renders: two quick changes to the projector
@@ -130,7 +118,9 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         () => ({
             ...settings,
             t: (key, vars) => translate(settings.language, key, vars),
-            formatCurrency: buildFormatCurrency(settings.language, settings.currency),
+            tn: (n, one, other) => translate(settings.language, isOne(n, settings.language) ? one : other, { n }),
+            formatMoney: (amount, currency) => formatMoney(amount, currency ?? settings.currency, settings.language),
+            formatNumber: (n) => formatNumber(n, settings.language),
             setLanguage: (language) => window.api.setSetting('language', language),
             setAccentColor: (accent) => window.api.setSetting('accentColor', accent),
             setCurrency: (currency) => window.api.setSetting('currency', currency),

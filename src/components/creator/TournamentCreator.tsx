@@ -71,7 +71,7 @@ const OPTIONS: { key: Option; label: TranslationKey; description: TranslationKey
 ];
 
 const CreatorForm: React.FC<CreatorFormProps> = ({ structures, players, currentName, onClose }) => {
-    const { t, formatCurrency } = useSettings();
+    const { t, tn, formatMoney } = useSettings();
     const [form, setForm] = useState<TournamentForm>(() =>
         newForm(
             structures.map((s) => s.id),
@@ -175,12 +175,10 @@ const CreatorForm: React.FC<CreatorFormProps> = ({ structures, players, currentN
 
                 <dl className="grid grid-cols-[1fr_auto] gap-1 rounded border border-line bg-surface-raised p-4 text-sm">
                     <dt className="text-ink-muted">{t('creator.totalCapacity')}</dt>
-                    <dd className="text-right font-medium tabular">
-                        {t(seats === 1 ? 'creator.seat' : 'creator.seats', { n: seats })}
-                    </dd>
+                    <dd className="text-right font-medium tabular">{tn(seats, 'creator.seat', 'creator.seats')}</dd>
                     <dt className="text-ink-muted">{t('creator.selectedPlayers')}</dt>
                     <dd className={`text-right font-medium tabular ${selected > seats ? 'text-danger' : ''}`}>
-                        {t(selected === 1 ? 'creator.player' : 'creator.players', { n: selected })}
+                        {tn(selected, 'creator.player', 'creator.players')}
                     </dd>
                 </dl>
 
@@ -204,7 +202,7 @@ const CreatorForm: React.FC<CreatorFormProps> = ({ structures, players, currentN
                     label={t('creator.entryFee')}
                     aside={
                         <span className="text-xs text-ink-muted tabular">
-                            {t('creator.buyInsTotal')}: {formatCurrency(selected * amountOf(form.entryFee))}
+                            {t('creator.buyInsTotal')}: {formatMoney(selected * amountOf(form.entryFee))}
                         </span>
                     }
                 >

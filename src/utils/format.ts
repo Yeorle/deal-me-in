@@ -1,3 +1,7 @@
+import type { Language } from '../../shared/types';
+
+const LOCALES: Record<Language, string> = { en: 'en-US', fr: 'fr-FR' };
+
 // Old or imported tournaments can lack a date.
 export const formatEuropeanDateTime = (input: string | number | Date | null): string => {
     if (input === null) return '—';
@@ -19,37 +23,47 @@ export const formatEuropeanTime = (input: string | number | Date): string => {
     return `${hh}:${min}`;
 };
 
-// Format an amount with an explicit currency code (e.g. a tournament's stored
-// currency snapshot, which may differ from the current app setting).
-export const formatCurrencyWith = (amount: number, currency: string, language: 'en' | 'fr' = 'en'): string => {
-    const locale = language === 'fr' ? 'fr-FR' : 'en-US';
-    try {
-        return new Intl.NumberFormat(locale, {
-            style: 'currency',
-            currency,
-            currencyDisplay: 'narrowSymbol',
-            maximumFractionDigits: 0,
-            minimumFractionDigits: 0,
-        }).format(amount);
-    } catch {
-        return `${Math.round(amount)} ${currency}`;
-    }
-};
+export const formatNumber = (n: number, language: Language): string => n.toLocaleString(LOCALES[language]);
 
-// Narrow symbol for a currency code (e.g. 'EUR' → '€') without formatting a number.
-export const currencySymbol = (currency: string, language: 'en' | 'fr' = 'en'): string => {
-    const locale = language === 'fr' ? 'fr-FR' : 'en-US';
+// Making a formatter is slow, and the projector shows a dozen amounts every second.
+const formatters = new Map<string, Intl.NumberFormat>();
+
+// Throws for a currency that does not exist, which an imported backup can contain.
+function moneyFormatter(currency: string, language: Language): Intl.NumberFormat {
+    const key = `${language} ${currency}`;
+    const known = formatters.get(key);
+    if (known) return known;
+    const formatter = new Intl.NumberFormat(LOCALES[language], {
+        style: 'currency',
+        currency,
+        currencyDisplay: 'narrowSymbol',
+        // €20, but €7.50
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+        trailingZeroDisplay: 'stripIfInteger',
+        signDisplay: 'negative', // never "-€0"
+    });
+    formatters.set(key, formatter);
+    return formatter;
+}
+
+export function formatMoney(amount: number, currency: string, language: Language): string {
     try {
-        const parts = new Intl.NumberFormat(locale, {
-            style: 'currency',
-            currency,
-            currencyDisplay: 'narrowSymbol',
-        }).formatToParts(0);
-        return parts.find((p) => p.type === 'currency')?.value ?? currency;
+        return moneyFormatter(currency, language).format(amount);
+    } catch {
+        return `${formatNumber(Math.round(amount * 100) / 100, language)} ${currency}`;
+    }
+}
+
+// Such as "€", without an amount.
+export function currencySymbol(currency: string, language: Language): string {
+    try {
+        const parts = moneyFormatter(currency, language).formatToParts(0);
+        return parts.find((part) => part.type === 'currency')?.value ?? currency;
     } catch {
         return currency;
     }
-};
+}
 
 // mm:ss clock, e.g. "07:30" (level countdowns).
 export const formatClock = (totalSeconds: number): string => {
