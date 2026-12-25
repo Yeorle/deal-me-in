@@ -32,6 +32,9 @@ vi.mock('../electron/db', () => ({
 
 import { TournamentManager, type Level, type Prize, type SeatLocation, type SeatMove, type TournamentState } from '../electron/tournament';
 
+// Runs on Date, which fake timers control: vi.setSystemTime() simulates a stall.
+const newManager = () => new TournamentManager(() => Date.now());
+
 // Enough to catch every fault tried so far in about two seconds. For a longer run:
 // RANDOM_PLAYS=5000 npx vitest run tests/tournament.random.test.ts
 const SEQUENCES = Number(process.env.RANDOM_PLAYS ?? 120);
@@ -118,7 +121,7 @@ function play(seed: number, setup: Setup, operations: Operation[]) {
         webContents: { send: (channel: string, payload: unknown) => sent.push({ channel, payload }) },
     }) as unknown as BrowserWindow;
 
-    let manager = new TournamentManager();
+    let manager = newManager();
     manager.initialize(openWindow(), setup.levels,
         Array.from({ length: setup.players }, (_, i) => ({ id: i + 1, name: `P${i + 1}` })),
         setup.playersPerTable, 'Random', setup.autoBalance, setup.autoMerge, setup.shuffleFinalTable, 1000, setup.prizes,
@@ -167,7 +170,7 @@ function play(seed: number, setup: Setup, operations: Operation[]) {
                 // The app is killed and started again: only the saved row survives.
                 vi.clearAllTimers();
                 awake.blockers = 0;
-                manager = new TournamentManager();
+                manager = newManager();
                 manager.addWindow(openWindow());
                 manager.load();
                 expect(manager.getState(), 'state after a restart').toEqual({ ...JSON.parse(JSON.stringify(before)), isPaused: true });
@@ -197,11 +200,10 @@ function play(seed: number, setup: Setup, operations: Operation[]) {
 
         for (const table of after.tables) expect(table.seats.map(s => s.seatNumber), 'seat numbers').toEqual(table.seats.map((_, i) => i + 1));
 
-        // Clock: only waiting makes time pass. The engine may lose part of a second when a
-        // level ends, and stops counting when the last one does.
+        // Clock: only waiting makes time pass, to the second, until the last level ends.
         const passed = operation.do === 'wait' && !before.isPaused ? operation.seconds : 0;
-        expect(after.elapsedTime, 'elapsed time').toBeLessThanOrEqual(before.elapsedTime + passed);
-        if (!after.isPaused) expect(after.elapsedTime, 'elapsed time').toBeGreaterThanOrEqual(before.elapsedTime + passed - 1);
+        if (after.isPaused) expect(after.elapsedTime, 'elapsed time').toBeLessThanOrEqual(before.elapsedTime + passed);
+        else expect(after.elapsedTime, 'elapsed time').toBe(before.elapsedTime + passed);
         expect(after.elapsedTime, 'elapsed time never goes back').toBeGreaterThanOrEqual(before.elapsedTime);
         expect(after.timeLeftInLevel).toBeGreaterThanOrEqual(0);
         expect(after.timeLeftInLevel).toBeLessThanOrEqual(setup.levels[after.currentLevelIndex].duration);

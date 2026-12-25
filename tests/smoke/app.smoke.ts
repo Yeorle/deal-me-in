@@ -81,6 +81,10 @@ test('a tournament can be created, played, resumed after a crash and saved', asy
     await button(page, 'PLAY').click();
     await expect.poll(async () => (await state(page)).elapsedTime, { timeout: 10_000 }).toBeGreaterThanOrEqual(2);
 
+    // Closing the laptop pauses the clock.
+    await app!.evaluate(({ powerMonitor }) => { powerMonitor.emit('suspend'); });
+    await button(page, 'PLAY').click();
+
     await bustFirstSeatedPlayer(page);
     await expect.poll(async () => (await state(page)).playersRemaining).toBe(9);
 

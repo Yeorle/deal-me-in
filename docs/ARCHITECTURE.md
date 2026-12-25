@@ -119,13 +119,15 @@ bookkeeping, and the `bustElapsed` map.
 2. `unassignedPlayers[]` — in the tournament but not seated (freshly created tournament, or just un-busted);
 3. `bustedPlayers[]` — eliminated. Seats have no "busted" flag; an empty seat is just empty, and "is this player out?" means "are they in `bustedPlayers`?". The *append order* of `bustedPlayers` is the finishing order (first out = last place).
 
-**Timer engine.** The clock is wall-clock anchored, not tick-counted
+**Timer engine.** The clock measures elapsed time, it does not count ticks
 (`startTimer`/`pauseTimer`/`tick` in `electron/tournament.ts`):
 
-- `startTimer()` records `segmentStartMs = Date.now()` plus the `timeLeftInLevel`/`elapsedTime` at that instant, then runs a 250 ms `setInterval`.
-- Each `tick()` recomputes both values from `Date.now() − segmentStartMs`, so a laggy or suspended interval never loses time.
+- It runs on `performance.now()`, which only moves forward. Correcting the system clock does not affect the tournament. Tests pass their own time source to the constructor.
+- `startTimer()` records when the segment started plus the `timeLeftInLevel`/`elapsedTime` at that instant, then runs a 250 ms `setInterval`. It refuses while anyone is waiting for a seat.
+- Each `tick()` recomputes both values from that anchor, so a late tick never loses time.
+- When the computer goes to sleep, `pauseForSleep()` pauses the clock at that moment (`powerMonitor` in `main.ts`). As a fallback, a tick that comes more than a minute after the previous one means the computer slept unannounced, and the clock is paused as of the previous tick.
 - Broadcasts (and therefore SQLite writes) are gated on the whole-second value changing, keeping writes at ~1/sec.
-- Level rollover is a `while (newTimeLeft <= 0)` loop so one lagged tick can cross multiple level boundaries; the anchor is re-set at each boundary. The final level finishing pauses the timer.
+- Level rollover is a loop, so one late tick can cross several levels. Each new segment is anchored exactly where the previous level ended. The end of the final level pauses the timer.
 - Sound cues are emitted at level/break start, at the ≤5 s warning crossing, and on elimination — to a single designated `primaryWindow` (the main control window) so multiple open windows never double-play audio.
 
 Manual playhead controls (`setTimeLeftInLevel`, `goToNextLevel`, `goToPreviousLevel`)
