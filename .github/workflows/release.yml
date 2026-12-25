@@ -1,0 +1,111 @@
+name: Release
+
+# Pushing a tag such as v1.2.0 builds the installers, tries each one, and prepares a draft
+# release with them. Publishing it is done by hand: see docs/RELEASING.md.
+on:
+  push:
+    tags: ['v*']
+  # Try the installers when something about them changes, without making a release.
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - electron-builder.json5
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  installer:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    env:
+      # Sign the macOS app with the identity in electron-builder.json5, also for a pull request.
+      CSC_FOR_PULL_REQUEST: 'true'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - name: Read the version
+        run: |
+          version=$(node -p "require('./package.json').version")
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::The tag is $GITHUB_REF_NAME, but package.json says $version"
+            exit 1
+          fi
+      - run: npm ci
+      - run: npx vite build
+      - run: npx electron-builder --publish never
+
+      # Install it the way a user does. The unpacked app is not enough: an AppImage can fail
+      # to start although the files in it are fine.
+      - name: Install on Linux
+        if: runner.os == 'Linux'
+        run: |
+          installer="$PWD/release/$VERSION/Deal-me-in-$VERSION-linux-x86_64.AppImage"
+          chmod +x "$installer"
+          echo "SMOKE_APP=$installer" >> "$GITHUB_ENV"
+      - name: Install on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $installer = Resolve-Path "release/$env:VERSION/Deal-me-in-$env:VERSION-win-x64.exe"
+          Start-Process -Wait -FilePath $installer -ArgumentList '/S'
+          $app = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter 'Deal me in.exe' | Select-Object -First 1
+          if (-not $app) { throw 'The app was not installed' }
+          "SMOKE_APP=$($app.FullName)" >> $env:GITHUB_ENV
+      - name: Install on macOS
+        if: runner.os == 'macOS'
+        run: |
+          hdiutil attach -nobrowse -mountpoint /tmp/installer "release/$VERSION/Deal-me-in-$VERSION-mac-arm64.dmg"
+          cp -R "/tmp/installer/Deal me in.app" /Applications/
+          hdiutil detach /tmp/installer
+          codesign --verify --deep --strict --verbose=2 "/Applications/Deal me in.app"
+          codesign --verify --deep --strict "release/$VERSION/mac/Deal me in.app" # for Intel
+          echo "SMOKE_APP=/Applications/Deal me in.app/Contents/MacOS/Deal me in" >> "$GITHUB_ENV"
+      - name: Play a tournament in the installed app
+        run: npm run test:smoke
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: installer-${{ matrix.os }}
+          path: |
+            release/*/*.AppImage
+            release/*/*.exe
+            release/*/*.dmg
+          if-no-files-found: error
+          retention-days: 7
+
+  draft:
+    if: github.event_name == 'push'
+    needs: installer
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: installers
+          merge-multiple: true
+      - name: Prepare the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node .github/release-notes.mjs "${GITHUB_REF_NAME#v}" > notes.md
+          find installers -type f -print0 | xargs -0 gh release create "$GITHUB_REF_NAME" \
+            --draft --verify-tag --title "Deal me in ${GITHUB_REF_NAME#v}" --notes-file notes.md
