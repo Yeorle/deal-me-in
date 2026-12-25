@@ -45,7 +45,7 @@ How the engine knows each player's place and playtime:
 - **Survivors** — players still seated (or unassigned) at finalize time take the top places. The engine can't know their relative order, so `getStandings()` returns them ordered by seating and the operator reorders them in `FinalizeStandingsModal`, which can also correct the order of the eliminated players. `rankPlayers()` applies both orders and is the only place that assigns places and prizes. Survivors' playtime is the full `elapsedTime`.
 - **Earnings are never stored** — `earnings = prize − entry_fee` is computed on read: per row in the renderer, totals per currency in `getPlayerProfile()`.
 
-`entryFee`, `bustElapsed` and `bustNumber` are part of the persisted `state` JSON (round-tripped through `getStateForSave()` / `applySavedRow()`), so a finalize works correctly even after an app restart.
+`entryFee`, `bustElapsed` and `bustNumber` are part of the persisted `state` JSON (round-tripped through `getStateForSave()` / `applySavedState()`), so a finalize works correctly even after an app restart.
 
 ### Auto-balance / auto-merge / final table
 
@@ -145,6 +145,10 @@ When a player busts, their seat is cleared (`seat.player = null`) and the `Playe
 ### The number of tables only matters for the first seating
 
 The creator sends `tableCount`. `doSeatPlayers()` opens that many tables, but never too few to seat everyone and never more than there are players. After that, auto-merge closes tables whenever everyone fits on fewer, so a generous table count does not survive the first bust with auto-merge on.
+
+### Failures must be visible
+
+The packaged app has no console. When something the operator asked for fails, show it: wrap the call in `useAction()` (`src/hooks/useAction.ts`) and render `ErrorBanner`, or pass the error to `ConfirmationModal`, which stays open. In the engine, throw instead of returning silently. A failed save never throws, because play must go on: it sets `saveFailed` in `TournamentState`, the control panel shows a permanent warning, and every later save retries. While it is set, switching or creating a tournament is refused, since the current one only exists in memory. `ErrorBoundary` and `reloadAfterCrash()` in `main.ts` recover a window that breaks.
 
 ## Project-specific skills
 

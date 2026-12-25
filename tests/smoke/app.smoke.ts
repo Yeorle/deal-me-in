@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import Database from 'better-sqlite3';
 import type { TournamentState } from '../../src/types';
 
 // Plays a short tournament in the real app, through the real interface. It covers
@@ -168,4 +169,49 @@ test('several tournaments can be open, and ending one leads back to the others',
     await expect.poll(async () => (await state(page)).name).toBe('Main Event');
     expect((await state(page)).tables).toHaveLength(3);
     expect(problems).toEqual([]);
+});
+
+test('failures are shown, and a broken window recovers', async () => {
+    const page = await launch();
+    await button(page, 'New Tournament').click();
+    await page.getByPlaceholder('e.g. Friday Night Poker').fill('Bad Luck');
+    await button(page, 'Create Tournament').click();
+    await button(page, 'Randomize').click();
+    await button(page, 'OK').click();
+
+    // From here on the database refuses to store tournaments.
+    const db = new Database(path.join(dataDir, 'poker_manager.db'));
+    db.exec("CREATE TRIGGER broken BEFORE UPDATE ON Tournaments BEGIN SELECT RAISE(ABORT, 'disk full'); END");
+    const warning = page.getByText('Changes are not being saved', { exact: false });
+    await button(page, 'PLAY').click();
+    await warning.waitFor();
+    await button(page, 'PAUSE').click();
+
+    await button(page, 'TERMINATE').click();
+    await button(page, 'Save Results & Archive').click();
+    await page.getByText('The tournament could not be archived.', { exact: false }).waitFor();
+    expect((await state(page)).isActive).toBe(true);
+
+    db.exec('DROP TRIGGER broken');
+    db.close();
+    await button(page, 'Cancel').click();
+    await button(page, 'PLAY').click();
+    await warning.waitFor({ state: 'detached' });
+
+    // A screen that cannot render says so and can be reloaded.
+    const inMain = (action: 'badState' | 'crash') => app!.evaluate(({ BrowserWindow }, what) => {
+        const contents = BrowserWindow.getAllWindows()[0].webContents;
+        if (what === 'crash') contents.forcefullyCrashRenderer();
+        else contents.send('timer-update', { isActive: true, levels: [], tables: 'not a list', unassignedPlayers: [], bustedPlayers: [] });
+    }, action);
+    await inMain('badState');
+    await button(page, 'Reload').click();
+    await page.getByText('Bad Luck').waitFor();
+
+    // A page whose process dies is loaded again, and the tournament is still there.
+    await inMain('crash');
+    await expect.poll(() => app!.evaluate(({ BrowserWindow }) => Promise.race([
+        BrowserWindow.getAllWindows()[0].webContents.executeJavaScript('document.body.innerText'),
+        new Promise(resolve => setTimeout(resolve, 500, 'no answer')), // a dead page never replies
+    ])), { timeout: 10_000 }).toContain('Bad Luck');
 });

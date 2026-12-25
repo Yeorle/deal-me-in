@@ -88,6 +88,9 @@ export interface TournamentState {
     // must use it, not the current settings currency (which can change
     // mid-tournament and would mislabel the prize panel/projector).
     currency?: string;
+    // The last attempt to write this state to the database failed: whatever happened
+    // since the last good save would be lost if the app closed now.
+    saveFailed: boolean;
 }
 
 import { setActiveTournament, getRunningTournament, getTournamentById, createTournament, updateTournamentState, archiveTournament, finalizeTournament, TournamentMeta } from './db';
@@ -162,6 +165,9 @@ export class TournamentManager {
     // Keep the display awake only while a tournament clock is actually running.
     private powerSaveBlockerId: number | null = null;
 
+    // See TournamentState.
+    private saveFailed: boolean = false;
+
     constructor() { }
 
     public initialize(mainWindow: BrowserWindow, levels: Level[], players: Player[], playersPerTable: number, name: string, autoBalance: boolean, autoMerge: boolean, shuffleFinalTable: boolean, startingChips: number, prizes: Prize[], meta: TournamentMeta, tableCount: number = 0) {
@@ -169,7 +175,11 @@ export class TournamentManager {
         // latest state before we overwrite the in-memory fields. Otherwise any
         // ticks/mutations since the last save would be lost.
         this.pauseTimer();
-        this.save();
+        this.saveBeforeLeaving();
+
+        // Create the row before touching any field: if that fails, the current
+        // tournament is still loaded and intact. The state follows below.
+        const newId = Number(createTournament(name, {}, meta).lastInsertRowid);
 
         this.levels = levels;
         this.name = name;
@@ -186,6 +196,7 @@ export class TournamentManager {
         this.currency = meta.currency;
         this.bustElapsed = {};
         this.bustNumber = {};
+        this.saveFailed = false;
         this.unassignedPlayers = [...players]; // Start with all players unassigned
         this.bustedPlayers = [];
         this.playersRemaining = players.length;
@@ -200,22 +211,9 @@ export class TournamentManager {
 
         this.isPaused = true;
 
-        // Detach from the previous tournament row before anything broadcasts,
-        // so the immediate addWindow snapshot reports isActive: false instead
-        // of the old tournament's id.
-        this.tournamentId = null;
-
-        // Register the window only now that the state is reset — addWindow
-        // sends an immediate timer-update snapshot, which must not carry the
-        // previous tournament's data.
-        this.addWindow(mainWindow);
-
-        // Create new tournament in DB. tournamentId is set BEFORE building the
-        // state object so save() inside broadcastState() writes to the new row.
-        const initialState = this.getStateForSave();
-        const result = createTournament(name, initialState, meta);
-        this.tournamentId = Number(result.lastInsertRowid);
+        this.tournamentId = newId;
         this.rememberAsActive();
+        this.addWindow(mainWindow);
         devLog(`Initialized tournament "${name}" with ID: ${this.tournamentId}`);
 
         this.broadcastState();
@@ -263,7 +261,8 @@ export class TournamentManager {
     public load() {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const saved = getRunningTournament() as any;
-        if (saved) this.applySavedRow(saved);
+        const state = saved && this.parseSavedState(saved);
+        if (state) this.applySavedState(saved, state);
         // Broadcast so a window that was registered before the load (startup)
         // receives the restored state immediately instead of waiting for the
         // next tick/mutation. reloadFromDb() relies on this too.
@@ -288,16 +287,25 @@ export class TournamentManager {
         // the switch is aborted the current clock must keep its exact state.
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const saved = getTournamentById(id) as any;
-        if (!saved || saved.status !== 'running') {
-            console.warn(`switchTournament: tournament ${id} is not running`);
-            return;
-        }
+        if (!saved || saved.status !== 'running') throw new Error(`Tournament ${id} is not running`);
+        const state = this.parseSavedState(saved);
+        if (!state) throw new Error(`The saved state of tournament ${id} cannot be read`);
 
         this.pauseTimer();
-        this.save();
-        this.applySavedRow(saved);
+        this.saveBeforeLeaving();
+        this.applySavedState(saved, state);
         this.rememberAsActive();
         this.broadcastState();
+    }
+
+    // Loading another tournament drops the current one from memory, so it must be
+    // safely stored first.
+    private saveBeforeLeaving() {
+        this.save();
+        if (this.saveFailed) {
+            this.broadcastState();
+            throw new Error('The current tournament could not be saved');
+        }
     }
 
     // So that a restart, above all after a crash, reopens the tournament in use.
@@ -310,29 +318,25 @@ export class TournamentManager {
         }
     }
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    private applySavedRow(saved: any) {
-        // Parse first so a corrupt state column can't leave the singleton
-        // half-hydrated. Everything is then validated/coerced into locals
-        // BEFORE any in-memory field is committed — a wrong-typed container
-        // (e.g. `tables: {}`) would otherwise survive `|| []` and make the
-        // next getState()/getStateForSave() throw on `.map`, wedging every
-        // window and the timer for the rest of the session.
-        let parsed: unknown;
+    // Null (and a log entry) when the row's state is not a JSON object.
+    private parseSavedState(saved: { state: string }): Record<string, unknown> | null {
         try {
-            parsed = JSON.parse(saved.state as string);
+            const parsed: unknown = JSON.parse(saved.state);
+            // JSON.parse('null') succeeds, and arrays and numbers parse too.
+            if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) return parsed as Record<string, unknown>;
+            console.error('Saved tournament state is not an object');
         } catch (e) {
             console.error('Failed to parse saved tournament state', e);
-            return;
         }
-        // JSON.parse('null') succeeds and returns null, and arrays/numbers
-        // parse too — reject a non-object before committing anything.
-        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-            console.error('Saved tournament state is not an object');
-            return;
-        }
-        const state = parsed as Record<string, unknown>;
+        return null;
+    }
 
+    // Everything is validated/coerced into locals BEFORE any in-memory field is
+    // committed — a wrong-typed container (e.g. `tables: {}`) would otherwise
+    // survive `|| []` and make the next getState()/getStateForSave() throw on
+    // `.map`, wedging every window and the timer for the rest of the session.
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    private applySavedState(saved: any, state: Record<string, unknown>) {
         const num = (v: unknown, dflt: number): number =>
             typeof v === 'number' && Number.isFinite(v) ? v : dflt;
         const bool = (v: unknown, dflt: boolean): boolean =>
@@ -396,6 +400,7 @@ export class TournamentManager {
 
         // All validation passed — commit to memory.
         this.tournamentId = saved.id;
+        this.saveFailed = false;
         devLog('Restoring tournament state for ID:', this.tournamentId);
         this.name = saved.name;
         this.levels = levels;
@@ -1178,12 +1183,15 @@ export class TournamentManager {
         if (!this.tournamentId) return;
         try {
             updateTournamentState(this.tournamentId, this.getStateForSave());
+            this.saveFailed = false;
         } catch (e) {
             // Never let a DB hiccup escape: save() runs inside the timer tick's
             // catch (which pauses and broadcasts) and inside broadcastState, so
             // a throw here would turn a transient write failure into an
             // unhandled exception out of the interval callback.
             console.error('Failed to persist tournament state', e);
+            // The next broadcast tells the operator, and every later save retries.
+            this.saveFailed = true;
         }
     }
 
@@ -1246,7 +1254,8 @@ export class TournamentManager {
             elapsedTime: this.elapsedTime,
             prizes: this.prizes,
             entryFee: this.entryFee,
-            currency: this.currency
+            currency: this.currency,
+            saveFailed: this.saveFailed
         };
     }
 
@@ -1346,6 +1355,7 @@ export class TournamentManager {
         this.currency = '';
         this.bustElapsed = {};
         this.bustNumber = {};
+        this.saveFailed = false;
     }
 
     private computeTimeUntilNextBreak(): number | null {

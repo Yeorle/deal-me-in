@@ -191,6 +191,9 @@ export interface TournamentState {
     // Currency snapshot taken at tournament creation — format money with it,
     // not the current settings currency.
     currency?: string;
+    // The last attempt to save failed: changes since then would be lost if the
+    // app closed now.
+    saveFailed: boolean;
 }
 
 declare global {
