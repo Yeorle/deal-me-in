@@ -2,7 +2,7 @@ import { defineConfig, Plugin } from 'vite';
 import path from 'node:path';
 import electron from 'vite-plugin-electron/simple';
 import react from '@vitejs/plugin-react';
-import pkg from './package.json';
+import pkg from './package.json' with { type: 'json' };
 
 // Injected into the packaged index.html only — Vite's dev server needs inline
 // scripts (react-refresh preamble) and websockets for HMR, which a strict CSP
@@ -34,7 +34,6 @@ function injectCsp(): Plugin {
     };
 }
 
-// https://vitejs.dev/config/
 export default defineConfig({
     define: {
         __APP_VERSION__: JSON.stringify(pkg.version),
@@ -44,20 +43,19 @@ export default defineConfig({
         injectCsp(),
         electron({
             main: {
-                // Shortcut of `build.lib.entry`.
                 entry: 'electron/main.ts',
                 vite: {
                     build: {
-                        rollupOptions: {
+                        // Native module: it must stay in node_modules. If this is ignored, the
+                        // build succeeds but the app does not start.
+                        rolldownOptions: {
                             external: ['better-sqlite3'],
                         },
                     },
                 },
             },
             preload: {
-                // Shortcut of `build.rollupOptions.input`.
-                // Preload scripts may contain Web assets, so use the `build.rollupOptions.input` instead `build.lib.entry`.
-                input: path.join(__dirname, 'electron/preload.ts'),
+                input: path.join(import.meta.dirname, 'electron/preload.ts'),
             },
         }),
     ],
