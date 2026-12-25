@@ -40,8 +40,9 @@ gotchas, see [CLAUDE.md](../CLAUDE.md).
 
 Unit tests run with **Vitest** (`npm run test`): `tests/tournament.test.ts` covers the
 tournament engine (seating, bust/unbust, merge/balance/final-table, standings,
-finalize) with `electron` and `electron/db` mocked, and `tests/backup.test.ts`
-covers the pure backup path/JSON layer. `vitest.config.ts` is deliberately
+finalize) with `electron` and `electron/db` mocked, `tests/backup.test.ts`
+covers the backup path/JSON layer, and `tests/db.test.ts` runs the database layer and
+a full backup round trip against real SQLite in a temporary folder. `vitest.config.ts` is deliberately
 standalone so the electron Vite plugins are not loaded during tests. CI (GitHub
 Actions, `.github/workflows/ci.yml`) runs lint, typecheck, a Vite build and the
 Vitest suite on every push.
@@ -325,5 +326,5 @@ Sound cues are bundled mp3s in `src/assets/sounds/`, played only in the primary 
 - `npm run dev` — Vite dev server + Electron with HMR for both processes.
 - `npm run build` — `tsc` (typecheck only, app) → `tsc -p tsconfig.node.json --noEmit` (Vite configs) → `vite build` (renderer to `dist/`, main/preload to `dist-electron/` via `vite-plugin-electron`) → `electron-builder` (config in `electron-builder.json5`; artifacts under `release/<version>/`, git-ignored).
 - `npm run lint` — ESLint over the repo with `--max-warnings 0`.
-- **`better-sqlite3` is a native module**: it is declared `external` in the main-process Rollup options (`vite.config.ts`) and rebuilt against Electron's ABI by the `postinstall` script (`electron-builder install-app-deps`, skipped when `ELECTRON_SKIP_BINARY_DOWNLOAD` is set, as in CI) and again by electron-builder's own `npmRebuild` step during packaging. Do not try to bundle it.
+- **`better-sqlite3` is a native module**: it is declared `external` in the main-process Rollup options (`vite.config.ts`) and loaded from `node_modules` at runtime. Since version 13 it ships ready-made Node-API binaries that work in both Node and Electron, so nothing is compiled on install or when packaging (`npmRebuild` is off), and the tests can use real SQLite. Do not try to bundle it.
 - The two TypeScript "projects" (`tsconfig.json` includes both `src/` and `electron/`; `tsconfig.node.json` covers the Vite config files) are why type declarations are duplicated across the process boundary — when changing a shared shape, update **both** `electron/tournament.ts` and `src/types.d.ts` (the `/edit-tournament-state` skill enforces this).

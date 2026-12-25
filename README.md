@@ -92,17 +92,13 @@ player shows as `???` in past results.
 ## Development
 
 ```bash
-npm install        # first time (a postinstall step builds better-sqlite3 for Electron)
+npm install        # first time
 npm run dev        # Vite dev server + Electron with hot-module reload
 ```
 
 After installing, `npm run dev` is the only command needed for local development.
 
-When no prebuilt `better-sqlite3` binary exists for the current Electron version,
-the postinstall step compiles it, which needs Python and a C++ toolchain
-(`build-essential` on Debian/Ubuntu, Xcode Command Line Tools on macOS, Visual Studio
-Build Tools on Windows). To install without it — enough for lint, type-checks and
-tests, but not for running the app — set `ELECTRON_SKIP_BINARY_DOWNLOAD=1`, as CI does.
+Node.js 22.12 or later is required.
 
 ## Quality checks
 
