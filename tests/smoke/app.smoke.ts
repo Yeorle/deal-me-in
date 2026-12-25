@@ -292,7 +292,7 @@ test('the structure editor never loses or overwrites work', async () => {
     expect(await names()).toEqual(['Standard Turbo', 'Deep Stack', 'Brand New']);
 
     // Deleted meanwhile: saving says so, and saving again keeps it.
-    await page.evaluate(async () => window.api.deleteStructure((await window.api.getStructures())[2].id!));
+    await page.evaluate(async () => window.api.deleteStructure((await window.api.getStructures())[2].id));
     await name.fill('Brand New 2');
     await button(editor, 'Save').click();
     await editor.getByText('was deleted in the meantime', { exact: false }).waitFor();

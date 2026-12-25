@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Level, Player, Prize, Table, TournamentState } from '../../shared/types';
+import { Level, Player, Prize, Table, TournamentState, RunningTournament } from '../../shared/types';
 import TournamentCreator from './TournamentCreator';
 import ManagePlayersPanel from './ManagePlayersPanel';
 import FinalizeStandingsModal from './FinalizeStandingsModal';
@@ -56,9 +56,7 @@ const ControlPanel: React.FC = () => {
     const [loadFailed, setLoadFailed] = useState(false);
     const [isStateLoaded, setIsStateLoaded] = useState(false);
     const [isCreatorOpen, setIsCreatorOpen] = useState(false);
-    const [runningTournaments, setRunningTournaments] = useState<{ id: number; name: string; start_date: string }[]>(
-        [],
-    );
+    const [runningTournaments, setRunningTournaments] = useState<RunningTournament[]>([]);
 
     const [isProjectorOpen, setIsProjectorOpen] = useState(false);
     const [isFinalizeOpen, setIsFinalizeOpen] = useState(false);

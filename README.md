@@ -53,7 +53,7 @@ The two sides talk **only** through the IPC bridge in [`electron/preload.ts`](./
 electron/
   main.ts        IPC handlers, window creation, app lifecycle
   tournament.ts  TournamentManager singleton — the live tournament state
-  db.ts          better-sqlite3 setup, queries, default seed data
+  db/            better-sqlite3 setup, migrations, queries, demo data
   preload.ts     contextBridge: window.api + window.ipcRenderer
 src/
   App.tsx        routing + sidebar shell

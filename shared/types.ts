@@ -1,19 +1,47 @@
 // Shapes used by both the main process and the renderer. Nothing in shared/ may depend
 // on Node, Electron or the browser.
 
+// A player as stored in the roster.
+export interface PlayerRecord {
+    id: number;
+    name: string;
+    nickname: string | null;
+    email: string | null;
+    photo_path: string | null;
+}
+
+// What the roster forms send. `photoPath` is a file the operator just picked; without it
+// the current photo stays.
+export interface PlayerForm {
+    name: string;
+    nickname: string;
+    email: string;
+    photoPath?: string;
+}
+
+// A player in a tournament: only what is needed to show them. Tournament states outlive
+// the player, so they must not contain more personal data than this.
 export interface Player {
-    id?: number;
+    id: number;
     name: string;
     nickname?: string;
-    email?: string;
     photo_path?: string;
 }
 
-export interface Structure {
-    id?: number;
+export interface NewStructure {
     name: string;
     starting_chips: number;
-    data: string; // JSON-encoded Level[]
+    data: string; // JSON-encoded Level[], durations in minutes
+}
+
+export interface Structure extends NewStructure {
+    id: number;
+}
+
+export interface RunningTournament {
+    id: number;
+    name: string;
+    start_date: string | null;
 }
 
 export interface Seat {
@@ -54,8 +82,8 @@ export interface StandingRow {
 export interface ArchivedTournament {
     id: number;
     name: string;
-    start_date: string;
-    end_date: string;
+    start_date: string | null;
+    end_date: string | null;
     structure_name: string | null;
     entry_fee: number;
     currency: string;
@@ -80,8 +108,8 @@ export interface TournamentResultsData {
     tournament: {
         id: number;
         name: string;
-        start_date: string;
-        end_date: string;
+        start_date: string | null;
+        end_date: string | null;
         entry_fee: number;
         currency: string;
         structure_name: string | null;
@@ -92,7 +120,7 @@ export interface TournamentResultsData {
 export interface PlayerHistoryRow {
     tournament_id: number;
     name: string;
-    start_date: string;
+    start_date: string | null;
     place: number;
     playtime_sec: number;
     prize: number;
@@ -103,13 +131,10 @@ export interface PlayerHistoryRow {
 }
 
 export interface PlayerProfileData {
-    player: Player & { is_deleted?: number };
+    player: PlayerRecord;
     stats: {
         tournaments: number;
         total_playtime: number;
-        // Raw SQL sum across all currencies — kept for sign-color logic only;
-        // per-currency totals below are the display source.
-        total_earnings: number;
         best_place: number | null;
         wins: number;
         cashes: number;

@@ -16,23 +16,9 @@ vi.mock('electron', () => ({
 }));
 
 import * as db from '../electron/db';
+import { migrate } from '../electron/db/migrations';
+import type { SavedState } from '../electron/db/saved-state';
 import { exportAllData, importAllData } from '../electron/backup';
-
-interface PlayerRow {
-    id: number;
-    name: string;
-    email: string | null;
-    photo_path: string | null;
-    is_deleted: number;
-}
-interface TournamentRow {
-    id: number;
-    status: string;
-    state: string;
-    structure_id: number | null;
-    structure_name: string | null;
-    end_date: string | null;
-}
 
 const META = { entryFee: 20, currency: 'EUR', structureId: 1, structureName: 'Standard Turbo' };
 const tempDirs: string[] = [];
@@ -49,11 +35,13 @@ function openFreshDatabase() {
     db.initDB();
 }
 
-const players = () => db.getPlayers() as PlayerRow[];
-const tournament = (id: number) => db.getTournamentById(id) as TournamentRow;
+const players = () => db.getPlayers();
+const tournament = (id: number) => db.getTournamentById(id)!;
+
+const savedState = (id: number) => JSON.parse(tournament(id).state!) as SavedState;
 
 function createTournament(state: object = {}, meta = META): number {
-    return Number(db.createTournament('Friday Night', state, meta).lastInsertRowid);
+    return db.createTournament('Friday Night', state, meta);
 }
 
 function photoPath(name: string) {
@@ -76,6 +64,28 @@ afterEach(() => {
     for (const dir of tempDirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
 });
 
+// Before soft delete and the entry-fee/currency/structure snapshots existed.
+function writeOldDatabase() {
+    db.closeDB();
+    env.userData = makeTempDir();
+    const old = new Database(path.join(env.userData, 'poker_manager.db'));
+    old.exec(`
+        CREATE TABLE Players (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, nickname TEXT, email TEXT, photo_path TEXT);
+        CREATE TABLE Structures (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, starting_chips INTEGER DEFAULT 0, data JSON);
+        CREATE TABLE Tournaments (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, start_date TEXT, end_date TEXT, status TEXT DEFAULT 'running', state JSON);
+    `);
+    old.prepare('INSERT INTO Players (name, email) VALUES (?, ?)').run('Alice', 'alice@example.com');
+    old.prepare('INSERT INTO Tournaments (name, state) VALUES (?, ?)').run(
+        'Old Night',
+        JSON.stringify({
+            tables: [{ seats: [{ player: { id: 1, name: 'Alice', email: 'alice@example.com' } }] }],
+            unassignedPlayers: [],
+            bustedPlayers: [],
+        }),
+    );
+    old.close();
+}
+
 describe('first run', () => {
     it('seeds demo players and structures only when the database file is new', () => {
         expect(players()).toHaveLength(10);
@@ -90,33 +100,11 @@ describe('first run', () => {
 });
 
 describe('migration from the first schema', () => {
-    // Before soft delete and the entry-fee/currency/structure snapshots existed.
-    function writeOldDatabase() {
-        db.closeDB();
-        env.userData = makeTempDir();
-        const old = new Database(path.join(env.userData, 'poker_manager.db'));
-        old.exec(`
-            CREATE TABLE Players (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, nickname TEXT, email TEXT, photo_path TEXT);
-            CREATE TABLE Structures (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, starting_chips INTEGER DEFAULT 0, data JSON);
-            CREATE TABLE Tournaments (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, start_date TEXT, end_date TEXT, status TEXT DEFAULT 'running', state JSON);
-        `);
-        old.prepare('INSERT INTO Players (name, email) VALUES (?, ?)').run('Alice', 'alice@example.com');
-        old.prepare('INSERT INTO Tournaments (name, state) VALUES (?, ?)').run(
-            'Old Night',
-            JSON.stringify({
-                tables: [{ seats: [{ player: { id: 1, name: 'Alice', email: 'alice@example.com' } }] }],
-                unassignedPlayers: [],
-                bustedPlayers: [],
-            }),
-        );
-        old.close();
-    }
-
     it('keeps existing rows, adds the new columns and allows finalizing', () => {
         writeOldDatabase();
         db.initDB();
 
-        expect(players()).toMatchObject([{ name: 'Alice', email: 'alice@example.com', is_deleted: 0 }]);
+        expect(players()).toMatchObject([{ name: 'Alice', email: 'alice@example.com' }]);
         db.finalizeTournament(1, [result(1, 1, 50, 0)]);
         expect(db.getArchivedTournaments()).toMatchObject([
             { name: 'Old Night', entry_fee: 0, currency: 'EUR', winner_name: 'Alice', prize_pool: 50 },
@@ -136,6 +124,69 @@ describe('migration from the first schema', () => {
         db.closeDB();
         expect(() => db.initDB()).not.toThrow();
         expect(players()).toHaveLength(1);
+    });
+});
+
+describe('schema versions', () => {
+    const version = (file = path.join(env.userData, 'poker_manager.db')) => {
+        const other = new Database(file, { readonly: true });
+        const v = other.pragma('user_version', { simple: true });
+        other.close();
+        return v;
+    };
+    const backups = () => {
+        const dir = path.join(env.userData, 'backups');
+        return fs.existsSync(dir) ? fs.readdirSync(dir).map((name) => path.join(dir, name)) : [];
+    };
+
+    it('marks a new database as up to date, without a backup', () => {
+        expect(version()).toBe(1);
+        expect(backups()).toEqual([]);
+    });
+
+    it('copies an older database before changing it, once', () => {
+        writeOldDatabase();
+        db.initDB();
+        db.closeDB();
+        db.initDB();
+        expect(version()).toBe(1);
+        const [copy, ...more] = backups();
+        expect(more).toEqual([]);
+        expect(version(copy)).toBe(0);
+        const old = new Database(copy, { readonly: true });
+        expect(old.prepare('SELECT name, email FROM Players').all()).toEqual([
+            { name: 'Alice', email: 'alice@example.com' },
+        ]);
+        old.close();
+    });
+
+    it('refuses a database from a newer version of the app instead of damaging it', () => {
+        db.getDB().pragma('user_version = 99');
+        db.closeDB();
+        expect(() => db.initDB()).toThrow(/newer version[^]*poker_manager\.db/);
+        expect(version()).toBe(99);
+    });
+
+    it('runs only the missing migrations, in order, and all of them or none', () => {
+        const raw = new Database(':memory:');
+        const ran: string[] = [];
+        const step = (name: string) => (d: Database.Database) => {
+            ran.push(name);
+            d.exec(`CREATE TABLE ${name} (x)`);
+        };
+        const tables = () => raw.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").pluck().all();
+
+        migrate(raw, null, [step('a')]);
+        migrate(raw, null, [step('a'), step('b'), step('c')]);
+        expect(ran).toEqual(['a', 'b', 'c']);
+
+        const fail = () => {
+            throw new Error('broken');
+        };
+        expect(() => migrate(raw, null, [step('a'), step('b'), step('c'), step('d'), fail])).toThrow('broken');
+        expect(tables()).toEqual(['a', 'b', 'c']);
+        expect(raw.pragma('user_version', { simple: true })).toBe(3);
+        raw.close();
     });
 });
 
@@ -175,11 +226,11 @@ describe('deletePlayer', () => {
         });
 
         db.deletePlayer(seated.id);
-        expect(JSON.parse(tournament(id).state).playersRemaining).toBe(2);
+        expect(savedState(id).playersRemaining).toBe(2);
         db.deletePlayer(waiting.id);
-        expect(JSON.parse(tournament(id).state).playersRemaining).toBe(1);
+        expect(savedState(id).playersRemaining).toBe(1);
         db.deletePlayer(busted.id); // was not counted as remaining
-        const state = JSON.parse(tournament(id).state);
+        const state = savedState(id);
         expect(state.playersRemaining).toBe(1);
         expect(state.bustElapsed).toEqual({});
         for (const p of [seated, waiting, busted]) expect(tournament(id).state).not.toContain(p.name);
@@ -203,11 +254,11 @@ describe('deletePlayer', () => {
     it('deletes the photo file, and a deleted player cannot be edited back', () => {
         const photo = photoPath('alice.jpg');
         fs.writeFileSync(photo, 'x');
-        const id = Number(db.addPlayer({ name: 'Alice', photo_path: photo }).lastInsertRowid);
+        const id = db.addPlayer({ name: 'Alice', photo_path: photo });
 
         db.deletePlayer(id);
         expect(fs.existsSync(photo)).toBe(false);
-        expect(db.updatePlayer({ id, name: 'Alice again' }).changes).toBe(0);
+        expect(db.updatePlayer(id, { name: 'Alice again' })).toBe(false);
     });
 });
 
@@ -229,9 +280,8 @@ describe('updatePlayer', () => {
         const [running, past] = [createTournament(state), createTournament(state)];
         db.archiveTournament(past);
 
-        db.updatePlayer({ id: alice.id, name: 'Alicia', nickname: 'Al' });
-        const seats = (id: number) =>
-            JSON.parse(tournament(id).state).tables[0].seats.map((s: { player: object }) => s.player);
+        db.updatePlayer(alice.id, { name: 'Alicia', nickname: 'Al' });
+        const seats = (id: number) => savedState(id).tables![0].seats!.map((seat) => seat.player!);
         expect(seats(running)).toEqual([
             { id: alice.id, name: 'Alicia', nickname: 'Al' },
             { id: bob.id, name: bob.name },
@@ -244,11 +294,11 @@ describe('updatePlayer', () => {
         const newPhoto = photoPath('new.jpg');
         fs.writeFileSync(oldPhoto, 'x');
         fs.writeFileSync(newPhoto, 'x');
-        const id = Number(db.addPlayer({ name: 'Alice', photo_path: oldPhoto }).lastInsertRowid);
+        const id = db.addPlayer({ name: 'Alice', photo_path: oldPhoto });
 
-        db.updatePlayer({ id, name: 'Alicia', photo_path: oldPhoto });
+        db.updatePlayer(id, { name: 'Alicia', photo_path: oldPhoto });
         expect(fs.existsSync(oldPhoto)).toBe(true);
-        db.updatePlayer({ id, name: 'Alicia', photo_path: newPhoto });
+        db.updatePlayer(id, { name: 'Alicia', photo_path: newPhoto });
         expect(fs.existsSync(oldPhoto)).toBe(false);
         expect(fs.existsSync(newPhoto)).toBe(true);
     });
@@ -261,9 +311,9 @@ describe('photo files', () => {
         fs.writeFileSync(precious, 'x');
         const sneaky = path.join(env.userData, 'photos', '..', 'poker_manager.db');
         for (const target of [precious, sneaky]) {
-            const id = Number(db.addPlayer({ name: 'Mallory', photo_path: target }).lastInsertRowid);
-            db.updatePlayer({ id, name: 'Mallory', photo_path: undefined });
-            const other = Number(db.addPlayer({ name: 'Mallory', photo_path: target }).lastInsertRowid);
+            const id = db.addPlayer({ name: 'Mallory', photo_path: target });
+            db.updatePlayer(id, { name: 'Mallory', photo_path: null });
+            const other = db.addPlayer({ name: 'Mallory', photo_path: target });
             db.deletePlayer(other);
             expect(fs.existsSync(target)).toBe(true);
         }
@@ -278,11 +328,10 @@ describe('finalizeTournament', () => {
         db.finalizeTournament(id, [result(b.id, 2), result(a.id, 1, 40)]);
 
         expect(tournament(id)).toMatchObject({ status: 'archived' });
-        expect(tournament(id).end_date).toBeTruthy();
         expect(db.getRunningTournaments()).toHaveLength(0);
-        expect(db.getTournamentResults(id)?.results.map((r) => (r as { place: number }).place)).toEqual([1, 2]);
+        expect(db.getTournamentResults(id)?.results.map((r) => r.place)).toEqual([1, 2]);
         expect(db.getArchivedTournaments()).toMatchObject([
-            { id, player_count: 2, prize_pool: 40, winner_name: a.name },
+            { id, player_count: 2, prize_pool: 40, winner_name: a.name, end_date: expect.any(String) },
         ]);
     });
 
@@ -297,15 +346,15 @@ describe('finalizeTournament', () => {
 describe('running tournaments and structures', () => {
     it('only deletes archived tournaments, together with their results', () => {
         const id = createTournament();
-        expect(db.deleteTournament(id).changes).toBe(0);
+        expect(db.deleteTournament(id)).toBe(false);
         db.finalizeTournament(id, [result(players()[0].id, 1)]);
-        expect(db.deleteTournament(id).changes).toBe(1);
+        expect(db.deleteTournament(id)).toBe(true);
         expect(db.getAllRowsForExport().tournamentResults).toHaveLength(0);
     });
 
     it('reopens the tournament last in use, not the newest', () => {
         const [first, second, third] = [createTournament(), createTournament(), createTournament()];
-        const opened = () => (db.getRunningTournament() as TournamentRow).id;
+        const opened = () => db.getRunningTournament()!.id;
         expect(opened()).toBe(third);
         db.setActiveTournament(second);
         expect(opened()).toBe(second);
@@ -353,10 +402,7 @@ describe('backup against a real database', () => {
         const photoDir = path.join(env.userData, 'photos');
         fs.mkdirSync(photoDir, { recursive: true });
         fs.writeFileSync(path.join(photoDir, 'zoe.jpg'), 'zoe-photo');
-        const zoe = Number(
-            db.addPlayer({ name: 'Zoé', email: 'zoe@example.com', photo_path: path.join(photoDir, 'zoe.jpg') })
-                .lastInsertRowid,
-        );
+        const zoe = db.addPlayer({ name: 'Zoé', email: 'zoe@example.com', photo_path: path.join(photoDir, 'zoe.jpg') });
         const [a, b] = players();
         const done = createTournament();
         db.finalizeTournament(done, [result(zoe, 1, 100.5), result(a.id, 2), result(b.id, 3)]);
@@ -396,9 +442,10 @@ describe('backup against a real database', () => {
         expect(tournament(id)).toMatchObject({ structure_id: null, structure_name: 'Standard Turbo' });
     });
 
-    it('repairs such a reference when the database is opened', () => {
+    it('repairs such a reference when an old database is opened', () => {
         const id = createTournament();
         db.getDB().prepare('DELETE FROM Structures WHERE id = 1').run();
+        db.getDB().pragma('user_version = 0');
         db.closeDB();
         db.initDB();
         expect(tournament(id).structure_id).toBeNull();

@@ -121,7 +121,7 @@ const StructureEditor: React.FC = () => {
             try {
                 const struct = await window.api.getStructure(id);
                 if (struct) {
-                    setEditId(struct.id!);
+                    setEditId(struct.id);
                     setStructureName(struct.name);
                     setStartingChips(struct.starting_chips);
                     // Normalize: older structures may lack `ante` (JSON.stringify drops the key
@@ -285,8 +285,8 @@ const StructureEditor: React.FC = () => {
             };
 
             if (editId) {
-                const { changes } = await window.api.updateStructure({ ...structData, id: editId });
-                if (changes === 0) {
+                const exists = await window.api.updateStructure({ ...structData, id: editId });
+                if (!exists) {
                     setEditId(null);
                     setNotice({ kind: 'error', text: t('editor.deletedMeanwhile') });
                     return false;
@@ -294,8 +294,8 @@ const StructureEditor: React.FC = () => {
             } else {
                 // Capture the new row id so a second "Save" updates the same
                 // structure instead of inserting a duplicate.
-                const result = await window.api.saveStructure(structData);
-                setEditId(Number(result.lastInsertRowid));
+                const newId = await window.api.saveStructure(structData);
+                setEditId(newId);
             }
             setSavedSnapshot(snapshot(structureName, startingChips, levels));
             return true;

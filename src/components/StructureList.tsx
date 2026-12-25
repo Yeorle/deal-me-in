@@ -101,13 +101,13 @@ const StructureList: React.FC = () => {
 
                         <div className="flex gap-2 mt-auto pt-4 border-t border-line">
                             <button
-                                onClick={() => handleEdit(struct.id!)}
+                                onClick={() => handleEdit(struct.id)}
                                 className="flex-1 bg-surface border border-line text-ink py-1.5 rounded text-xs font-medium hover:bg-surface-sunken transition-colors"
                             >
                                 {t('common.edit')}
                             </button>
                             <button
-                                onClick={() => confirmDelete(struct.id!)}
+                                onClick={() => confirmDelete(struct.id)}
                                 className="flex-1 bg-surface border border-line text-ink-muted py-1.5 rounded text-xs font-medium hover:bg-danger-soft hover:text-danger transition-colors"
                             >
                                 {t('common.delete')}

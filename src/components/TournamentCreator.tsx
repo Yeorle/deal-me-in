@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { CreateTournamentConfig, Player, Prize, Structure } from '../../shared/types';
+import { CreateTournamentConfig, PlayerRecord, Prize, Structure } from '../../shared/types';
 import { useSettings } from '../i18n/useSettings';
 import { blurOnWheel } from '../utils/blurOnWheel';
 import { placeLabel } from '../utils/place';
@@ -13,7 +13,7 @@ interface TournamentCreatorProps {
 const TournamentCreator: React.FC<TournamentCreatorProps> = ({ onClose, onSave }) => {
     const { t, formatCurrency, currency, language } = useSettings();
     const [structures, setStructures] = useState<Structure[]>([]);
-    const [players, setPlayers] = useState<Player[]>([]);
+    const [players, setPlayers] = useState<PlayerRecord[]>([]);
     const [selectedStructureId, setSelectedStructureId] = useState<number | null>(null);
     const [selectedPlayerIds, setSelectedPlayerIds] = useState<number[]>([]);
     // null until the operator types a number: then it follows the selected players.
@@ -37,8 +37,8 @@ const TournamentCreator: React.FC<TournamentCreatorProps> = ({ onClose, onSave }
             setStructures(s);
             setPlayers(p);
 
-            if (s.length > 0) setSelectedStructureId(s[0].id!);
-            if (p.length > 0) setSelectedPlayerIds(p.map((x) => x.id!));
+            if (s.length > 0) setSelectedStructureId(s[0].id);
+            if (p.length > 0) setSelectedPlayerIds(p.map((x) => x.id));
         };
         loadData().catch((e) => {
             console.error('Failed to load creator data', e);
@@ -322,7 +322,7 @@ const TournamentCreator: React.FC<TournamentCreatorProps> = ({ onClose, onSave }
                                 <button
                                     type="button"
                                     className="text-ink-muted hover:text-ink transition-colors"
-                                    onClick={() => setSelectedPlayerIds(players.map((p) => p.id!))}
+                                    onClick={() => setSelectedPlayerIds(players.map((p) => p.id))}
                                 >
                                     {t('creator.selectAll')}
                                 </button>
@@ -338,7 +338,7 @@ const TournamentCreator: React.FC<TournamentCreatorProps> = ({ onClose, onSave }
                         </div>
                         <div className="bg-surface border border-line rounded p-3 max-h-60 overflow-y-auto grid grid-cols-2 gap-2">
                             {players.map((p) => {
-                                const selected = selectedPlayerIds.includes(p.id!);
+                                const selected = selectedPlayerIds.includes(p.id);
                                 return (
                                     <button
                                         type="button"
@@ -348,7 +348,7 @@ const TournamentCreator: React.FC<TournamentCreatorProps> = ({ onClose, onSave }
                                                 ? 'border-accent bg-accent-50'
                                                 : 'border-line bg-surface hover:bg-surface-sunken'
                                         }`}
-                                        onClick={() => togglePlayer(p.id!)}
+                                        onClick={() => togglePlayer(p.id)}
                                     >
                                         <div className="text-sm text-ink font-medium">{p.name}</div>
                                         <div className="text-xs text-ink-muted">{p.nickname}</div>

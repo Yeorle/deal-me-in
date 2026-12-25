@@ -24,7 +24,7 @@ description: Use when adding, removing, or changing a field on TournamentState (
 
 `applySavedState()` runs on rows saved by any earlier version and on imported backups. Check the type of the value and fall back to a default. Do not write `state.foo ?? fallback`: that lets a value of the wrong type through, which has hung the app before. Validate everything into local variables first and assign the fields last, so a bad row cannot leave a half-restored tournament.
 
-If the value contains player data, store only what `sanitizePlayer()` allows, and make sure `scrubPlayerFromTournamentStates()` in `db.ts` removes it when the player is deleted.
+If the value contains player data, store only what `sanitizePlayer()` allows, and make sure `removePlayer()` in `electron/db/saved-state.ts` removes it when the player is deleted.
 
 A database *column* is a different thing: see `/change-db-schema`.
 

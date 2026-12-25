@@ -2,8 +2,11 @@ import type {
     ArchivedTournament,
     BackupOperationResult,
     CreateTournamentConfig,
-    Player,
+    NewStructure,
+    PlayerForm,
+    PlayerRecord,
     PlayerProfileData,
+    RunningTournament,
     SeatMove,
     SoundCue,
     StandingRow,
@@ -25,19 +28,16 @@ declare global {
             send: (channel: 'start-timer' | 'pause-timer') => void;
         };
         api: {
-            getPlayers: () => Promise<Player[]>;
-            addPlayer: (
-                player: Player & { photoPath?: string },
-            ) => Promise<{ changes: number; lastInsertRowid: number | bigint }>;
-            updatePlayer: (
-                player: Player & { photoPath?: string },
-            ) => Promise<{ changes: number; lastInsertRowid: number | bigint }>;
+            getPlayers: () => Promise<PlayerRecord[]>;
+            addPlayer: (form: PlayerForm) => Promise<void>;
+            updatePlayer: (id: number, form: PlayerForm) => Promise<void>;
             // Refused while the player is in a running tournament (names returned).
             deletePlayer: (id: number) => Promise<{ deleted: boolean; runningTournaments: string[] }>;
-            saveStructure: (structure: Structure) => Promise<{ lastInsertRowid: number | bigint }>;
+            // Returns the new id.
+            saveStructure: (structure: NewStructure) => Promise<number>;
             getStructure: (id: number) => Promise<Structure | undefined>;
-            // `changes` is 0 when the structure no longer exists.
-            updateStructure: (structure: Structure) => Promise<{ changes: number }>;
+            // False when the structure no longer exists.
+            updateStructure: (structure: Structure) => Promise<boolean>;
             deleteStructure: (id: number) => Promise<void>;
             randomizeSeating: (playersPerTable?: number) => Promise<void>;
             bustPlayer: (playerId: number) => Promise<void>;
@@ -59,14 +59,14 @@ declare global {
             finalizeTournament: (survivorIds: number[], eliminatedIds: number[]) => Promise<number | null>;
             getTournamentResults: (id: number) => Promise<TournamentResultsData | null>;
             getPlayerProfile: (id: number) => Promise<PlayerProfileData | null>;
-            getRunningTournaments: () => Promise<{ id: number; name: string; start_date: string }[]>;
+            getRunningTournaments: () => Promise<RunningTournament[]>;
             switchTournament: (id: number) => Promise<void>;
             stopTournament: () => Promise<void>;
             setTimeLeft: (seconds: number) => void;
             nextLevel: () => void;
             previousLevel: () => void;
             getArchivedTournaments: () => Promise<ArchivedTournament[]>;
-            deleteTournament: (id: number) => Promise<void>;
+            deleteTournament: (id: number) => Promise<boolean>;
             onSeatMoves: (callback: (moves: SeatMove[]) => void) => () => void;
             getSettings: () => Promise<Record<string, string>>;
             setSetting: (key: string, value: string) => Promise<Record<string, string>>;

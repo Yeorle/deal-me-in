@@ -19,7 +19,7 @@ const PlayerProfile: React.FC = () => {
     const [nickname, setNickname] = useState('');
     const [email, setEmail] = useState('');
     const [photoPath, setPhotoPath] = useState('');
-    const [existingPhotoPath, setExistingPhotoPath] = useState<string | undefined>(undefined);
+    const [existingPhotoPath, setExistingPhotoPath] = useState<string | null>(null);
     const [justSaved, setJustSaved] = useState(false);
     const [saveError, setSaveError] = useState(false);
     const [validationError, setValidationError] = useState<string | null>(null);
@@ -103,14 +103,7 @@ const PlayerProfile: React.FC = () => {
         setSaveError(false);
         setIsSaving(true);
         try {
-            await window.api.updatePlayer({
-                id: Number(id),
-                name,
-                nickname,
-                email,
-                photoPath,
-                photo_path: existingPhotoPath,
-            });
+            await window.api.updatePlayer(Number(id), { name, nickname, email, photoPath });
         } catch (err) {
             console.error('Failed to save player', err);
             setSaveError(true);

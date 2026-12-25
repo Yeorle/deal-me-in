@@ -20,7 +20,7 @@ When a tournament is finalized, one row per player is written to the **`Tourname
    - Survivor playtime = full `elapsedTime`; busted playtime = `bustElapsed[id]`.
    - The alternative is `reset()` (`tournament:stop`) — archives with **no** results.
 
-3. **Reporting** (`electron/db.ts`)
+3. **Reporting** (`electron/db/tournaments.ts`, `players.ts`)
    - `getArchivedTournaments()` — History list (entrants, prize pool, winner via subqueries).
    - `getTournamentResults(id)` — one tournament's meta + ranked result rows (joined to `Players`).
    - `getPlayerProfile(id)` — a player's aggregate stats + per-tournament history.
@@ -35,7 +35,7 @@ When a tournament is finalized, one row per player is written to the **`Tourname
 
 ## Adding a new stat or column
 
-- A new **per-result field** → follow `/change-db-schema` for the column (skipping its backup steps silently loses the data in every export), populate it in `finalize()` / `finalizeTournament`, and surface it in the relevant `db.ts` query + renderer page. New shapes go in `shared/types.ts`.
+- A new **per-result field** → follow `/change-db-schema` for the column (skipping its backup steps silently loses the data in every export), populate it in `finalize()` / `finalizeTournament`, and surface it in the relevant query in `electron/db/` + renderer page. New shapes go in `shared/types.ts`.
 - A new **aggregate stat** (no schema change) → extend the `SELECT` in `getPlayerProfile()` and the `PlayerProfileData.stats` type, then render it.
 - New IPC for any of this → follow `/add-ipc-channel`.
 

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Player } from '../../shared/types';
+import { PlayerRecord } from '../../shared/types';
 import { useSettings } from '../i18n/useSettings';
 import { mediaUrl } from '../utils/media';
 import { defaultAvatar } from '../utils/avatar';
@@ -9,7 +9,7 @@ import ConfirmationModal from './ConfirmationModal';
 const PlayerManagement: React.FC = () => {
     const { t } = useSettings();
     const navigate = useNavigate();
-    const [players, setPlayers] = useState<Player[]>([]);
+    const [players, setPlayers] = useState<PlayerRecord[]>([]);
 
     const [name, setName] = useState('');
     const [nickname, setNickname] = useState('');
@@ -194,7 +194,7 @@ const PlayerManagement: React.FC = () => {
                                 <td className="px-5 py-3 text-ink-soft">{player.email || '-'}</td>
                                 <td className="px-5 py-3 text-right">
                                     <button
-                                        onClick={(e) => confirmDeleteClick(player.id!, e)}
+                                        onClick={(e) => confirmDeleteClick(player.id, e)}
                                         className="text-ink-muted hover:text-danger text-xs font-medium transition-colors"
                                     >
                                         {t('common.delete')}

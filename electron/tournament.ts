@@ -12,7 +12,7 @@ import type {
     TournamentState,
 } from '../shared/types';
 
-// Engine logs mention player names, so like the SQL logging in db.ts they are
+// Engine logs mention player names, so like the SQL logging they are
 // dev-only.
 function devLog(...args: unknown[]) {
     if (!app?.isPackaged) console.log(...args);
@@ -135,7 +135,7 @@ export class TournamentManager {
 
         // Create the row before touching any field: if that fails, the current
         // tournament is still loaded and intact. The state follows below.
-        const newId = Number(createTournament(name, {}, meta).lastInsertRowid);
+        const newId = createTournament(name, {}, meta);
 
         this.levels = levels;
         this.name = name;
@@ -309,9 +309,9 @@ export class TournamentManager {
                 isBreak: !!l.isBreak,
             }));
         const asPlayer = (p: unknown): Player | null => {
-            if (!isObj(p) || typeof p.name !== 'string') return null;
+            if (!isObj(p) || typeof p.id !== 'number' || typeof p.name !== 'string') return null;
             return {
-                id: typeof p.id === 'number' ? p.id : undefined,
+                id: p.id,
                 name: p.name,
                 nickname: typeof p.nickname === 'string' ? p.nickname : undefined,
                 photo_path: typeof p.photo_path === 'string' ? p.photo_path : undefined,
@@ -852,7 +852,7 @@ export class TournamentManager {
                 this.bustNumber[playerId] = Math.max(0, ...Object.values(this.bustNumber)) + 1;
                 this.bustElapsed[playerId] = this.elapsedTime;
             }
-            const later = this.bustedPlayers.findIndex((p) => this.bustNumber[p.id!] > this.bustNumber[playerId]);
+            const later = this.bustedPlayers.findIndex((p) => this.bustNumber[p.id] > this.bustNumber[playerId]);
             this.bustedPlayers.splice(later === -1 ? this.bustedPlayers.length : later, 0, bustedPlayer);
             devLog(`Player ${bustedPlayer.name} busted and removed from seat.`);
             this.emitSoundCue('eliminate');
@@ -1261,7 +1261,7 @@ export class TournamentManager {
     private rankPlayers(survivorIds: number[] = [], eliminatedIds: number[] = []): StandingRow[] {
         const inOrder = (players: Player[], ids: number[]) => {
             const rank = (p: Player) => {
-                const index = ids.indexOf(p.id!);
+                const index = ids.indexOf(p.id);
                 return index === -1 ? ids.length : index;
             };
             return [...players].sort((a, b) => rank(a) - rank(b)); // stable
@@ -1273,10 +1273,10 @@ export class TournamentManager {
             const isSurvivor = i < survivors.length;
             return {
                 place: i + 1,
-                playerId: p.id!,
+                playerId: p.id,
                 name: p.name,
                 photoPath: p.photo_path ?? null,
-                playtimeSec: isSurvivor ? this.elapsedTime : (this.bustElapsed[p.id!] ?? this.elapsedTime),
+                playtimeSec: isSurvivor ? this.elapsedTime : (this.bustElapsed[p.id] ?? this.elapsedTime),
                 prize: this.prizeForPlace(i + 1),
                 isSurvivor,
             };
