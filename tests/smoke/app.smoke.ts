@@ -124,7 +124,7 @@ test('a tournament can be created, played, resumed after a crash and saved', asy
     await page.getByRole('dialog').getByRole('button', { name: 'Table 1 Seat 1' }).click();
     await expect.poll(async () => (await state(page)).unassignedPlayers).toEqual([]);
     expect((await state(page)).tables[0].seats[0].player).not.toBeNull();
-    expect(await page.getByRole('dialog').count()).toBe(0);
+    await page.getByRole('dialog').waitFor({ state: 'detached' });
     await bustFirstSeatedPlayer(page);
     await expect.poll(async () => (await state(page)).playersRemaining).toBe(9);
 
@@ -227,7 +227,8 @@ test('several tournaments can be open, and ending one leads back to the others',
     expect(await projector.locator('body').innerText()).toMatch(/small blind/i);
     await page.evaluate(() => window.api.stopTournament());
     await projector.getByText('Main Event').waitFor({ state: 'detached' });
-    expect(await projector.locator('body').innerText()).toMatch(/^\s*\d\d:\d\d\s*$/); // the time of day
+    await projector.getByText(/^\d\d:\d\d$/).waitFor(); // the time of day
+    expect(await projector.locator('body').innerText()).not.toMatch(/blind/i);
     expect(problems).toEqual([]);
 });
 

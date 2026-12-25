@@ -65,7 +65,7 @@ const CurrentLevel: React.FC<DisplayProps> = ({ state, theme }) => {
         theme.backgroundType === 'color' && contrastRatio(accentPalettes[accentColor][500], theme.backgroundColor) >= 3;
 
     return (
-        <main className="flex min-h-0 flex-col items-center border-x" style={{ ...COLUMN, ...FAINT_BORDER }}>
+        <section className="flex min-h-0 flex-col items-center border-x" style={{ ...COLUMN, ...FAINT_BORDER }}>
             <h1
                 className="line-clamp-2 w-full shrink-0 break-words text-center font-medium leading-tight tracking-tight"
                 style={{ fontSize: size(name.length > 30 ? 2.2 : 3.5) }}
@@ -113,7 +113,7 @@ const CurrentLevel: React.FC<DisplayProps> = ({ state, theme }) => {
                     <Ante label={t('projector.nextAnte')} amount={next?.ante} fontSize={1.25} />
                 </div>
             </div>
-        </main>
+        </section>
     );
 };
 

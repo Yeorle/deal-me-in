@@ -45,7 +45,7 @@ const ProjectorView: React.FC = () => {
 const IdleDisplay: React.FC<{ theme: ProjectorTheme }> = ({ theme }) => {
     const time = useWallClock();
     return (
-        <main className="flex h-full flex-col items-center justify-center" style={{ gap: size(3) }}>
+        <div className="flex h-full flex-col items-center justify-center" style={{ gap: size(3) }}>
             <img
                 src={theme.logoPath ? mediaUrl(theme.logoPath) : DEFAULT_LOGO}
                 alt=""
@@ -55,7 +55,7 @@ const IdleDisplay: React.FC<{ theme: ProjectorTheme }> = ({ theme }) => {
             <div className="font-medium leading-none tabular" style={{ fontSize: size(8) }}>
                 {time}
             </div>
-        </main>
+        </div>
     );
 };
 
