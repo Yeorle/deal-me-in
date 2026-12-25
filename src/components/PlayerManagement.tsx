@@ -4,6 +4,7 @@ import { Player } from '../types';
 import { useSettings } from '../i18n/useSettings';
 import { mediaUrl } from '../utils/media';
 import { defaultAvatar } from '../utils/avatar';
+import ConfirmationModal from './ConfirmationModal';
 
 const PlayerManagement: React.FC = () => {
     const { t } = useSettings();
@@ -17,10 +18,8 @@ const PlayerManagement: React.FC = () => {
     const [isSaving, setIsSaving] = useState(false);
     const [saveError, setSaveError] = useState(false);
 
-    const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
     const [playerToDelete, setPlayerToDelete] = useState<number | null>(null);
-    const [hasConfirmedDelete, setHasConfirmedDelete] = useState(false);
-    const [deleteError, setDeleteError] = useState(false);
+    const [deleteError, setDeleteError] = useState<string | null>(null);
 
 
     const fetchPlayers = async () => {
@@ -63,24 +62,24 @@ const PlayerManagement: React.FC = () => {
     const confirmDeleteClick = (id: number, e: React.MouseEvent) => {
         e.stopPropagation();
         setPlayerToDelete(id);
-        setHasConfirmedDelete(false);
-        setDeleteError(false);
-        setIsDeleteModalOpen(true);
+        setDeleteError(null);
     };
 
     const handleDelete = async () => {
-        if (playerToDelete !== null) {
-            try {
-                await window.api.deletePlayer(playerToDelete);
-                setIsDeleteModalOpen(false);
-                setPlayerToDelete(null);
-                fetchPlayers();
-            } catch (error) {
-                console.error('Failed to delete player:', error);
-                // Leave the modal open with a visible error so the operator
-                // knows the delete didn't land and can retry.
-                setDeleteError(true);
+        if (playerToDelete === null) return;
+        // On failure the dialog stays open and says why, so the operator knows
+        // that nothing was deleted.
+        try {
+            const { deleted, runningTournaments } = await window.api.deletePlayer(playerToDelete);
+            if (!deleted) {
+                setDeleteError(t('players.deleteInTournament', { names: runningTournaments.join(', ') }));
+                return;
             }
+            setPlayerToDelete(null);
+            fetchPlayers();
+        } catch (error) {
+            console.error('Failed to delete player:', error);
+            setDeleteError(t('common.error'));
         }
     };
 
@@ -212,51 +211,17 @@ const PlayerManagement: React.FC = () => {
                 </table>
             </div>
 
-            {isDeleteModalOpen && (
-                <div className="fixed inset-0 bg-ink/30 flex items-center justify-center p-4 z-50">
-                    <div className="bg-surface rounded p-6 max-w-sm w-full border border-line">
-                        <h3 className="text-base font-semibold mb-3 text-ink">{t('common.confirmDeletion')}</h3>
-                        <p className="text-sm text-ink-soft mb-5">
-                            {t('players.confirmDeletionMessage')}
-                        </p>
-
-                        <label htmlFor="confirmDelete" className="flex items-center gap-2 mb-5 text-sm text-ink-soft select-none cursor-pointer">
-                            <input
-                                type="checkbox"
-                                id="confirmDelete"
-                                checked={hasConfirmedDelete}
-                                onChange={(e) => setHasConfirmedDelete(e.target.checked)}
-                                className="w-4 h-4 accent-accent"
-                            />
-                            {t('players.confirmDeletionCheckbox')}
-                        </label>
-
-                        {deleteError && (
-                            <p className="text-xs text-danger mb-4">{t('common.error')}</p>
-                        )}
-
-                        <div className="flex justify-end gap-2">
-                            <button
-                                onClick={() => setIsDeleteModalOpen(false)}
-                                className="px-4 py-2 rounded border border-line bg-surface text-ink text-sm font-medium hover:bg-surface-sunken transition-colors"
-                            >
-                                {t('common.cancel')}
-                            </button>
-                            <button
-                                onClick={handleDelete}
-                                disabled={!hasConfirmedDelete}
-                                className={`px-4 py-2 rounded text-sm font-medium transition-colors ${
-                                    hasConfirmedDelete
-                                        ? 'bg-accent text-white hover:bg-accent-600'
-                                        : 'bg-line text-ink-faint cursor-not-allowed'
-                                }`}
-                            >
-                                {t('common.confirmDelete')}
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            )}
+            <ConfirmationModal
+                isOpen={playerToDelete !== null}
+                onClose={() => setPlayerToDelete(null)}
+                onConfirm={handleDelete}
+                title={t('common.confirmDeletion')}
+                message={t('players.confirmDeletionMessage')}
+                checkboxLabel={t('players.confirmDeletionCheckbox')}
+                confirmButtonText={t('common.confirmDelete')}
+                isDestructive={true}
+                error={deleteError}
+            />
         </div>
     );
 };

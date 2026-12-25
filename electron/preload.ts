@@ -46,7 +46,7 @@ contextBridge.exposeInMainWorld('api', {
   createTournament: (config: { structureId: number; playerIds: number[]; maxPlayersPerTable: number; name: string; autoBalance: boolean; autoMerge: boolean; shuffleFinalTable: boolean; prizes: { place: number; amount: number }[]; entryFee: number }) => ipcRenderer.invoke('tournament:create', config),
   getTournamentState: () => ipcRenderer.invoke('tournament:get-state'),
   getStandings: () => ipcRenderer.invoke('tournament:get-standings'),
-  finalizeTournament: (orderedSurvivorIds: number[]) => ipcRenderer.invoke('tournament:finalize', orderedSurvivorIds),
+  finalizeTournament: (survivorIds: number[], eliminatedIds: number[]) => ipcRenderer.invoke('tournament:finalize', survivorIds, eliminatedIds),
   getTournamentResults: (id: number) => ipcRenderer.invoke('db:get-tournament-results', id),
   getPlayerProfile: (id: number) => ipcRenderer.invoke('db:get-player-profile', id),
   getRunningTournaments: () => ipcRenderer.invoke('tournament:get-running-tournaments'),

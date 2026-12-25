@@ -47,7 +47,7 @@ interface Setup {
 }
 
 type Operation =
-    | { do: 'bust' | 'unbust' | 'remove'; id: number }
+    | { do: 'bust' | 'unbust'; id: number }
     | { do: 'seat'; id: number; pick: number }
     | { do: 'wait' | 'setTimeLeft'; seconds: number }
     | { do: 'randomize' | 'start' | 'pause' | 'nextLevel' | 'previousLevel' | 'restart' };
@@ -91,7 +91,6 @@ function randomOperation(random: () => number, players: number): Operation {
     if (roll < 0.89) return { do: 'nextLevel' };
     if (roll < 0.92) return { do: 'previousLevel' };
     if (roll < 0.95) return { do: 'setTimeLeft', seconds: Math.floor(random() * 300) };
-    if (roll < 0.97) return { do: 'remove', id };
     return { do: 'restart' };
 }
 
@@ -125,24 +124,29 @@ function play(seed: number, setup: Setup, operations: Operation[]) {
         { entryFee: 10, currency: 'CHF', structureId: 1, structureName: 'S' });
     manager.randomizeSeating();
 
-    // The model: who is in the tournament, and who went out in which order.
-    const entered = new Set(Array.from({ length: setup.players }, (_, i) => i + 1));
-    let bustOrder: number[] = [];
+    // The model: everyone who entered, and when each player went out. The exit of an
+    // un-busted player still counts until they are seated again: busting them before
+    // that corrects a mistake and must change nothing.
+    const entered = Array.from({ length: setup.players }, (_, i) => i + 1);
+    const exits = new Map<number, { order: number; playtime: number }>();
+    const out = new Set<number>();
+    const bustOrder = () => [...out].sort((a, b) => exits.get(a)!.order - exits.get(b)!.order);
     const prizeFor = (place: number) => setup.prizes.find(p => p.place === place)?.amount ?? 0;
 
-    for (const operation of operations) {
+    for (const [step, operation] of operations.entries()) {
         const before = manager.getState();
         const wasPlaying = 'id' in operation && [...seatedIds(before), ...before.unassignedPlayers.map(p => p.id!)].includes(operation.id);
         sent = [];
 
         switch (operation.do) {
-            case 'bust': manager.bustPlayer(operation.id); if (wasPlaying) bustOrder.push(operation.id); break;
-            case 'unbust': manager.unbustPlayer(operation.id); bustOrder = bustOrder.filter(id => id !== operation.id); break;
-            case 'remove':
-                manager.removePlayerFromTournament(operation.id);
-                entered.delete(operation.id);
-                bustOrder = bustOrder.filter(id => id !== operation.id);
+            case 'bust':
+                manager.bustPlayer(operation.id);
+                if (wasPlaying) {
+                    out.add(operation.id);
+                    if (!exits.has(operation.id)) exits.set(operation.id, { order: step, playtime: before.elapsedTime });
+                }
                 break;
+            case 'unbust': manager.unbustPlayer(operation.id); out.delete(operation.id); break;
             case 'seat': {
                 const free = freeSeats(before);
                 if (free.length > 0) {
@@ -174,11 +178,12 @@ function play(seed: number, setup: Setup, operations: Operation[]) {
         const seated = seatedIds(after);
         const waiting = after.unassignedPlayers.map(p => p.id!);
         const playing = [...seated, ...waiting];
+        for (const id of seated) exits.delete(id);
 
         // Players: everyone who entered is in exactly one place.
-        expect([...playing, ...after.bustedPlayers.map(p => p.id!)].sort((a, b) => a - b), 'each player in one place').toEqual([...entered].sort((a, b) => a - b));
+        expect([...playing, ...after.bustedPlayers.map(p => p.id!)].sort((a, b) => a - b), 'each player in one place').toEqual(entered);
         expect(after.playersRemaining, 'players remaining').toBe(playing.length);
-        expect(after.bustedPlayers.map(p => p.id), 'elimination order').toEqual(bustOrder);
+        expect(after.bustedPlayers.map(p => p.id), 'elimination order').toEqual(bustOrder());
         if (after.tables.length > 0) expect(freeSeats(after).length, 'a free seat for everyone waiting').toBeGreaterThanOrEqual(waiting.length);
 
         // Standings: every place once, with its own prize and a possible playtime.
@@ -187,7 +192,7 @@ function play(seed: number, setup: Setup, operations: Operation[]) {
         expect(standings.map(r => r.prize), 'prizes').toEqual(standings.map(r => prizeFor(r.place)));
         const playtimes = standings.map(r => r.playtimeSec);
         expect(playtimes, 'nobody outlasts someone who placed higher').toEqual([...playtimes].sort((a, b) => b - a));
-        expect(playtimes.every(t => t >= 0 && t <= after.elapsedTime), 'playtime within the elapsed time').toBe(true);
+        expect(standings.map(r => r.playtimeSec), 'playtime').toEqual(standings.map(r => r.isSurvivor ? after.elapsedTime : exits.get(r.playerId)!.playtime));
 
         for (const table of after.tables) expect(table.seats.map(s => s.seatNumber), 'seat numbers').toEqual(table.seats.map((_, i) => i + 1));
 
@@ -212,7 +217,7 @@ function play(seed: number, setup: Setup, operations: Operation[]) {
 
         // Replaying the announced moves must lead to the actual seating.
         const expected = locations(before);
-        if (operation.do === 'bust' || operation.do === 'remove') expected.delete(`P${operation.id}`);
+        if (operation.do === 'bust') expected.delete(`P${operation.id}`);
         if (operation.do === 'unbust' && before.bustedPlayers.some(p => p.id === operation.id)) expected.set(`P${operation.id}`, 'unassigned');
         for (const move of moves) {
             expect(expected.get(move.playerName), `where ${move.playerName} moves from`).toBe(locationKey(move.from));
@@ -243,7 +248,7 @@ function play(seed: number, setup: Setup, operations: Operation[]) {
     const survivors = manager.getStandings().filter(r => r.isSurvivor).map(r => r.playerId).reverse();
     manager.finalize(survivors);
     const results = [...store.results as Result[]].sort((a, b) => a.place - b.place);
-    expect(results.map(r => r.player_id), 'final order').toEqual([...survivors, ...[...bustOrder].reverse()]);
+    expect(results.map(r => r.player_id), 'final order').toEqual([...survivors, ...bustOrder().reverse()]);
     expect(results.map(r => r.prize), 'final prizes').toEqual(results.map((_, i) => prizeFor(i + 1)));
     expect(manager.getState().isActive).toBe(false);
     expect(vi.getTimerCount()).toBe(0);

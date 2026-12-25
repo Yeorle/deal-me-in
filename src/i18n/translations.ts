@@ -128,6 +128,7 @@ export const en = {
     'players.noPlayers': 'No players yet.',
     'players.confirmDeletionMessage': 'Are you sure you want to delete this player? This action cannot be undone.',
     'players.confirmDeletionCheckbox': 'I confirm I want to delete this player',
+    'players.deleteInTournament': 'This player is in a running tournament ({names}). End it first, or their place and prize would go to someone else.',
     'players.validationName': 'A name is required.',
 
     // StructureList
@@ -186,6 +187,8 @@ export const en = {
     'manage.bustTitle': 'Bust Player?',
     'manage.bustMessage': 'Are you sure you want to bust {name}? They will be removed from their seat.',
     'manage.bustConfirm': 'Bust',
+    'manage.unbustTitle': 'Bring Player Back?',
+    'manage.unbustMessage': '{name} will be back in the tournament and needs a seat before the clock can start.',
 
     // SeatMovePopup
     'seatMoves.title': 'Seat Movements',
@@ -259,7 +262,10 @@ export const en = {
     // Finalize standings dialog
     'finalize.title': 'Finalize Standings',
     'finalize.subtitle': 'Confirm the final ranking before results are saved to history.',
-    'finalize.reorderHint': 'Set the final order of the players still in. Eliminated players are fixed by knock-out order.',
+    'finalize.reorderHint': 'Set the final order of the players still in.',
+    'finalize.eliminatedHint': 'Listed by knock-out order. Change it only if players were busted in the wrong order.',
+    'finalize.skipTitle': 'Archive without results?',
+    'finalize.skipMessage': 'No places, prizes or playtimes will be recorded for this tournament. This cannot be undone.',
     'finalize.colPlace': 'Place',
     'finalize.colPlayer': 'Player',
     'finalize.colPlaytime': 'Playtime',
@@ -448,6 +454,7 @@ export const fr: Record<TranslationKey, string> = {
     'players.noPlayers': 'Aucun joueur pour le moment.',
     'players.confirmDeletionMessage': 'Êtes-vous sûr de vouloir supprimer ce joueur ? Cette action est irréversible.',
     'players.confirmDeletionCheckbox': 'Je confirme vouloir supprimer ce joueur',
+    'players.deleteInTournament': 'Ce joueur participe à un tournoi en cours ({names}). Terminez-le d\'abord, sinon sa place et son prix iraient à quelqu\'un d\'autre.',
     'players.validationName': 'Un nom est requis.',
 
     // StructureList
@@ -506,6 +513,8 @@ export const fr: Record<TranslationKey, string> = {
     'manage.bustTitle': 'Éliminer le joueur ?',
     'manage.bustMessage': 'Êtes-vous sûr de vouloir éliminer {name} ? Il sera retiré de son siège.',
     'manage.bustConfirm': 'Éliminer',
+    'manage.unbustTitle': 'Réintégrer le joueur ?',
+    'manage.unbustMessage': '{name} sera de retour dans le tournoi et devra recevoir un siège avant de relancer l\'horloge.',
 
     // SeatMovePopup
     'seatMoves.title': 'Mouvements de sièges',
@@ -579,7 +588,10 @@ export const fr: Record<TranslationKey, string> = {
     // Finalize standings dialog
     'finalize.title': 'Finaliser le classement',
     'finalize.subtitle': 'Confirmez le classement final avant l\'enregistrement dans l\'historique.',
-    'finalize.reorderHint': 'Définissez l\'ordre final des joueurs encore en lice. Les joueurs éliminés sont figés selon l\'ordre d\'élimination.',
+    'finalize.reorderHint': 'Définissez l\'ordre final des joueurs encore en lice.',
+    'finalize.eliminatedHint': 'Classés par ordre d\'élimination. Ne le modifiez que si des joueurs ont été éliminés dans le mauvais ordre.',
+    'finalize.skipTitle': 'Archiver sans résultats ?',
+    'finalize.skipMessage': 'Aucune place, aucun prix ni temps de jeu ne sera enregistré pour ce tournoi. Cette action est irréversible.',
     'finalize.colPlace': 'Place',
     'finalize.colPlayer': 'Joueur',
     'finalize.colPlaytime': 'Temps de jeu',

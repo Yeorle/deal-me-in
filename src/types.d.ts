@@ -209,7 +209,8 @@ declare global {
             getPlayers: () => Promise<Player[]>;
             addPlayer: (player: Player & { photoPath?: string }) => Promise<{ changes: number; lastInsertRowid: number | bigint }>;
             updatePlayer: (player: Player & { photoPath?: string }) => Promise<{ changes: number; lastInsertRowid: number | bigint }>;
-            deletePlayer: (id: number) => Promise<void>;
+            // Refused while the player is in a running tournament (names returned).
+            deletePlayer: (id: number) => Promise<{ deleted: boolean; runningTournaments: string[] }>;
             saveStructure: (structure: Structure) => Promise<{ lastInsertRowid: number | bigint }>;
             getStructure: (id: number) => Promise<Structure>;
             updateStructure: (structure: Structure) => Promise<void>;
@@ -224,7 +225,8 @@ declare global {
             createTournament: (config: { structureId: number; playerIds: number[]; maxPlayersPerTable: number; name: string; autoBalance: boolean; autoMerge: boolean; shuffleFinalTable: boolean; prizes: Prize[]; entryFee: number }) => Promise<{ success: boolean }>;
             getTournamentState: () => Promise<TournamentState>;
             getStandings: () => Promise<StandingRow[]>;
-            finalizeTournament: (orderedSurvivorIds: number[]) => Promise<number | null>;
+            // Both lists best place first.
+            finalizeTournament: (survivorIds: number[], eliminatedIds: number[]) => Promise<number | null>;
             getTournamentResults: (id: number) => Promise<TournamentResultsData | null>;
             getPlayerProfile: (id: number) => Promise<PlayerProfileData | null>;
             getRunningTournaments: () => Promise<{ id: number; name: string; start_date: string }[]>;

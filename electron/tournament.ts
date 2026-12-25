@@ -145,10 +145,12 @@ export class TournamentManager {
     // Currency snapshot (from TournamentMeta at creation); restored rows fall
     // back to the Tournaments row's own currency column.
     private currency: string = '';
-    // Tournament elapsed time (seconds) at the moment each player busted, keyed
-    // by player id. Combined with bustedPlayers[] ordering this gives per-player
-    // playtime and finishing place when the tournament is finalized.
+    // How each player went out, by player id: the elapsed time (seconds), which is
+    // their playtime, and a number that increases with every elimination. Un-busting
+    // keeps both until the player is seated again, so an un-bust by mistake can be
+    // corrected by busting them again: they get their own place and playtime back.
     private bustElapsed: Record<number, number> = {};
+    private bustNumber: Record<number, number> = {};
 
     // Wall-clock anchor for the currently running segment. Null while paused.
     private segmentStartMs: number | null = null;   // Date.now() when the segment started
@@ -180,6 +182,7 @@ export class TournamentManager {
         this.entryFee = meta.entryFee;
         this.currency = meta.currency;
         this.bustElapsed = {};
+        this.bustNumber = {};
         this.unassignedPlayers = [...players]; // Start with all players unassigned
         this.bustedPlayers = [];
         this.playersRemaining = players.length;
@@ -247,6 +250,7 @@ export class TournamentManager {
             prizes: this.prizes,
             entryFee: this.entryFee,
             bustElapsed: this.bustElapsed,
+            bustNumber: this.bustNumber,
             currency: this.currency
         };
     }
@@ -350,14 +354,22 @@ export class TournamentManager {
             .filter(isObj)
             .map(p => ({ place: num(p.place, 0), amount: num(p.amount, 0) }))
             .filter(p => p.place > 0);
-        const bustElapsed: Record<number, number> = {};
-        if (isObj(state.bustElapsed)) {
-            for (const [key, value] of Object.entries(state.bustElapsed)) {
+        const asNumberById = (v: unknown): Record<number, number> => {
+            const result: Record<number, number> = {};
+            if (!isObj(v)) return result;
+            for (const [key, value] of Object.entries(v)) {
                 const id = Number(key);
                 if (Number.isFinite(id) && typeof value === 'number' && Number.isFinite(value)) {
-                    bustElapsed[id] = value;
+                    result[id] = value;
                 }
             }
+            return result;
+        };
+        const bustedPlayers = asPlayerPool(state.bustedPlayers);
+        let bustNumber = asNumberById(state.bustNumber);
+        // Rows saved before the numbers existed: the list is in elimination order.
+        if (bustedPlayers.some(p => p.id != null && !(p.id in bustNumber))) {
+            bustNumber = Object.fromEntries(bustedPlayers.map((p, i) => [p.id, i + 1]));
         }
 
         // A stale/corrupt index must not point past the levels array.
@@ -381,7 +393,7 @@ export class TournamentManager {
         this.playersRemaining = num(state.playersRemaining, this.totalEntries);
         this.tables = tables;
         this.unassignedPlayers = asPlayerPool(state.unassignedPlayers);
-        this.bustedPlayers = asPlayerPool(state.bustedPlayers);
+        this.bustedPlayers = bustedPlayers;
         this.autoBalance = bool(state.autoBalance, true);
         this.autoMerge = bool(state.autoMerge, true);
         this.shuffleFinalTable = bool(state.shuffleFinalTable, false);
@@ -397,7 +409,8 @@ export class TournamentManager {
         // hydrate 0 and finalize every result with a wrong entry_fee even
         // though the Tournaments row itself is correct.
         this.entryFee = num(state.entryFee, num(saved.entry_fee, 0));
-        this.bustElapsed = bustElapsed;
+        this.bustElapsed = asNumberById(state.bustElapsed);
+        this.bustNumber = bustNumber;
         // Newer snapshots carry the currency; older ones don't, but the
         // Tournaments row has had a currency column since it was introduced.
         this.currency = typeof state.currency === 'string'
@@ -681,6 +694,7 @@ export class TournamentManager {
 
                 const target = candidates[0];
                 target.emptySeat!.player = player;
+                this.forgetElimination(player);
                 moves.push({
                     playerName: player.name,
                     from: { kind: 'unassigned' },
@@ -690,8 +704,9 @@ export class TournamentManager {
             }
 
             this.unassignedPlayers = remaining;
-            this.broadcastState();
             this.broadcastMoves(moves);
+            if (remaining.length === 0) this.checkTableHealth();
+            this.broadcastState();
             return;
         }
 
@@ -711,14 +726,24 @@ export class TournamentManager {
 
         const [player] = this.unassignedPlayers.splice(playerIdx, 1);
         seat.player = player;
+        this.forgetElimination(player);
 
-        this.broadcastState();
         this.broadcastMoves([{
             playerName: player.name,
             from: { kind: 'unassigned' },
             to: { kind: 'seat', tableNumber, seatNumber },
             reason: 'manual'
         }]);
+        if (this.unassignedPlayers.length === 0) this.checkTableHealth();
+        this.broadcastState();
+    }
+
+    // The player is back in play, so if they were un-busted that was no mistake:
+    // their next elimination is a new one.
+    private forgetElimination(player: Player) {
+        if (player.id == null) return;
+        delete this.bustElapsed[player.id];
+        delete this.bustNumber[player.id];
     }
 
     private doSeatPlayers(players: Player[], playersPerTable: number) {
@@ -729,6 +754,7 @@ export class TournamentManager {
             return;
         }
         const shuffledPlayers = shuffle(players);
+        shuffledPlayers.forEach(p => this.forgetElimination(p));
 
         const numTables = Math.ceil(shuffledPlayers.length / playersPerTable);
         this.tables = [];
@@ -778,8 +804,7 @@ export class TournamentManager {
         // entry count is a persisted, displayed stat that includes them.
         // playersRemaining is every live player: the input array contains all
         // of them at this point (tables.length === 0 means nobody is seated),
-        // so counting the input is exact even after removePlayerFromTournament
-        // dropped someone (totalEntries - bustedPlayers.length would re-inflate).
+        // so counting the input is exact.
         this.playersRemaining = shuffledPlayers.length;
 
         this.save();
@@ -807,16 +832,21 @@ export class TournamentManager {
             const idx = this.unassignedPlayers.findIndex(p => p.id === playerId);
             if (idx !== -1) {
                 [bustedPlayer] = this.unassignedPlayers.splice(idx, 1);
+                this.closeUnneededEmptyTables();
             }
         }
 
         if (bustedPlayer) {
             this.syncElapsed();
             this.playersRemaining--;
-            this.bustedPlayers.push(bustedPlayer);
-            if (bustedPlayer.id != null) {
-                this.bustElapsed[bustedPlayer.id] = this.elapsedTime;
+            // A record that is still there means the un-bust was a mistake (see
+            // bustNumber): put the player back exactly where they were.
+            if (!(playerId in this.bustNumber)) {
+                this.bustNumber[playerId] = Math.max(0, ...Object.values(this.bustNumber)) + 1;
+                this.bustElapsed[playerId] = this.elapsedTime;
             }
+            const later = this.bustedPlayers.findIndex(p => this.bustNumber[p.id!] > this.bustNumber[playerId]);
+            this.bustedPlayers.splice(later === -1 ? this.bustedPlayers.length : later, 0, bustedPlayer);
             devLog(`Player ${bustedPlayer.name} busted and removed from seat.`);
             this.emitSoundCue('eliminate');
             this.checkTableHealth();
@@ -829,7 +859,6 @@ export class TournamentManager {
         if (playerIndex !== -1) {
             const player = this.bustedPlayers[playerIndex];
             this.bustedPlayers.splice(playerIndex, 1);
-            if (player.id != null) delete this.bustElapsed[player.id];
 
             // Move to unassigned players
             this.unassignedPlayers.push(player);
@@ -840,48 +869,21 @@ export class TournamentManager {
             // If every seat is already taken (e.g. an auto-merge just filled the
             // room), open a fresh table so the player has somewhere to go —
             // otherwise the tournament would deadlock with an unseatable player.
+            // Nobody else moves until the player really sits down: the un-bust
+            // may be a mistake.
             this.ensureSeatCapacity();
-
-            this.checkTableHealth();
             this.broadcastState();
         }
     }
 
-    // Drop a player from the live tournament entirely — used when they are
-    // soft-deleted from the roster while the tournament is running. Unlike
-    // bustPlayer this keeps no trace (no bustedPlayers entry, no bustElapsed),
-    // so their PII and dangling photo path cannot be re-saved into the state
-    // snapshot by a later broadcast and the DB-side scrub sticks.
-    public removePlayerFromTournament(playerId: number) {
-        if (!this.tournamentId) return;
-
-        let wasLive = false;
-        let wasSeated = false;
-
-        for (const table of this.tables) {
-            for (const seat of table.seats) {
-                if (seat.player && seat.player.id === playerId) {
-                    seat.player = null;
-                    wasLive = true;
-                    wasSeated = true;
-                }
-            }
+    // Undo ensureSeatCapacity() when the player it made room for is out again.
+    private closeUnneededEmptyTables() {
+        const isEmpty = (t: Table) => t.seats.every(s => s.player === null);
+        for (const table of this.tables.filter(isEmpty).reverse()) {
+            const others = this.tables.filter(t => t !== table);
+            const freeSeats = others.reduce((n, t) => n + t.seats.filter(s => !s.player).length, 0);
+            if (others.length > 0 && freeSeats >= this.unassignedPlayers.length) this.tables = others;
         }
-        const unassignedIdx = this.unassignedPlayers.findIndex(p => p.id === playerId);
-        if (unassignedIdx !== -1) {
-            this.unassignedPlayers.splice(unassignedIdx, 1);
-            wasLive = true;
-        }
-        // If they had already busted, playersRemaining was decremented at bust
-        // time — dropping the trace must not decrement it again.
-        const bustedIdx = this.bustedPlayers.findIndex(p => p.id === playerId);
-        if (bustedIdx !== -1) this.bustedPlayers.splice(bustedIdx, 1);
-
-        if (wasLive) this.playersRemaining--;
-        delete this.bustElapsed[playerId];
-
-        if (wasSeated) this.checkTableHealth();
-        this.broadcastState();
     }
 
     // Refresh an in-memory player after a roster edit (name/nickname/photo).
@@ -1058,6 +1060,7 @@ export class TournamentManager {
             active.push({ player, from: { kind: 'unassigned' } });
         }
         this.unassignedPlayers = [];
+        active.forEach(({ player }) => this.forgetElimination(player));
 
         const shuffled = shuffle(active);
 
@@ -1236,93 +1239,61 @@ export class TournamentManager {
         return [...seated, ...this.unassignedPlayers];
     }
 
-    // Provisional standings for the finalize dialog. Survivors are pre-ordered by
-    // current seating; busted players have fixed places from elimination order.
-    public getStandings(): StandingRow[] {
-        const survivors = this.getSurvivors();
-        const numSurvivors = survivors.length;
-        const rows: StandingRow[] = [];
+    // Everyone in finishing order. Survivors come first, by seating; eliminated
+    // players follow, last one out first. The operator can correct the order within
+    // each group: players they leave out keep their relative order after the others,
+    // so nobody is ever dropped.
+    private rankPlayers(survivorIds: number[] = [], eliminatedIds: number[] = []): StandingRow[] {
+        const inOrder = (players: Player[], ids: number[]) => {
+            const rank = (p: Player) => {
+                const index = ids.indexOf(p.id!);
+                return index === -1 ? ids.length : index;
+            };
+            return [...players].sort((a, b) => rank(a) - rank(b)); // stable
+        };
+        const survivors = inOrder(this.getSurvivors(), survivorIds);
+        const eliminated = inOrder([...this.bustedPlayers].reverse(), eliminatedIds);
 
-        survivors.forEach((p, i) => {
-            const place = i + 1;
-            rows.push({
-                place,
+        return [...survivors, ...eliminated].map((p, i) => {
+            const isSurvivor = i < survivors.length;
+            return {
+                place: i + 1,
                 playerId: p.id!,
                 name: p.name,
                 photoPath: p.photo_path ?? null,
-                playtimeSec: this.elapsedTime,
-                prize: this.prizeForPlace(place),
-                isSurvivor: true,
-            });
+                playtimeSec: isSurvivor ? this.elapsedTime : (this.bustElapsed[p.id!] ?? this.elapsedTime),
+                prize: this.prizeForPlace(i + 1),
+                isSurvivor,
+            };
         });
-
-        // bustedPlayers[0] = first eliminated = last place.
-        this.bustedPlayers.forEach((p, index) => {
-            const place = numSurvivors + (this.bustedPlayers.length - index);
-            rows.push({
-                place,
-                playerId: p.id!,
-                name: p.name,
-                photoPath: p.photo_path ?? null,
-                playtimeSec: p.id != null ? (this.bustElapsed[p.id] ?? this.elapsedTime) : this.elapsedTime,
-                prize: this.prizeForPlace(place),
-                isSurvivor: false,
-            });
-        });
-
-        return rows.sort((a, b) => a.place - b.place);
     }
 
-    // Persist final results and archive. `orderedSurvivorIds` is the operator's
-    // chosen order for the still-seated players (places 1..n). Returns the
-    // archived tournament id (or null if there was nothing to finalize).
-    public finalize(orderedSurvivorIds: number[]): number | null {
+    // Provisional standings for the finalize dialog.
+    public getStandings(): StandingRow[] {
+        return this.rankPlayers();
+    }
+
+    // Persist final results and archive, in the order the operator confirmed (see
+    // rankPlayers). Returns the archived tournament id, or null if there was nothing
+    // to finalize.
+    public finalize(survivorIds: number[], eliminatedIds: number[] = []): number | null {
         if (!this.tournamentId) return null;
         this.pauseTimer();
 
-        const survivors = this.getSurvivors();
-        const survivorById = new Map(survivors.map(p => [p.id!, p]));
-
-        // Use the operator's order, but fall back to seating order for any
-        // survivor id that's missing/unknown so no one is dropped.
-        const orderedSurvivors: Player[] = [];
-        for (const id of orderedSurvivorIds) {
-            const p = survivorById.get(id);
-            if (p) { orderedSurvivors.push(p); survivorById.delete(id); }
-        }
-        for (const p of survivors) {
-            if (survivorById.has(p.id!)) orderedSurvivors.push(p);
-        }
-
-        const numSurvivors = orderedSurvivors.length;
-        const results: { player_id: number; place: number; playtime_sec: number; prize: number; entry_fee: number }[] = [];
-
-        orderedSurvivors.forEach((p, i) => {
-            const place = i + 1;
-            results.push({
-                player_id: p.id!,
-                place,
-                playtime_sec: this.elapsedTime,
-                prize: this.prizeForPlace(place),
+        const results = this.rankPlayers(survivorIds, eliminatedIds)
+            .filter(r => r.playerId != null)
+            .map(r => ({
+                player_id: r.playerId,
+                place: r.place,
+                playtime_sec: r.playtimeSec,
+                prize: r.prize,
                 entry_fee: this.entryFee,
-            });
-        });
-
-        this.bustedPlayers.forEach((p, index) => {
-            const place = numSurvivors + (this.bustedPlayers.length - index);
-            results.push({
-                player_id: p.id!,
-                place,
-                playtime_sec: p.id != null ? (this.bustElapsed[p.id] ?? this.elapsedTime) : this.elapsedTime,
-                prize: this.prizeForPlace(place),
-                entry_fee: this.entryFee,
-            });
-        });
+            }));
 
         const archivedId = this.tournamentId;
         // One transaction: results + archive must not be separable (a crash
         // in between would resume a "finished" tournament on next launch).
-        finalizeTournament(archivedId, results.filter(r => r.player_id != null));
+        finalizeTournament(archivedId, results);
         this.tournamentId = null;
         this.clearInMemory();
         this.broadcastState();
@@ -1351,6 +1322,7 @@ export class TournamentManager {
         this.entryFee = 0;
         this.currency = '';
         this.bustElapsed = {};
+        this.bustNumber = {};
     }
 
     private computeTimeUntilNextBreak(): number | null {

@@ -81,7 +81,22 @@ test('a tournament can be created, played, resumed after a crash and saved', asy
 
     await bustFirstSeatedPlayer(page);
     await expect.poll(async () => (await state(page)).playersRemaining).toBe(9);
+
+    // Un-bust by mistake, then correct it.
+    await button(page, 'Unbust').click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Unbust' }).click();
+    await expect.poll(async () => (await state(page)).unassignedPlayers.length).toBe(1);
+    await page.locator('[draggable=true]').getByRole('button', { name: 'Bust' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Bust' }).click();
+    await expect.poll(async () => (await state(page)).playersRemaining).toBe(9);
     const beforeCrash = await state(page);
+
+    // Someone who is playing cannot be deleted from the roster.
+    await page.getByRole('link', { name: 'Players' }).click();
+    await button(page, 'Delete').first().click();
+    await page.getByRole('dialog').getByRole('checkbox').check();
+    await page.getByRole('dialog').getByRole('button', { name: 'Confirm Delete' }).click();
+    await page.getByText('This player is in a running tournament (Smoke Night).', { exact: false }).waitFor();
 
     // The app dies without warning. Nothing already done may be lost. Ask the app for
     // its process id: on Windows, app.process() is the shell Playwright starts it from.
