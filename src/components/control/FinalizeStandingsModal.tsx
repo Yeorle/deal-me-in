@@ -1,16 +1,16 @@
 import React, { useEffect, useState } from 'react';
-import type { StandingRow, TournamentState } from '../../shared/types';
-import { useAction } from '../hooks/useAction';
-import { useSettings } from '../i18n/useSettings';
-import Avatar from '../ui/Avatar';
-import Button from '../ui/Button';
-import ConfirmationModal from '../ui/ConfirmationModal';
-import Earnings from '../ui/Earnings';
-import ErrorBanner from '../ui/ErrorBanner';
-import Modal from '../ui/Modal';
-import Table from '../ui/Table';
-import { formatCurrencyWith, formatDuration } from '../utils/format';
-import { placeLabel } from '../utils/place';
+import type { StandingRow, TournamentState } from '../../../shared/types';
+import { useAction } from '../../hooks/useAction';
+import { useSettings } from '../../i18n/useSettings';
+import Avatar from '../../ui/Avatar';
+import Button from '../../ui/Button';
+import ConfirmationModal from '../../ui/ConfirmationModal';
+import Earnings from '../../ui/Earnings';
+import ErrorBanner from '../../ui/ErrorBanner';
+import Modal from '../../ui/Modal';
+import Table from '../../ui/Table';
+import { formatCurrencyWith, formatDuration } from '../../utils/format';
+import { placeLabel } from '../../utils/place';
 
 interface Standings {
     // Both best place first. The operator can change either order.

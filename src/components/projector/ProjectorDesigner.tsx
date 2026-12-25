@@ -1,15 +1,16 @@
 import React, { useId } from 'react';
-import type { ProjectorTheme } from '../../shared/types';
-import { useAction } from '../hooks/useAction';
-import { useSettings } from '../i18n/useSettings';
-import Button from '../ui/Button';
-import Card from '../ui/Card';
-import Choice from '../ui/Choice';
-import ErrorBanner from '../ui/ErrorBanner';
-import FilePicker from '../ui/FilePicker';
-import Page from '../ui/Page';
-import Toggle from '../ui/Toggle';
-import { DEFAULT_LOGO, mediaUrl } from '../utils/media';
+import type { ProjectorTheme } from '../../../shared/types';
+import { useAction } from '../../hooks/useAction';
+import { useSettings } from '../../i18n/useSettings';
+import Button from '../../ui/Button';
+import Card from '../../ui/Card';
+import Choice from '../../ui/Choice';
+import ErrorBanner from '../../ui/ErrorBanner';
+import FilePicker from '../../ui/FilePicker';
+import Page from '../../ui/Page';
+import Toggle from '../../ui/Toggle';
+import { DEFAULT_LOGO, mediaUrl } from '../../utils/media';
+import { backgroundOf, inkOf, textEffectsOf } from './theme';
 
 const ProjectorDesigner: React.FC = () => {
     const { t, projector, updateProjectorTheme } = useSettings();
@@ -204,23 +205,13 @@ const EffectControls: React.FC<EffectControlsProps> = ({ color, onColor, sizeLab
 
 const Preview: React.FC<{ theme: ProjectorTheme }> = ({ theme }) => {
     const { t } = useSettings();
-    const isImage = theme.backgroundType === 'image' && theme.backgroundImage;
-    const background = isImage
-        ? `center / cover no-repeat url("${mediaUrl(theme.backgroundImage!)}")`
-        : theme.backgroundColor;
-    const text: React.CSSProperties = {
-        ...(theme.textShadow && { textShadow: `0 0 ${theme.textShadowBlur}px ${theme.textShadowColor}` }),
-        ...(theme.textOutline && {
-            WebkitTextStroke: `${theme.textOutlineWidth}px ${theme.textOutlineColor}`,
-            paintOrder: 'stroke fill',
-        }),
-    };
-    const muted = { ...text, color: `color-mix(in srgb, ${theme.textColor} 60%, transparent)` };
+    const text = textEffectsOf(theme);
+    const muted = { ...text, color: inkOf(theme, 0.6) };
 
     return (
         <div
             className="flex aspect-video w-full items-center justify-between rounded border border-line px-8"
-            style={{ background, color: theme.textColor }}
+            style={{ background: backgroundOf(theme), color: theme.textColor }}
         >
             <img
                 src={theme.logoPath ? mediaUrl(theme.logoPath) : DEFAULT_LOGO}

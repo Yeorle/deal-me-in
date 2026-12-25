@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import type { SeatLocation, SeatMove, SeatMoveReason } from '../../shared/types';
-import type { TranslationKey } from '../i18n/translations';
-import { useSettings } from '../i18n/useSettings';
-import Button from '../ui/Button';
-import Modal from '../ui/Modal';
-import Table from '../ui/Table';
+import type { SeatLocation, SeatMove, SeatMoveReason } from '../../../shared/types';
+import type { TranslationKey } from '../../i18n/translations';
+import { useSettings } from '../../i18n/useSettings';
+import Button from '../../ui/Button';
+import Modal from '../../ui/Modal';
+import Table from '../../ui/Table';
 
 const REASON_KEY: Record<SeatMoveReason, TranslationKey> = {
     random: 'seatMoves.reasonRandom',

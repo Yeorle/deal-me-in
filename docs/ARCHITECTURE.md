@@ -213,16 +213,13 @@ standalone.
 | `/settings` | `Settings` | Language / accent color / currency |
 | `/projector-designer` | `ProjectorDesigner` | Theme editor for the projector (background, text color, logo, shadow/outline) with live preview |
 
-Non-route components: `TournamentCreator` (modal: structure, players, tables,
-auto-balance/merge/final-table toggles, entry fee, prize distribution),
-`ManagePlayersPanel` (seating grid with drag-and-drop of unassigned players onto
-seats, bust/un-bust), `FinalizeStandingsModal` (survivor ordering + results
-confirmation), `SeatMovePopup`. The shared parts they are built from are in `src/ui/`.
+Where things are:
 
-State pattern used by live views (`ControlPanel`, `ProjectorView`): fetch the snapshot
-once on mount, subscribe to `onTournamentState`, project the snapshot into a local
-view-model, and unsubscribe on unmount. DB-backed pages (`PlayerManagement`,
-`TournamentHistory`, …) fetch on mount and re-fetch after their own mutations.
+- **`src/components/control/`**: the control panel. `LiveTournament` shows the loaded tournament with `ClockControls` and its tabs (`SeatingPanel`, `LevelsTable`, `PrizesTable`); `OtherTournaments` switches to another one. `FinalizeStandingsModal` ends a tournament, and `SeatMovePopup` says who has to move.
+- **`src/components/projector/`**: the projector (`LiveDisplay`, or `IdleDisplay` when nothing runs) and its designer. Both turn the design into CSS with `theme.ts`, and all sizes come from `size.ts`.
+- **`src/components/`**: the other pages, and `TournamentCreator`.
+- **`src/ui/`**: the parts every screen is made of, such as `Button`, `Modal` and `Table`.
+- **`src/hooks/`**: `useTournamentState()` gives a window the tournament as the main process last announced it. `useLoad()` loads what a page shows, and can say that it failed. `useAction()` runs what the operator asked for and keeps the error to show.
 
 Shared utilities: `format.ts` (European date/time, `formatDuration`,
 `formatCurrencyWith` for *snapshotted* currencies), `place.ts` (localized ordinals),

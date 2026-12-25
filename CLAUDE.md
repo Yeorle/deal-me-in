@@ -32,7 +32,7 @@ The tournament is one plain object, `Tournament` (`state.ts`). The rules change 
 
 `manager.ts` is the only part with side effects. `tournamentManager` (one instance, `index.ts`) applies one action with those rules, then saves once and announces once. Put new rules in the modules and test them there; keep the manager thin.
 
-The renderer is a thin view: it calls `window.api` and re-renders from `onTournamentState`. **Do not mirror tournament state in the renderer.** Windows that show it are registered with `tournamentManager.addWindow(win)` (`electron/windows.ts`); the structure editor is not. `addWindow()` sends the state right away, but a new page is not listening yet, so every view must still fetch `getTournamentState()` when it mounts.
+The renderer is a thin view: it calls `window.api` and renders what `useTournamentState()` returns. **Do not copy tournament state into other state in the renderer.** `null` means that it has not arrived yet, not that nothing is running (`isActive` is false). Windows that show it are registered with `tournamentManager.addWindow(win)` (`electron/windows.ts`); the structure editor is not. `addWindow()` sends the state right away, but a new page is not listening yet, so the hook also fetches it.
 
 ### Tournament persistence and resume
 
@@ -96,7 +96,7 @@ Structures store their levels as JSON in the `data` column — a bare array of l
 Three window types, all loading the same renderer bundle but routing via the URL hash:
 
 - Main window — `/` (`ControlPanel`), `/players` (`PlayerManagement`), `/players/:id` (`PlayerProfile`), `/history` (`TournamentHistory`), `/history/:id` (`TournamentResultsView`), `/structure` (`StructureList`), `/settings` (`Settings`), `/projector-designer` (`ProjectorDesigner`)
-- Projector window — `#/projector` (`ProjectorView`), opened by `openProjector()` in `electron/windows.ts`, fullscreen, no sidebar. `chooseProjectorDisplay()` picks the display. All its sizes use the CSS variable `--u` (1% of the width, limited by the height), so nothing is cut off on any screen shape: do not add fixed pixel or `vw` sizes
+- Projector window — `#/projector` (`ProjectorView`), opened by `openProjector()` in `electron/windows.ts`, fullscreen, no sidebar. `chooseProjectorDisplay()` picks the display. All its sizes come from `size()` (`src/components/projector/size.ts`, a share of the width, limited by the height), so nothing is cut off on any screen shape: do not add fixed pixel or `vw` sizes
 - Structure editor window — `#/structure-editor` or `#/structure-editor?id=<id>` (`StructureEditor`), opened by `openStructureEditor()`. When it is already open, main sends `onOpenStructure` and the editor itself decides, asking about unsaved changes first. It blocks its own closing while there are any, so main must use `destroy()` to force it
 
 `AppContent` in `src/App.tsx` hides the sidebar when the route is the projector or structure editor so those windows render standalone.
