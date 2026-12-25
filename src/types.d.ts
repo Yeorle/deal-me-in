@@ -231,6 +231,7 @@ declare global {
             openStructureEditor: (id?: number) => Promise<void>;
             // Sent to an editor window that is already open; null means a new structure.
             onOpenStructure: (callback: (id: number | null) => void) => () => void;
+            setEditorHasUnsavedChanges: (hasChanges: boolean) => void;
             createTournament: (config: { structureId: number; playerIds: number[]; tableCount: number; maxPlayersPerTable: number; name: string; autoBalance: boolean; autoMerge: boolean; shuffleFinalTable: boolean; prizes: Prize[]; entryFee: number }) => Promise<{ success: boolean }>;
             getTournamentState: () => Promise<TournamentState>;
             getStandings: () => Promise<StandingRow[]>;

@@ -49,6 +49,7 @@ let win: BrowserWindow | null
 // clicks stack multiple fullscreen projectors (all receiving every broadcast).
 let projectorWin: BrowserWindow | null = null
 let structureEditorWin: BrowserWindow | null = null
+let editorHasUnsavedChanges = false
 
 // Settings key: id of the display the projector was last shown on.
 const PROJECTOR_DISPLAY_KEY = 'projectorDisplayId'
@@ -246,6 +247,17 @@ app.on('window-all-closed', () => {
     app.quit()
     win = null
   }
+})
+
+// The editor refuses to close while it has unsaved changes. Quitting would then close
+// every other window and leave the clock running with no controls, so stop before that
+// and let the editor ask.
+app.on('before-quit', (event) => {
+  if (!editorHasUnsavedChanges || !structureEditorWin || structureEditorWin.isDestroyed()) return
+  event.preventDefault()
+  structureEditorWin.show()
+  structureEditorWin.focus()
+  structureEditorWin.close()
 })
 
 app.on('will-quit', () => {
@@ -706,6 +718,7 @@ app.whenReady().then(() => {
     structureEditorWin = created
     created.on('closed', () => {
       if (structureEditorWin === created) structureEditorWin = null
+      editorHasUnsavedChanges = false
     })
     hardenWindow(created)
 
@@ -715,6 +728,8 @@ app.whenReady().then(() => {
       created.loadFile(path.join(RENDERER_DIST, 'index.html'), { hash })
     }
   })
+
+  ipcMain.on('editor:unsaved-changes', (_event, hasChanges: boolean) => { editorHasUnsavedChanges = hasChanges })
 
   createWindow()
 

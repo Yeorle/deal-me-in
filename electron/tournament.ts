@@ -494,8 +494,6 @@ export class TournamentManager {
 
     public startTimer() {
         if (!this.isPaused) return;
-        // Nobody may miss hands because they are still waiting for a seat.
-        if (this.unassignedPlayers.length > 0) return;
         // Starting the clock is meaningless without a live tournament — and
         // the first tick would otherwise immediately hit the final-level
         // branch of tick() and self-pause.
@@ -858,6 +856,7 @@ export class TournamentManager {
 
     public bustPlayer(playerId: number) {
         let bustedPlayer: Player | null = null;
+        const emptyTables = this.tables.filter(t => t.seats.every(s => s.player === null));
 
         for (const table of this.tables) {
             for (const seat of table.seats) {
@@ -876,11 +875,11 @@ export class TournamentManager {
             const idx = this.unassignedPlayers.findIndex(p => p.id === playerId);
             if (idx !== -1) {
                 [bustedPlayer] = this.unassignedPlayers.splice(idx, 1);
-                this.closeUnneededEmptyTables();
             }
         }
 
         if (bustedPlayer) {
+            this.closeIfUnneeded(emptyTables);
             this.syncElapsed();
             this.playersRemaining--;
             // A record that is still there means the un-bust was a mistake (see
@@ -920,10 +919,10 @@ export class TournamentManager {
         }
     }
 
-    // Undo ensureSeatCapacity() when the player it made room for is out again.
-    private closeUnneededEmptyTables() {
-        const isEmpty = (t: Table) => t.seats.every(s => s.player === null);
-        for (const table of this.tables.filter(isEmpty).reverse()) {
+    // Undo ensureSeatCapacity(): a table that was opened for an un-busted player goes
+    // away again once there is another seat for them, or they are out after all.
+    private closeIfUnneeded(emptyTables: Table[]) {
+        for (const table of [...emptyTables].reverse()) {
             const others = this.tables.filter(t => t !== table);
             const freeSeats = others.reduce((n, t) => n + t.seats.filter(s => !s.player).length, 0);
             if (others.length > 0 && freeSeats >= this.unassignedPlayers.length) this.tables = others;
