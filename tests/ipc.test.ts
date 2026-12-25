@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 
 vi.mock('electron', () => ({
     app: { isPackaged: true, getPath: () => '/nowhere' },
-    BrowserWindow: { getAllWindows: () => [] },
+    BrowserWindow: { getAllWindows: () => [], fromWebContents: (sender: unknown) => (sender === 'ours' ? {} : null) },
     dialog: {},
     ipcMain: { handle: vi.fn() },
 }));
@@ -19,8 +19,14 @@ describe('handlers', () => {
         registerHandlers();
         const registered = new Map(vi.mocked(ipcMain.handle).mock.calls);
         expect([...registered.keys()].sort()).toEqual(Object.keys(REQUESTS).sort());
-        const from = (url: string) => ({ senderFrame: { url } }) as Electron.IpcMainInvokeEvent;
-        expect(() => registered.get('getTournamentState')!(from('https://example.com/'))).toThrow('unknown page');
+        const ask = (sender: string, parent: object | null) =>
+            registered.get('getTournamentState')!({
+                sender,
+                senderFrame: { parent },
+            } as unknown as Electron.IpcMainInvokeEvent) as unknown;
+        expect(ask('ours', null)).toMatchObject({ isActive: false });
+        expect(() => ask('ours', {})).toThrow('unknown page'); // a frame inside the page
+        expect(() => ask('other', null)).toThrow('unknown page');
     });
 
     it('refuse settings the page has no business changing', () => {

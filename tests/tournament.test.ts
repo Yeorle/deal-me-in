@@ -378,28 +378,38 @@ describe('final table', () => {
         expect(state.unassignedPlayers).toHaveLength(0);
     });
 
-    it('draws unassigned players into the final-table collapse', () => {
-        const manager = setup({
-            players: 10,
-            playersPerTable: 5,
-            shuffleFinalTable: true,
-            autoMerge: false,
-            autoBalance: false,
-        });
-        manager.bustPlayer(1);
-        manager.bustPlayer(2);
-        manager.bustPlayer(3);
-        manager.bustPlayer(4);
-        manager.unbustPlayer(1); // player 1 is now unassigned
-        manager.bustPlayer(5);
-        manager.bustPlayer(6); // 4 seated + 1 unassigned = 5 active → collapse
+    describe('with a player waiting for a seat', () => {
+        // Two tables of five. The draw decides who sits where, so go by table, not by id.
+        function twoTables() {
+            const options = { shuffleFinalTable: true, autoMerge: false, autoBalance: false };
+            const manager = setup({ players: 10, playersPerTable: 5, ...options });
+            const [a, b] = manager.getState().tables.map((t) => t.seats.map((s) => s.player!.id));
+            return { manager, a, b };
+        }
+        const playersAt = (manager: TournamentManager) =>
+            manager.getState().tables.map((t) => t.seats.flatMap((s) => (s.player ? [s.player.id] : [])).sort());
 
-        const state = manager.getState();
-        expect(state.tables).toHaveLength(1);
-        expect(state.unassignedPlayers).toHaveLength(0);
-        expect(seatedCount(manager)).toBe(5);
-        const seatedIds = state.tables[0].seats.filter((s) => s.player).map((s) => s.player!.id);
-        expect(seatedIds).toContain(1);
+        it('draws them into the final table too', () => {
+            const { manager, a, b } = twoTables();
+            for (const id of [a[0], b[0], a[1], b[1]]) manager.bustPlayer(id);
+            manager.unbustPlayer(a[0]);
+            manager.bustPlayer(a[2]);
+            expect(manager.getState().tables).toHaveLength(2);
+            manager.bustPlayer(b[2]); // 4 seated + 1 waiting = 5: they fit on one table
+            expect(playersAt(manager)).toEqual([[a[0], a[3], a[4], b[3], b[4]].sort()]);
+            expect(manager.getState().unassignedPlayers).toEqual([]);
+        });
+
+        it('keeps a seat for them when the other table is already empty', () => {
+            const { manager, a, b } = twoTables();
+            for (const id of a.slice(0, 4)) manager.bustPlayer(id);
+            manager.unbustPlayer(a[0]);
+            manager.bustPlayer(a[4]);
+            manager.bustPlayer(b[0]);
+            expect(playersAt(manager)).toEqual([b.slice(1).sort()]);
+            manager.randomizeSeating();
+            expect(playersAt(manager)).toEqual([[a[0], ...b.slice(1)].sort()]);
+        });
     });
 });
 

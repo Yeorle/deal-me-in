@@ -14,13 +14,28 @@ export interface SavedState {
     playersRemaining?: number;
 }
 
-// Every player object in the state. They may be edited in place.
+const list = <T>(value: T[] | undefined): T[] => (Array.isArray(value) ? value : []);
+const seatsOf = (state: SavedState) =>
+    list(state.tables)
+        .flatMap((t) => list(t?.seats))
+        .filter((s) => !!s);
+
+// Every player object in the state. They may be edited in place. A damaged state must not
+// stop the app from opening, so parts of the wrong shape count as empty.
 export function statePlayers(state: SavedState): SavedPlayer[] {
     return [
-        ...(state.tables ?? []).flatMap((t) => (t.seats ?? []).map((s) => s.player)),
-        ...(state.unassignedPlayers ?? []),
-        ...(state.bustedPlayers ?? []),
+        ...seatsOf(state).map((s) => s.player),
+        ...list(state.unassignedPlayers),
+        ...list(state.bustedPlayers),
     ].filter((p): p is SavedPlayer => !!p && typeof p === 'object' && !Array.isArray(p));
+}
+
+// Early versions stored email addresses in the state, from where they would get into every
+// backup.
+export function removeEmails(db: Database) {
+    editStates(db, 'all', (state) => {
+        for (const player of statePlayers(state)) delete player.email;
+    });
 }
 
 export function parseState(json: string | null): SavedState | null {
@@ -34,19 +49,19 @@ export function parseState(json: string | null): SavedState | null {
 
 // Takes a player out of the state, as if they had never entered.
 export function removePlayer(state: SavedState, id: number) {
-    const others = (players: SavedPlayer[] = []) => players.filter((p) => p?.id !== id);
+    const others = (players: SavedPlayer[]) => players.filter((p) => p?.id !== id);
     let wasPlaying = false;
-    for (const seat of (state.tables ?? []).flatMap((t) => t.seats ?? [])) {
+    for (const seat of seatsOf(state)) {
         if (seat.player?.id !== id) continue;
         seat.player = null;
         wasPlaying = true;
     }
-    if (state.unassignedPlayers) {
+    if (Array.isArray(state.unassignedPlayers)) {
         const waiting = others(state.unassignedPlayers);
         wasPlaying ||= waiting.length < state.unassignedPlayers.length;
         state.unassignedPlayers = waiting;
     }
-    if (state.bustedPlayers) state.bustedPlayers = others(state.bustedPlayers);
+    if (Array.isArray(state.bustedPlayers)) state.bustedPlayers = others(state.bustedPlayers);
     delete state.bustElapsed?.[id];
     delete state.bustNumber?.[id];
     // Eliminated players are not counted as remaining.

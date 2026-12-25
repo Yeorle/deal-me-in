@@ -1,6 +1,6 @@
 import { ipcMain } from 'electron';
 import type { ApiRequests } from '../../shared/ipc';
-import { isAppPage } from '../windows';
+import { isFromAppPage } from '../windows';
 import { backupHandlers } from './backup';
 import { playerHandlers } from './players';
 import { settingsHandlers } from './settings';
@@ -27,7 +27,7 @@ const handlers: Handlers = {
 export function registerHandlers() {
     for (const [name, handler] of Object.entries(handlers)) {
         ipcMain.handle(name, (event, ...args: unknown[]) => {
-            if (!isAppPage(event.senderFrame?.url)) throw new Error('Request from an unknown page');
+            if (!isFromAppPage(event)) throw new Error('Request from an unknown page');
             return (handler as (...args: unknown[]) => unknown)(...args);
         });
     }

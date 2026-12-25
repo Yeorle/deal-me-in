@@ -1,4 +1,5 @@
 import { getDB } from './connection';
+import { removeEmails } from './saved-state';
 
 // ---------------------------------------------------------------------------
 // Full-database dump helpers for backup export/import (see electron/backup.ts).
@@ -118,6 +119,7 @@ export function replaceAllData(rows: DataDumpRows) {
         for (const p of rows.players) insertPlayer.run(p);
         for (const s of rows.structures) insertStructure.run(s);
         for (const t of rows.tournaments) insertTournament.run(t);
+        removeEmails(database);
         for (const r of rows.tournamentResults) insertResult.run(r);
         for (const s of rows.settings) insertSetting.run(s);
     })();
