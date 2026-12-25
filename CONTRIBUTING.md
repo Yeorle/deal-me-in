@@ -6,7 +6,7 @@ feature ideas, translations, and code.
 ## Getting started
 
 ```bash
-npm install    # (better-sqlite3 is rebuilt for Electron during `npm run build` packaging)
+npm install    # (a postinstall step builds better-sqlite3 for Electron; see the README if it fails)
 npm run dev    # Vite dev server + Electron with hot-module reload
 ```
 
