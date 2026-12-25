@@ -93,7 +93,14 @@ export function getControlPanel() {
 // is the only way back once it was closed behind the projector.
 export function showControlPanel() {
     if (controlPanel) return bringToFront(controlPanel);
-    const window = createWindow('/', {});
+    const { width, height } = screen.getPrimaryDisplay().workAreaSize;
+    const window = createWindow('/', {
+        width: Math.min(1280, width),
+        height: Math.min(860, height),
+        // Smaller than this, the seating and the clock no longer fit side by side.
+        minWidth: Math.min(900, width),
+        minHeight: Math.min(600, height),
+    });
     controlPanel = window;
     window.on('closed', () => {
         controlPanel = null;
@@ -167,6 +174,8 @@ export function openStructureEditor(id?: number) {
     const window = createWindow(id ? `/structure-editor?id=${id}` : '/structure-editor', {
         width: 900,
         height: 700,
+        minWidth: 760,
+        minHeight: 480,
         title: 'Structure Editor',
     });
     structureEditor = window;

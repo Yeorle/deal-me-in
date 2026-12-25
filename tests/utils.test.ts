@@ -1,7 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import { chooseProjectorDisplay } from '../electron/display';
 import { accentPalettes } from '../src/i18n/accents';
+import { dictionaries, isOne, translate } from '../src/i18n/translations';
 import { contrastRatio } from '../src/utils/contrast';
+import { currencySymbol, formatMoney } from '../src/utils/format';
 import { levelNumber, nextBlinds } from '../src/utils/levels';
 
 describe('levels', () => {
@@ -34,6 +36,52 @@ describe('accent colours', () => {
         expect(contrastRatio('#ffffff', palette[500])).toBeGreaterThanOrEqual(4.5); // buttons
         expect(contrastRatio('#ffffff', palette[600])).toBeGreaterThanOrEqual(4.5); // under the mouse
         expect(contrastRatio(palette[500], '#f5f5f5')).toBeGreaterThanOrEqual(4.5); // text on the page
+    });
+});
+
+describe('money', () => {
+    it.each([
+        [20, 'EUR', '€20'],
+        [7.5, 'EUR', '€7.50'],
+        [1234.05, 'USD', '$1,234.05'],
+        [-12.5, 'GBP', '-£12.50'],
+        [0.1 + 0.2, 'EUR', '€0.30'],
+        [19.999, 'EUR', '€20'],
+        [-0, 'EUR', '€0'],
+        [-0.001, 'EUR', '€0'],
+    ])('shows %d %s as %s, with decimals only when there are any', (amount, currency, text) =>
+        expect(formatMoney(amount, currency, 'en')).toBe(text),
+    );
+
+    it('follows the language', () => {
+        expect(formatMoney(1234.5, 'CHF', 'fr').replace(/\s/g, ' ')).toBe('1 234,50 CHF');
+        expect(formatMoney(20, 'EUR', 'fr').replace(/\s/g, ' ')).toBe('20 €');
+    });
+
+    it('survives a currency that does not exist', () => {
+        expect(formatMoney(7.5, '?', 'en')).toBe('7.5 ?');
+        expect(currencySymbol('?', 'en')).toBe('?');
+    });
+});
+
+describe('translations', () => {
+    const placeholders = (text: string) => (text.match(/\{\w+\}/g) ?? []).sort();
+    const { en, fr } = dictionaries;
+
+    it('have the same values to fill in', () => {
+        for (const key of Object.keys(en) as (keyof typeof en)[]) {
+            expect(placeholders(fr[key]), key).toEqual(placeholders(en[key]));
+        }
+    });
+
+    it('never let French punctuation start a line', () => {
+        for (const [key, text] of Object.entries(fr)) expect(text, key).not.toMatch(/ [?!:;»]|« |\.\.\./);
+        expect(translate('fr', 'editor.discardMessage', { name: 'A : B' })).toContain('«\u00a0A : B\u00a0»');
+    });
+
+    it('know that nobody is singular in French', () => {
+        expect([0, 1, 2].map((n) => isOne(n, 'fr'))).toEqual([true, true, false]);
+        expect([0, 1, 2].map((n) => isOne(n, 'en'))).toEqual([false, true, false]);
     });
 });
 

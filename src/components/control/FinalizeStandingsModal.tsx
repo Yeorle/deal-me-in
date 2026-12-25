@@ -9,7 +9,7 @@ import Earnings from '../../ui/Earnings';
 import ErrorBanner from '../../ui/ErrorBanner';
 import Modal from '../../ui/Modal';
 import Table from '../../ui/Table';
-import { formatCurrencyWith, formatDuration } from '../../utils/format';
+import { formatDuration } from '../../utils/format';
 import { placeLabel } from '../../utils/place';
 
 interface Standings {
@@ -175,9 +175,8 @@ const StandingsTable: React.FC<StandingsTableProps> = ({
     disabled,
     onReorder,
 }) => {
-    const { t, language, currency: settingsCurrency } = useSettings();
+    const { t, formatMoney } = useSettings();
     if (rows.length === 0) return null;
-    const currency = state.currency ?? settingsCurrency;
 
     return (
         <section>
@@ -206,11 +205,9 @@ const StandingsTable: React.FC<StandingsTableProps> = ({
                                 </div>
                             </td>
                             <td className="text-ink-soft tabular">{formatDuration(row.playtimeSec)}</td>
-                            <td className="text-right text-ink-soft tabular">
-                                {formatCurrencyWith(prize, currency, language)}
-                            </td>
+                            <td className="text-right text-ink-soft tabular">{formatMoney(prize, state.currency)}</td>
                             <td className="text-right">
-                                <Earnings amount={prize - (state.entryFee ?? 0)} currency={currency} />
+                                <Earnings amount={prize - (state.entryFee ?? 0)} currency={state.currency} />
                             </td>
                             <td className="whitespace-nowrap text-right">
                                 <Button

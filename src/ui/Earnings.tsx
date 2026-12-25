@@ -1,16 +1,16 @@
 import React from 'react';
 import { useSettings } from '../i18n/useSettings';
-import { formatCurrencyWith } from '../utils/format';
 
 // What a player won or lost. The colours do not follow the accent colour, which can be
 // reddish.
-const Earnings: React.FC<{ amount: number; currency: string }> = ({ amount, currency }) => {
-    const { language } = useSettings();
-    const color = amount > 0 ? 'text-success' : amount < 0 ? 'text-danger' : 'text-ink-muted';
+const Earnings: React.FC<{ amount: number; currency?: string }> = ({ amount, currency }) => {
+    const { formatMoney } = useSettings();
+    const cents = Math.round(amount * 100); // 0.1 + 0.2 - 0.3 is not a profit
+    const color = cents > 0 ? 'text-success' : cents < 0 ? 'text-danger' : 'text-ink-muted';
     return (
-        <span className={`font-medium tabular ${color}`}>
-            {amount > 0 && '+'}
-            {formatCurrencyWith(amount, currency, language)}
+        <span className={`whitespace-nowrap font-medium tabular ${color}`}>
+            {cents > 0 && '+'}
+            {formatMoney(cents / 100, currency)}
         </span>
     );
 };

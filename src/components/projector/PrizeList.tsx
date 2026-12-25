@@ -1,7 +1,6 @@
 import React from 'react';
 import type { Prize } from '../../../shared/types';
 import { useSettings } from '../../i18n/useSettings';
-import { formatCurrencyWith } from '../../utils/format';
 import { placeLabel } from '../../utils/place';
 import { paidPlaces } from '../../utils/prizes';
 import { size } from './size';
@@ -10,7 +9,7 @@ import { size } from './size';
 const MAX_ROWS = 10;
 
 const PrizeList: React.FC<{ prizes: Prize[]; currency?: string }> = ({ prizes, currency }) => {
-    const { t, language, currency: settingsCurrency } = useSettings();
+    const { t, tn, formatMoney } = useSettings();
     const paid = paidPlaces(prizes);
     const hidden = Math.max(0, paid.length - MAX_ROWS);
     const rows = paid.length - hidden + (hidden > 0 ? 1 : 0);
@@ -37,12 +36,12 @@ const PrizeList: React.FC<{ prizes: Prize[]; currency?: string }> = ({ prizes, c
                     <span className="text-[0.8em] text-[color:var(--proj-ink-muted)]">
                         {placeLabel(prize.place, t)}
                     </span>
-                    <span>{formatCurrencyWith(prize.amount, currency ?? settingsCurrency, language)}</span>
+                    <span>{formatMoney(prize.amount, currency)}</span>
                 </div>
             ))}
             {hidden > 0 && (
                 <div className="text-[0.8em] text-[color:var(--proj-ink-muted)]">
-                    {t('projector.morePrizes', { n: hidden })}
+                    {tn(hidden, 'projector.morePrize', 'projector.morePrizes')}
                 </div>
             )}
         </div>

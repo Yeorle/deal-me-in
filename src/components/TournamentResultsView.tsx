@@ -10,7 +10,7 @@ import Page from '../ui/Page';
 import RowLink from '../ui/RowLink';
 import Stat from '../ui/Stat';
 import Table from '../ui/Table';
-import { formatCurrencyWith, formatDuration, formatEuropeanDateTime } from '../utils/format';
+import { formatDuration, formatEuropeanDateTime } from '../utils/format';
 import { placeLabel } from '../utils/place';
 
 const TournamentResultsView: React.FC = () => {
@@ -32,8 +32,8 @@ const TournamentResultsView: React.FC = () => {
 };
 
 const Results: React.FC<TournamentResultsData> = ({ tournament, results }) => {
-    const { t, language } = useSettings();
-    const money = (n: number) => formatCurrencyWith(n, tournament.currency, language);
+    const { t, formatMoney } = useSettings();
+    const money = (n: number) => formatMoney(n, tournament.currency);
     const prizePool = results.reduce((sum, r) => sum + r.prize, 0);
     const duration = results.reduce((max, r) => Math.max(max, r.playtime_sec), 0);
 

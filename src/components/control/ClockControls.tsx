@@ -8,7 +8,7 @@ import { formatClock, formatDuration } from '../../utils/format';
 import { levelNumber } from '../../utils/levels';
 
 const ClockControls: React.FC<{ state: TournamentState }> = ({ state }) => {
-    const { t } = useSettings();
+    const { t, tn } = useSettings();
     const { error, run, clearError } = useAction();
     // What the slider shows while the operator drags it. It means nothing anymore once the
     // level has changed.
@@ -93,9 +93,7 @@ const ClockControls: React.FC<{ state: TournamentState }> = ({ state }) => {
 
             {waiting > 0 && (
                 <p className="mt-3 text-xs text-danger">
-                    {t(waiting === 1 ? 'controlPanel.unassignedPlayer' : 'controlPanel.unassignedPlayers', {
-                        n: waiting,
-                    })}
+                    {tn(waiting, 'controlPanel.unassignedPlayer', 'controlPanel.unassignedPlayers')}
                 </p>
             )}
         </>

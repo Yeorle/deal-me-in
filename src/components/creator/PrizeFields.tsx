@@ -11,14 +11,14 @@ interface PrizeFieldsProps {
 }
 
 const PrizeFields: React.FC<PrizeFieldsProps> = ({ prizes, onChange }) => {
-    const { t, formatCurrency } = useSettings();
+    const { t, formatMoney } = useSettings();
     const total = prizes.reduce((sum, prize) => sum + amountOf(prize.amount), 0);
     return (
         <section>
             <div className="mb-1.5 flex items-baseline justify-between gap-3">
                 <h3 className="text-micro uppercase text-ink-muted">{t('creator.prizeDistribution')}</h3>
                 <span className="text-xs text-ink-muted tabular">
-                    {t('creator.total')}: {formatCurrency(total)}
+                    {t('creator.total')}: {formatMoney(total)}
                 </span>
             </div>
             <div className="divide-y divide-line rounded border border-line bg-surface-raised">
