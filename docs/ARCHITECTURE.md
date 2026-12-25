@@ -30,7 +30,7 @@ gotchas, see [CLAUDE.md](../CLAUDE.md).
 
 | Concern | Choice |
 | --- | --- |
-| Desktop shell | Electron 43 |
+| Desktop shell | Electron 45 (macOS 13 or later) |
 | UI | React 18 + React Router 7 (`HashRouter`) |
 | Language | TypeScript (`electron/`, `src/` and their common types in `shared/`) |
 | Build / dev | Vite 5 + `vite-plugin-electron` (`npm run dev` is the only dev command) |
