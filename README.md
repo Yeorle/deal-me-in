@@ -82,11 +82,17 @@ player shows as `???` in past results.
 ## Development
 
 ```bash
-npm install        # first time (better-sqlite3 is rebuilt for Electron during `npm run build` packaging)
+npm install        # first time (a postinstall step builds better-sqlite3 for Electron)
 npm run dev        # Vite dev server + Electron with hot-module reload
 ```
 
-`npm run dev` is the only command needed for local development.
+After installing, `npm run dev` is the only command needed for local development.
+
+When no prebuilt `better-sqlite3` binary exists for the current Electron version,
+the postinstall step compiles it, which needs Python and a C++ toolchain
+(`build-essential` on Debian/Ubuntu, Xcode Command Line Tools on macOS, Visual Studio
+Build Tools on Windows). To install without it — enough for lint, type-checks and
+tests, but not for running the app — set `ELECTRON_SKIP_BINARY_DOWNLOAD=1`, as CI does.
 
 ## Quality checks
 
