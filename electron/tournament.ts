@@ -6,7 +6,7 @@ function devLog(...args: unknown[]) {
     if (!app?.isPackaged) console.log(...args);
 }
 
-interface Level {
+export interface Level {
     smallBlind: number;
     bigBlind: number;
     ante?: number;
