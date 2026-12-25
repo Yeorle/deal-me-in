@@ -66,7 +66,17 @@ The live tournament is a **main-process singleton** (`tournamentManager`). State
 
 ### Data storage
 
-Everything lives in the OS user-data directory (e.g. `~/Library/Application Support/Deal me in/` on macOS):
+Everything lives in the `deal-me-in` folder of the OS user-data directory:
+
+- Linux: `~/.config/deal-me-in/`
+- macOS: `~/Library/Application Support/deal-me-in/`
+- Windows: `%APPDATA%\deal-me-in\`
+
+Running from source (`npm run dev`) uses a separate `deal-me-in-dev` folder, so
+development never touches the installed app's data. To work with real data, export a
+backup from the installed app and import it in development.
+
+The folder contains:
 
 - `poker_manager.db` — players, structures, tournaments, per-player **tournament results**, and app settings (SQLite, WAL mode).
 - `photos/` — copies of player photos referenced by absolute path from the database.
