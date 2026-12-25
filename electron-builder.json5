@@ -1,4 +1,4 @@
-// @see - https://www.electron.build/configuration/configuration
+// See https://www.electron.build/configuration
 {
   "$schema": "https://raw.githubusercontent.com/electron-userland/electron-builder/master/packages/app-builder-lib/scheme.json",
   "appId": "com.eloieynard.dealmein",
@@ -18,18 +18,19 @@
   ],
   // The bundled binaries use Node-API and work in Electron as they are.
   "npmRebuild": false,
+  // Releases are made by .github/workflows/release.yml, never by a build.
+  "publish": null,
+  // No spaces: GitHub replaces them in the names of downloads.
+  "artifactName": "Deal-me-in-${version}-${os}-${arch}.${ext}",
   "mac": {
-    "target": ["dmg"],
-    "artifactName": "${productName}-Mac-${version}-Installer.${ext}",
+    "target": [{ "target": "dmg", "arch": ["arm64", "x64"] }],
+    // There is no Apple certificate. Without any signature macOS calls a downloaded app
+    // damaged; with this one it can be allowed in the settings (docs/INSTALL.md).
+    "identity": "-",
+    "hardenedRuntime": false,
   },
   "win": {
-    "target": [
-      {
-        "target": "nsis",
-        "arch": ["x64"],
-      },
-    ],
-    "artifactName": "${productName}-Windows-${version}-Setup.${ext}",
+    "target": [{ "target": "nsis", "arch": ["x64"] }],
   },
   "nsis": {
     "oneClick": false,
@@ -39,8 +40,12 @@
   },
   "linux": {
     "target": ["AppImage"],
-    "artifactName": "${productName}-Linux-${version}.${ext}",
     "category": "Utility",
     "syncDesktopName": true,
+  },
+  // The default AppImage format needs libfuse2, which current distributions do not have:
+  // the app would not start there.
+  "toolsets": {
+    "appimage": "1.0.3",
   },
 }

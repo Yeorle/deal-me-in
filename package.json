@@ -1,8 +1,14 @@
 {
   "name": "deal-me-in",
   "private": true,
-  "version": "1.0.0",
-  "description": "A simple poker tournament manager built with Electron, React, and TypeScript.",
+  "version": "1.1.0",
+  "description": "Run live poker tournaments: blind timer, seating, prizes, and a projector display.",
+  "homepage": "https://github.com/Yeorle/deal-me-in",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Yeorle/deal-me-in.git"
+  },
+  "bugs": "https://github.com/Yeorle/deal-me-in/issues",
   "author": "Eloi Eynard",
   "license": "MIT",
   "desktopName": "deal-me-in",
