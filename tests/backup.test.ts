@@ -352,6 +352,26 @@ describe('sanitizeZipEntryName', () => {
     });
 });
 
+// Forge an archive whose headers declare an entry as 0 bytes while its data
+// inflates to much more, by zeroing the uncompressed-size field in both the
+// central directory record and the local file header.
+function declareZeroSize(archivePath: string, entryName: string) {
+    const buf = fs.readFileSync(archivePath);
+    const eocd = buf.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
+    let pos = buf.readUInt32LE(eocd + 16);
+    while (pos < eocd) {
+        const nameLen = buf.readUInt16LE(pos + 28);
+        if (buf.toString('utf-8', pos + 46, pos + 46 + nameLen) === entryName) {
+            buf.writeUInt32LE(0, pos + 24);
+            buf.writeUInt32LE(0, buf.readUInt32LE(pos + 42) + 22);
+            fs.writeFileSync(archivePath, buf);
+            return;
+        }
+        pos += 46 + nameLen + buf.readUInt16LE(pos + 30) + buf.readUInt16LE(pos + 32);
+    }
+    throw new Error(`entry not found: ${entryName}`);
+}
+
 describe('exportAllData / importAllData round-trip', () => {
     let srcDir: string;
     let dstDir: string;
@@ -474,5 +494,32 @@ describe('exportAllData / importAllData round-trip', () => {
         // The DB swap must have committed before the failure, which is why the
         // caller has to rehydrate rather than resume the previous singleton.
         expect(replaceAllData).toHaveBeenCalledTimes(1);
+    });
+
+    // importAllData checks the sizes the archive declares, so it relies on
+    // adm-zip refusing to inflate an entry past them (GHSA-rcw4-f5rp-g42v,
+    // fixed in 0.6.1).
+    it('rejects a data.json that inflates past its declared size before any write', () => {
+        exportAllData(archivePath, srcDir);
+        const zip = new AdmZip(archivePath);
+        // Trailing whitespace keeps the JSON valid: only the size is wrong.
+        const padded = zip.readAsText('data.json') + ' '.repeat(2 * 1024 * 1024);
+        zip.updateFile('data.json', Buffer.from(padded));
+        zip.writeZip(archivePath);
+        declareZeroSize(archivePath, 'data.json');
+
+        expect(() => importAllData(archivePath)).toThrow(/data\.json/);
+        expect(replaceAllData).not.toHaveBeenCalled();
+    });
+
+    it('does not write a media file that inflates past its declared size', () => {
+        exportAllData(archivePath, srcDir);
+        const zip = new AdmZip(archivePath);
+        zip.updateFile('photos/111-aaa.jpg', Buffer.alloc(2 * 1024 * 1024));
+        zip.writeZip(archivePath);
+        declareZeroSize(archivePath, 'photos/111-aaa.jpg');
+
+        expect(() => importAllData(archivePath)).toThrow(/media file/);
+        expect(fs.existsSync(path.join(dstDir, 'photos', '111-aaa.jpg'))).toBe(false);
     });
 });
