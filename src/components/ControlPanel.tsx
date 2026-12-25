@@ -7,6 +7,7 @@ import ErrorBanner from './ErrorBanner';
 import { useAction } from '../hooks/useAction';
 import { formatEuropeanDateTime, formatDuration, formatClock, formatCurrencyWith } from '../utils/format';
 import { placeLabel } from '../utils/place';
+import { levelNumber } from '../utils/levels';
 import { useSettings } from '../i18n/useSettings';
 
 interface TimerState {
@@ -57,6 +58,7 @@ const ControlPanel: React.FC = () => {
     const [isCreatorOpen, setIsCreatorOpen] = useState(false);
     const [runningTournaments, setRunningTournaments] = useState<{ id: number; name: string; start_date: string }[]>([]);
 
+    const [isProjectorOpen, setIsProjectorOpen] = useState(false);
     const [isFinalizeOpen, setIsFinalizeOpen] = useState(false);
     const [activeMenu, setActiveMenu] = useState<ActiveMenu>('players');
     // While the user drags the time slider we show the local value and suppress
@@ -83,7 +85,7 @@ const ControlPanel: React.FC = () => {
                 id: state.id,
                 remainingTime: state.timeLeftInLevel,
                 levelDuration: state.currentLevel?.duration || 0,
-                level: state.currentLevelIndex + 1,
+                level: levelNumber(state.levels, state.currentLevelIndex),
                 smallBlind: state.currentLevel?.smallBlind || 0,
                 bigBlind: state.currentLevel?.bigBlind || 0,
                 ante: state.currentLevel?.ante || 0,
@@ -118,6 +120,11 @@ const ControlPanel: React.FC = () => {
         };
     }, []);
 
+    useEffect(() => {
+        window.api.isProjectorOpen().then(setIsProjectorOpen).catch(e => console.error('Failed to query the projector', e));
+        return window.api.onProjectorOpen(setIsProjectorOpen);
+    }, []);
+
     // The running-tournament list only changes on create/switch/finalize, so
     // refresh it when the active tournament id changes — not on every one of
     // the ~1/sec timer-update broadcasts (each refresh is an IPC round-trip +
@@ -131,8 +138,8 @@ const ControlPanel: React.FC = () => {
         else window.ipcRenderer.send('start-timer');
     };
 
-    const handleOpenProjector = () => {
-        run(() => window.api.openProjector());
+    const handleToggleProjector = () => {
+        run(() => isProjectorOpen ? window.api.closeProjector() : window.api.openProjector());
     };
 
     const sliderValue = dragTime ?? timerState.remainingTime;
@@ -217,10 +224,10 @@ const ControlPanel: React.FC = () => {
                             </div>
                             <div className="flex gap-2 shrink-0">
                                 <button
-                                    onClick={handleOpenProjector}
+                                    onClick={handleToggleProjector}
                                     className="bg-surface border border-line text-ink px-4 py-2 rounded text-sm font-medium hover:bg-surface-sunken transition-colors"
                                 >
-                                    {t('controlPanel.projector')}
+                                    {t(isProjectorOpen ? 'controlPanel.closeProjector' : 'controlPanel.projector')}
                                 </button>
                                 <button
                                     onClick={() => setIsFinalizeOpen(true)}
@@ -431,7 +438,7 @@ const StructureView: React.FC<{ levels: Level[]; currentLevelIndex: number }> = 
                                 key={idx}
                                 className={isCurrent ? 'bg-accent text-white' : (lvl.isBreak ? 'bg-surface-raised' : '')}
                             >
-                                <td className={`px-3 py-2.5 text-center tabular ${isCurrent ? 'text-white' : 'text-ink-muted'}`}>{idx + 1}</td>
+                                <td className={`px-3 py-2.5 text-center tabular ${isCurrent ? 'text-white' : 'text-ink-muted'}`}>{lvl.isBreak ? '' : levelNumber(levels, idx)}</td>
                                 <td className="px-3 py-2.5">
                                     {lvl.isBreak ? (
                                         <span className={`text-xs uppercase tracking-wider ${isCurrent ? 'text-white/90' : 'text-ink-muted'}`}>

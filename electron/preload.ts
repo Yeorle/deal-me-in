@@ -41,6 +41,13 @@ contextBridge.exposeInMainWorld('api', {
   unbustPlayer: (playerId: number) => ipcRenderer.invoke('tournament:unbust-player', playerId),
   seatPlayer: (playerId: number, tableNumber: number, seatNumber: number) => ipcRenderer.invoke('tournament:seat-player', { playerId, tableNumber, seatNumber }),
   openProjector: () => ipcRenderer.invoke('window:open-projector'),
+  closeProjector: () => ipcRenderer.invoke('window:close-projector'),
+  isProjectorOpen: () => ipcRenderer.invoke('window:is-projector-open'),
+  onProjectorOpen: (callback: (isOpen: boolean) => void) => {
+    const subscription = (_event: IpcRendererEvent, isOpen: boolean) => callback(isOpen);
+    ipcRenderer.on('projector-open', subscription);
+    return () => ipcRenderer.removeListener('projector-open', subscription);
+  },
   getStructures: () => ipcRenderer.invoke('db:get-structures'),
   openStructureEditor: (id?: number) => ipcRenderer.invoke('window:open-structure-editor', id),
   createTournament: (config: { structureId: number; playerIds: number[]; tableCount: number; maxPlayersPerTable: number; name: string; autoBalance: boolean; autoMerge: boolean; shuffleFinalTable: boolean; prizes: { place: number; amount: number }[]; entryFee: number }) => ipcRenderer.invoke('tournament:create', config),

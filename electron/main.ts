@@ -1,10 +1,11 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, powerMonitor, protocol, net } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, Menu, powerMonitor, protocol, net, screen } from 'electron'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import path from 'node:path'
 import fs from 'node:fs'
 import { initDB, closeDB, getPlayers, addPlayer, saveStructure, getStructures, updatePlayer, deletePlayer, getRunningTournamentsWithPlayer, getStructure, updateStructure, deleteStructure, getArchivedTournaments, deleteTournament, getRunningTournaments, getSettings, setSetting, getTournamentResults, getPlayerProfile } from './db'
 import { tournamentManager, Player, MAX_PLAYERS_PER_TABLE } from './tournament'
 import { exportAllData, importAllData, MediaExtractionError } from './backup'
+import { chooseProjectorDisplay } from './display'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
@@ -47,6 +48,9 @@ let win: BrowserWindow | null
 // clicks stack multiple fullscreen projectors (all receiving every broadcast).
 let projectorWin: BrowserWindow | null = null
 let structureEditorWin: BrowserWindow | null = null
+
+// Settings key: id of the display the projector was last shown on.
+const PROJECTOR_DISPLAY_KEY = 'projectorDisplayId'
 
 // A custom protocol to serve local files (player photos, projector images) to
 // the renderer. Required because in dev the renderer is served over http://, and
@@ -201,6 +205,10 @@ function installAppMenu() {
         { role: 'undo' }, { role: 'redo' }, { type: 'separator' },
         { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'selectAll' },
       ],
+    },
+    {
+      label: 'Window',
+      submenu: [{ role: 'togglefullscreen' }, { role: 'minimize' }, { role: 'close' }],
     },
   ]))
 }
@@ -523,9 +531,20 @@ app.whenReady().then(() => {
       projectorWin.focus()
       return
     }
+    const settings = getSettings()
+    const controlPanelDisplay = win && !win.isDestroyed() ? screen.getDisplayMatching(win.getBounds()) : screen.getPrimaryDisplay()
+    const display = chooseProjectorDisplay(
+      screen.getAllDisplays(), controlPanelDisplay.id,
+      settings[PROJECTOR_DISPLAY_KEY] ? Number(settings[PROJECTOR_DISPLAY_KEY]) : null
+    ) ?? controlPanelDisplay
+    const width = Math.min(1280, display.workArea.width)
+    const height = Math.min(720, display.workArea.height)
     const created = new BrowserWindow({
-      width: 800,
-      height: 600,
+      // The size it has outside full screen, so it can be dragged to another display.
+      width,
+      height,
+      x: display.workArea.x + Math.round((display.workArea.width - width) / 2),
+      y: display.workArea.y + Math.round((display.workArea.height - height) / 2),
       icon: path.join(process.env.VITE_PUBLIC, 'logo.png'),
       webPreferences: {
         preload: path.join(__dirname, 'preload.mjs'),
@@ -534,8 +553,23 @@ app.whenReady().then(() => {
       autoHideMenuBar: true,
     })
     projectorWin = created
+    broadcastToAllWindows('projector-open', true)
+    // Open on the same display next time. With a single display there was no choice,
+    // and remembering it would hide the control panel once a projector is connected.
+    created.on('enter-full-screen', () => {
+      if (screen.getAllDisplays().length < 2) return
+      try {
+        setSetting(PROJECTOR_DISPLAY_KEY, String(screen.getDisplayMatching(created.getBounds()).id))
+      } catch (e) {
+        console.error('Failed to remember the projector display', e)
+      }
+    })
+    created.webContents.on('before-input-event', (_event, input) => {
+      if (input.type === 'keyDown' && input.key === 'Escape' && created.isFullScreen()) created.setFullScreen(false)
+    })
     created.on('closed', () => {
       if (projectorWin === created) projectorWin = null
+      broadcastToAllWindows('projector-open', false)
     })
     hardenWindow(created)
 
@@ -549,6 +583,12 @@ app.whenReady().then(() => {
 
     tournamentManager.addWindow(created)
   })
+
+  ipcMain.handle('window:close-projector', () => {
+    if (projectorWin && !projectorWin.isDestroyed()) projectorWin.close()
+  })
+
+  ipcMain.handle('window:is-projector-open', () => !!projectorWin && !projectorWin.isDestroyed())
 
   ipcMain.on('start-timer', () => {
     tournamentManager.startTimer();
