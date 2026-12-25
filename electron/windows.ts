@@ -3,6 +3,7 @@ import path from 'node:path';
 import type { ApiEvents } from '../shared/ipc';
 import { getSettings, setSetting } from './db';
 import { chooseProjectorDisplay } from './display';
+import { setTextLanguage, text } from './texts';
 import { tournamentManager } from './tournament';
 
 // Set by the dev server (vite-plugin-electron); undefined in a build.
@@ -176,7 +177,6 @@ export function openStructureEditor(id?: number) {
         height: 700,
         minWidth: 760,
         minHeight: 480,
-        title: 'Structure Editor',
     });
     structureEditor = window;
     window.on('closed', () => {
@@ -215,33 +215,47 @@ export function reloadAllWindowsSoon() {
     }, 1500);
 }
 
-export function installAppMenu() {
-    if (process.platform === 'darwin') return; // keep the default macOS menu
+// Menus and messages follow the language of the pages.
+export function applyLanguage() {
+    setTextLanguage(getSettings().language);
+    installAppMenu();
+}
+
+function installAppMenu() {
+    if (process.platform === 'darwin') return; // macOS has its own, in the system's language
     Menu.setApplicationMenu(
         Menu.buildFromTemplate([
             {
-                label: 'File',
+                label: text('menu.file'),
                 submenu: [
-                    { label: 'Show Control Panel', accelerator: 'CmdOrCtrl+Shift+M', click: showControlPanel },
+                    {
+                        label: text('menu.showControlPanel'),
+                        accelerator: 'CmdOrCtrl+Shift+M',
+                        click: showControlPanel,
+                    },
                     { type: 'separator' },
-                    { role: 'quit' },
+                    { role: 'quit', label: text('menu.quit') },
                 ],
             },
             {
-                label: 'Edit',
+                label: text('menu.edit'),
                 submenu: [
-                    { role: 'undo' },
-                    { role: 'redo' },
+                    { role: 'undo', label: text('menu.undo') },
+                    { role: 'redo', label: text('menu.redo') },
                     { type: 'separator' },
-                    { role: 'cut' },
-                    { role: 'copy' },
-                    { role: 'paste' },
-                    { role: 'selectAll' },
+                    { role: 'cut', label: text('menu.cut') },
+                    { role: 'copy', label: text('menu.copy') },
+                    { role: 'paste', label: text('menu.paste') },
+                    { role: 'selectAll', label: text('menu.selectAll') },
                 ],
             },
             {
-                label: 'Window',
-                submenu: [{ role: 'togglefullscreen' }, { role: 'minimize' }, { role: 'close' }],
+                label: text('menu.window'),
+                submenu: [
+                    { role: 'togglefullscreen', label: text('menu.fullScreen') },
+                    { role: 'minimize', label: text('menu.minimize') },
+                    { role: 'close', label: text('menu.close') },
+                ],
             },
         ]),
     );

@@ -2,6 +2,7 @@ import { app, net, protocol } from 'electron';
 import path from 'node:path';
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
+import { UserError } from './texts';
 
 // Player photos and projector images are copied into these folders of userData, and
 // referenced by absolute path in the database.
@@ -18,10 +19,10 @@ export function importMedia(sourcePath: string, folder: (typeof MEDIA_FOLDERS)[n
     try {
         stat = fs.statSync(sourcePath);
     } catch {
-        throw new Error('The selected file could not be read.');
+        throw new UserError('file.unreadable');
     }
-    if (!stat.isFile()) throw new Error('The selected path is not a file.');
-    if (stat.size > MAX_IMPORT_BYTES) throw new Error('The selected file is too large.');
+    if (!stat.isFile()) throw new UserError('file.unreadable');
+    if (stat.size > MAX_IMPORT_BYTES) throw new UserError('file.tooLarge');
     const dir = path.join(app.getPath('userData'), folder);
     fs.mkdirSync(dir, { recursive: true });
     const target = path.join(dir, `${Date.now()}-${crypto.randomUUID().slice(0, 8)}${path.extname(sourcePath)}`);

@@ -348,6 +348,70 @@ test('the roster works with the keyboard alone, and says when it cannot be loade
     await page.getByRole('link', { name: 'New Face' }).waitFor();
 });
 
+test('menus, dialogs and errors follow the language, and a backup can be restored', async () => {
+    const page = await launch();
+    const menu = () => app!.evaluate(({ Menu }) => Menu.getApplicationMenu()?.items.map((item) => item.label) ?? []);
+    if (process.platform !== 'darwin') expect(await menu()).toEqual(['File', 'Edit', 'Window']);
+    await page.getByRole('link', { name: 'Settings' }).click();
+    await button(page, 'Français').click();
+    await page.getByRole('heading', { name: 'Paramètres' }).waitFor();
+    if (process.platform !== 'darwin') expect(await menu()).toEqual(['Fichier', 'Édition', 'Fenêtre']);
+
+    // Answer the system's dialogs, which a test cannot click.
+    const backup = path.join(dataDir, 'test.dmibak');
+    const notABackup = path.join(dataDir, 'notes.txt');
+    fs.writeFileSync(notABackup, 'hello');
+    const choose = (file: string) =>
+        app!.evaluate(({ dialog }, filePath) => {
+            dialog.showSaveDialog = () => Promise.resolve({ canceled: false, filePath });
+            dialog.showOpenDialog = () => Promise.resolve({ canceled: false, filePaths: [filePath] });
+            dialog.showMessageBox = (...args: unknown[]) => {
+                Object.assign(globalThis, { shownMessage: args.at(-1) });
+                return Promise.resolve({ response: 0, checkboxChecked: false });
+            };
+        }, file);
+    const importFile = async (file: string) => {
+        await choose(file);
+        await button(page, 'Importer une sauvegarde…').click();
+        await page.getByRole('dialog').getByRole('checkbox').check();
+        await button(page, 'Importer et remplacer').click();
+    };
+
+    await importFile(notABackup);
+    await page.getByText("Ce fichier n'est pas une sauvegarde Deal me in.", { exact: false }).waitFor();
+
+    // A player with a photo, a backup, and then a photo folder that cannot be written to.
+    const photo = path.join(dataDir, 'photo.png');
+    fs.writeFileSync(photo, 'not really an image');
+    await page.evaluate(
+        (photoPath) => window.api.addPlayer({ name: 'With Photo', nickname: '', email: '', photoPath }),
+        photo,
+    );
+    await choose(backup);
+    await button(page, 'Exporter toutes les données').click();
+    await page.getByText('Sauvegarde enregistrée dans', { exact: false }).waitFor();
+    const added = (await page.evaluate(() => window.api.getPlayers())).find((p) => p.name === 'With Photo')!;
+    await page.evaluate((id) => window.api.deletePlayer(id), added.id);
+    fs.rmSync(path.join(dataDir, 'photos'), { recursive: true });
+    fs.writeFileSync(path.join(dataDir, 'photos'), 'a file where the folder should be');
+
+    // The data is there again, and the message about the photo waits for the operator.
+    await Promise.all([page.waitForEvent('load'), importFile(backup)]);
+    const shown = await app!.evaluate(() => (globalThis as { shownMessage?: { detail: string } }).shownMessage);
+    expect(shown?.detail).toMatch(/^1 image\(s\) n'ont pas pu être restaurées : photos\//);
+    expect((await page.evaluate(() => window.api.getPlayers())).map((p) => p.name)).toContain('With Photo');
+
+    // What the main process explains reaches the screen.
+    await page.getByRole('link', { name: 'Joueurs' }).click();
+    await page.getByLabel('Nom', { exact: false }).first().fill('Sans dossier');
+    const tooLarge = path.join(dataDir, 'large.png');
+    fs.writeFileSync(tooLarge, '');
+    fs.truncateSync(tooLarge, 51 * 1024 * 1024);
+    await page.locator('input[type=file]').setInputFiles(tooLarge);
+    await button(page, 'Ajouter le joueur').click();
+    await page.getByText('Le fichier choisi dépasse 50 Mo.').waitFor();
+});
+
 test('the structure editor never loses or overwrites work', async () => {
     const page = await launch();
     const names = () => page.evaluate(async () => (await window.api.getStructures()).map((s) => s.name));

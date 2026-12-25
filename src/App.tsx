@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { HashRouter, NavLink, Route, Routes, useLocation } from 'react-router-dom';
 import PlayerManagement from './components/PlayerManagement';
 import PlayerProfile from './components/PlayerProfile';
@@ -31,6 +31,12 @@ const AppContent: React.FC = () => {
     const { t } = useSettings();
     const isStructureEditor = location.pathname.includes('structure-editor');
     const isProjector = location.pathname === '/projector';
+
+    // The title of the window.
+    const title = isProjector ? 'nav.projectorDesigner' : isStructureEditor ? 'nav.structure' : null;
+    useEffect(() => {
+        document.title = title ? `${t(title)} – ${t('nav.appName')}` : t('nav.appName');
+    }, [title, t]);
 
     return (
         <div className="flex h-screen bg-surface-sunken text-ink font-sans">
