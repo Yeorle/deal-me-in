@@ -3,6 +3,9 @@
 **Status:** Implemented (v1, replace-only import)
 **Date:** 2026-07-24
 
+> This is the plan the feature was built from, kept for its reasoning. The code and the
+> "Backup export/import" section of [CLAUDE.md](../CLAUDE.md) describe how it works now.
+
 ## 1. Problem & goal
 
 All app data lives on one machine, inside Electron's `userData` directory: the SQLite
@@ -173,27 +176,26 @@ export function importAllData(sourceFilePath: string): void   // throws on inval
    and `data.json` (all five keys present and arrays). Throw before any write if invalid.
 2. Write the automatic safety backup (call `exportAllData()` to
    `userData/backups/pre-import-<ts>.dmibak`).
-3. Extract `photos/` and `projector/` entries into the destination `userData`
-   subdirectories. Keep the archive basenames (they're already unique-by-construction
-   from `importFileToUserData()`); on a name collision with an existing file, overwrite —
-   step 4 wipes the old rows referencing them anyway. **Sanitize entry names** (reject
-   entries containing `..` or absolute paths — zip-slip).
-4. In **one transaction**: `DELETE FROM` all five tables (children first:
+3. In **one transaction**: `DELETE FROM` all five tables (children first:
    `TournamentResults`, then `Tournaments`, `Players`, `Structures`, `Settings`), then
    insert every row **with its original `id`**, rewriting archive-relative paths to
    absolute destination paths (same three locations). Tolerate rows from older exports
    by applying the same defaults `migrateSchema()` would (e.g. missing `is_deleted` → 0,
    missing `currency` → `'EUR'`).
+4. Only after the swap has succeeded, extract `photos/` and `projector/` entries into the
+   destination `userData` subdirectories: extracting first would let a failed import
+   overwrite existing photos. Keep the archive basenames (they're already
+   unique-by-construction from `importFileToUserData()`); on a name collision with an
+   existing file, overwrite. **Sanitize entry names** (reject entries containing `..` or
+   absolute paths — zip-slip).
 5. Old orphaned media files (from the pre-import data) are left on disk in v1 — the
    safety backup references them. Optional cleanup is a v2 item.
 6. Caller (`main.ts` handler) rehydrates the tournament singleton
    (`tournamentManager.reloadFromDb()`) and reloads every window on success.
 
-**Do not seed on empty:** note that `initDB()` seeds 10 demo players / 2 structures when
-tables are empty. Import inserts inside a transaction after the deletes, so `initDB()`'s
-seeding never observes the empty state (it only runs at app startup, which the in-place
-reload never re-triggers). No change needed — just don't restructure import into
-"wipe, restart, then fill".
+**Do not seed on empty:** `initDB()` adds the demo players and structures only when the
+database file is new. An existing but empty database is the result of importing an empty
+backup and must stay empty.
 
 ### IPC plumbing (follow `/add-ipc-channel`)
 

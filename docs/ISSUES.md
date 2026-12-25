@@ -1,5 +1,10 @@
 # Deal me in — Code Audit
 
+> **Historical log.** Six audit rounds from July to September 2026, kept for the reasoning
+> behind past fixes. It is not a current list of defects: line numbers and links refer to
+> old versions of the code. One claim below is wrong: the database layer *can* be tested,
+> see `tests/db.test.ts`.
+
 Full review of the codebase as of 2026-07-13 (commit `3e059f9`). Every source file in
 `electron/` and `src/` was read; `npm run lint` and `tsc --noEmit` both pass clean, so
 everything below is a logic, design, or hygiene finding rather than a compile error.

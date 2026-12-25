@@ -1,50 +1,38 @@
 ---
 name: edit-tournament-state
-description: Use when adding, removing, or changing a field on TournamentState (the shape broadcast to all windows via `timer-update`). Forces you to update both the main-process and renderer type declarations and to handle the persistence/restore round-trip — easy to forget one and ship a partial change.
+description: Use when adding, removing, or changing a field on TournamentState (the shape broadcast to all windows via `timer-update`). Forces you to update both the main-process and renderer type declarations and to handle the persistence/restore round-trip, which is easy to forget.
 ---
 
 # Editing the tournament state shape
 
-`TournamentState` is the canonical snapshot the renderer sees. It flows: `TournamentManager.getState()` → `broadcastState()` → `timer-update` event → every registered `BrowserWindow`. It's also persisted to SQLite on every mutation and rehydrated on startup.
+`TournamentState` is the snapshot every window sees: `TournamentManager.getState()` → `broadcastState()` → `timer-update`. The saved version, written to the `state` JSON column on every change, is built separately by `getStateForSave()` and read back by `applySavedRow()`.
 
 ## Files that must move together
 
 1. **`electron/tournament.ts`**
-   - Update the `TournamentState` interface at the top.
-   - If the field is part of long-lived state (not derived), add a private property on `TournamentManager` and initialize it in `initialize()`.
-   - Update `getState()` to include the new field.
-   - Update `save()` so the field is written to the SQLite `state` JSON.
-   - Update `load()` to read the field back, with a sensible default for tournaments saved before the field existed (`state.foo ?? defaultValue`).
-   - Update `reset()` if the field needs clearing on `tournament:stop`.
+   - The `TournamentState` interface and `getState()`.
+   - For a field that is stored and not derived:
+     - a private property on `TournamentManager`, set in `initialize()`;
+     - `getStateForSave()`, or it is lost on restart;
+     - `applySavedRow()`, which restores it;
+     - `clearInMemory()`, or it leaks into the next tournament. `reset()`, `finalize()` and `reloadFromDb()` all use it.
+2. **`src/types.d.ts`**: the same change to the renderer's `TournamentState`, and any new shape.
+3. **`src/components/`**: `ControlPanel.tsx` and `ProjectorView.tsx` each copy the snapshot into their own `TimerState`; update both. `ManagePlayersPanel` gets its data as props.
+4. **If the operator chooses the value**: `TournamentCreator.tsx`, and the `tournament:create` handler in `main.ts`, which validates it and calls `initialize()`.
 
-2. **`src/types.d.ts`**
-   - Mirror the change on the renderer-side `TournamentState` (currently inlined inside `Window['api']` and the per-component `TimerState` shapes — there is no shared `TournamentState` interface in the renderer yet).
-   - If you're adding a new domain shape (like `SeatMove` was), declare it here AND in `electron/tournament.ts`. They can't share a file across the process boundary.
+## Restoring old and damaged rows
 
-3. **Consumers in `src/components/`**
-   - `ControlPanel.tsx`, `ProjectorView.tsx`, and `ManagePlayersModal.tsx` are the main consumers of `timer-update`. Each maps the broadcast payload into a local component-state shape (`TimerState`). Update those mappings.
-   - If the field affects what the user sees, also reflect it in `TournamentCreator` (creation form) and the `tournament:create` IPC handler in `main.ts`, which calls `tournamentManager.initialize(...)`.
+`applySavedRow()` runs on rows saved by any earlier version and on imported backups. Check the type of the value and fall back to a default. Do not write `state.foo ?? fallback`: that lets a value of the wrong type through, which has hung the app before. Validate everything into local variables first and assign the fields last, so a bad row cannot leave a half-restored tournament.
 
-## The persistence round-trip is the easy thing to miss
+If the value contains player data, store only what `sanitizePlayer()` allows, and make sure `scrubPlayerFromTournamentStates()` in `db.ts` removes it when the player is deleted.
 
-`broadcastState()` calls `save()`, so any field you stop writing in `save()` will be lost on restart. And `load()` runs on app startup against tournaments saved with the *old* shape — always default-coalesce missing fields rather than trusting they're present.
-
-## If the field changes existing semantics
-
-`load()` runs against rows persisted under the previous shape. Either:
-- Default-coalesce on read (`state.foo ?? oldEquivalent`), or
-- Migrate explicitly during `load()` and re-save.
-
-There are no SQL migrations — the schema is `state JSON` and you handle versioning in code.
+A database *column* is a different thing: see `/change-db-schema`.
 
 ## Verify
 
 ```bash
-npm run lint
-npm run dev
+npm run check
+npx vite build && npm run test:smoke
 ```
 
-Smoke-test:
-1. Create a fresh tournament — does the new field appear correctly in `ControlPanel` / `ProjectorView`?
-2. Quit the Electron app and reopen — does `load()` restore correctly? (The DB lives at `~/Library/Application Support/<app>/poker_manager.db` on macOS — `app.getPath('userData')`.)
-3. Open the projector window after creating a tournament — does it receive the field through the `addWindow()` immediate broadcast?
+Add a test that saves and restores the field ("brings prizes, waiting players, chips and options back after a restart" is the model). `tests/tournament.random.test.ts` compares the whole state before and after a restart.

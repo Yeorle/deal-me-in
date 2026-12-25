@@ -18,7 +18,7 @@ Built with Electron, React and TypeScript.
 - **Finalize & results** — ending a tournament opens a standings dialog (operator orders any still-seated players) that records each player's finishing place, time played, and earnings.
 - **Tournament history** — a dedicated section listing past tournaments; open one to see full rankings with playtime and earnings.
 - **Player profiles** — click a player to edit their info and see aggregate stats (tournaments, total playtime, total earnings, best finish, wins, cashes) plus a detailed play history.
-- **Multiple tournaments** — run several tournaments and switch between them.
+- **Multiple tournaments** — keep several tournaments open and switch between them (one clock runs at a time).
 - **Full-data backup** — export everything (players, tournaments, structures, results, settings, photos) to a single `.dmibak` file and restore it on any machine, with a safety backup saved before each import.
 - **Localization & theming** — English / French, several accent colors, and EUR / USD / GBP / CHF currency formatting.
 
