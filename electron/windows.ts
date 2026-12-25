@@ -164,8 +164,7 @@ export function openStructureEditor(id?: number) {
         send(structureEditor, 'onOpenStructure', id ?? null);
         return bringToFront(structureEditor);
     }
-    // `window=1` tells the page that it has its own window, so it may close it.
-    const window = createWindow(id ? `/structure-editor?id=${id}&window=1` : '/structure-editor?window=1', {
+    const window = createWindow(id ? `/structure-editor?id=${id}` : '/structure-editor', {
         width: 900,
         height: 700,
         title: 'Structure Editor',
