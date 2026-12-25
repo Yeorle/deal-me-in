@@ -27,6 +27,18 @@ export const RENDERER_DIST = path.join(process.env.APP_ROOT, 'dist')
 
 process.env.VITE_PUBLIC = VITE_DEV_SERVER_URL ? path.join(process.env.APP_ROOT, 'public') : RENDERER_DIST
 
+// Development gets its own data folder, so `npm run dev` can never open, migrate
+// or overwrite the installed app's database. This must run before anything reads
+// userData, including the lock below, which is held per data folder.
+if (!app.isPackaged) {
+  app.setPath('userData', path.join(app.getPath('appData'), `${app.getName()}-dev`))
+}
+
+// Two copies of the app would each hold their own live tournament and overwrite
+// each other's rows, so only the first may start.
+const mayStart = app.requestSingleInstanceLock()
+if (!mayStart) app.quit()
+
 let win: BrowserWindow | null
 // Single-instance refs for the secondary windows. Without these, repeated
 // clicks stack multiple fullscreen projectors (all receiving every broadcast).
@@ -221,6 +233,9 @@ app.on('will-quit', () => {
   closeDB()
 })
 
+// Someone launched the app again: show them the copy that is already running.
+app.on('second-instance', () => showControlPanel())
+
 app.on('activate', () => {
   // On macOS re-create the main control window when the dock icon is clicked
   // and it isn't open — even if a projector/editor window is still around,
@@ -234,6 +249,9 @@ app.on('activate', () => {
 })
 
 app.whenReady().then(() => {
+  // app.quit() above is asynchronous: never touch the database from a second copy.
+  if (!mayStart) return
+
   initDB()
 
   installAppMenu()

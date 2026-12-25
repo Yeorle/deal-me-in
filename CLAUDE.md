@@ -53,7 +53,7 @@ How the engine knows each player's place and playtime:
 
 ### Database
 
-`electron/db.ts` opens `better-sqlite3` at `app.getPath('userData')/poker_manager.db` in WAL mode (with `foreign_keys = ON`) and creates: `Players`, `Structures`, `Tournaments`, `TournamentResults`, `Settings`. On first run it seeds 10 default players and 2 default structures. **`better-sqlite3` is a native module and is marked `external` in `vite.config.ts`** — do not try to bundle it.
+`electron/db.ts` opens `better-sqlite3` at `app.getPath('userData')/poker_manager.db` (`main.ts` points `userData` at a separate `deal-me-in-dev` folder when the app is not packaged, and allows only one running copy per folder) in WAL mode (with `foreign_keys = ON`) and creates: `Players`, `Structures`, `Tournaments`, `TournamentResults`, `Settings`. On first run it seeds 10 default players and 2 default structures. **`better-sqlite3` is a native module and is marked `external` in `vite.config.ts`** — do not try to bundle it.
 
 `migrateSchema()` runs on every startup and is the only migration mechanism for *table columns* — it adds missing columns (`Players.is_deleted`, `Tournaments.entry_fee/currency/structure_id/structure_name`) idempotently via `PRAGMA table_info`. Add new columns there too; SQLite can't change a column's constraints in place, so don't rely on the `CREATE TABLE` body for existing DBs. (The `state` JSON column is *not* migrated this way — see `/edit-tournament-state`.)
 
