@@ -44,7 +44,7 @@ const SeatMovePopup: React.FC = () => {
             title={t('seatMoves.title')}
             subtitle={reasons.map((reason) => t(REASON_KEY[reason])).join(' · ')}
             size="md"
-            onClose={close}
+            onEscape={close}
             footer={
                 <Button variant="primary" onClick={close}>
                     {t('seatMoves.ok')}

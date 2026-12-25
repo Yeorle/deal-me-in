@@ -141,7 +141,7 @@ all the side effects:
 - Each tick recomputes both values from that anchor, so a late tick never loses time.
 - When the computer goes to sleep, `pauseForSleep()` pauses the clock at that moment (`powerMonitor` in `main.ts`). As a fallback, a tick that comes more than a minute after the previous one means the computer slept unannounced, and the clock is paused as of the previous tick.
 - Broadcasts (and therefore SQLite writes) are gated on the whole-second value changing, keeping writes at ~1/sec.
-- Level rollover is a loop, so one late tick can cross several levels. Each new segment is anchored exactly where the previous level ended. The end of the final level pauses the timer.
+- Level rollover is a loop, so one late tick can cross several levels. Each new segment is anchored exactly where the previous level ended. After the final level its blinds stay and the elapsed time keeps counting.
 - Sound cues are emitted at level/break start, at the ≤5 s warning crossing, and on elimination — to the control panel only.
 
 Manual playhead controls (`setTimeLeftInLevel`, `goToNextLevel`, `goToPreviousLevel`)
@@ -295,11 +295,12 @@ Settings live in the SQLite `Settings` key/value table, not in localStorage — 
 windows share them. `SettingsProvider` fetches on mount, subscribes to the
 `onSettingsUpdate` (sent to every window after each change), validates
 raw values against allow-lists, and exposes `{ language, accentColor, currency,
-projector, t(), formatCurrency(), set* }` via `useSettings()`.
+projector, t(), tn(), formatMoney(), formatNumber(), set*, updateProjectorTheme() }` via `useSettings()`.
 
+- **Texts of the main process** (menus, dialogs, errors) are in `electron/texts.ts`, since the two processes share no code outside `shared/`. `applyLanguage()` follows the setting; before the database is open, the language of the system counts.
 - **i18n**: `translations.ts` holds flat `en`/`fr` dictionaries; `TranslationKey` is derived from the `en` object so `t()` is fully typed. `{placeholders}` are interpolated by `translate()`.
 - **Accent theming**: `applyAccent()` writes an accent palette onto CSS custom properties consumed by the Tailwind semantic tokens.
-- **Currency**: the *app* currency setting applies to new tournaments (`formatCurrency`, used by the creator). Anything about an existing tournament, live or archived, must use its own snapshot: `formatCurrencyWith(amount, tournament.currency, language)`.
+- **Currency**: the *app* currency setting applies to new tournaments. Anything about an existing tournament, live or archived, must use its own snapshot: `formatMoney(amount, tournament.currency)`.
 - **Projector theme**: stored as a JSON blob under the `projectorTheme` key, hardened by `parseProjectorTheme` (hex-color and range validation) so a corrupt value can never break the projector window.
 
 ## Media and assets

@@ -200,7 +200,7 @@ export class TournamentManager {
 
     private tick() {
         const { changed, cue } = this.clock.tick(this.t);
-        if (!this.clock.isRunning) this.stopClock(); // the last level is over, or it slept
+        if (!this.clock.isRunning) this.stopClock(); // the computer slept
         if (cue) this.playSound(cue);
         if (changed) this.broadcastState();
     }

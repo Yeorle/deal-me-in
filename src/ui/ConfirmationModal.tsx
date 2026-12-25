@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { useSettings } from '../i18n/useSettings';
 import Button from './Button';
-import ErrorBanner from './ErrorBanner';
 import Modal from './Modal';
 
 interface ConfirmationModalProps {
@@ -34,7 +33,8 @@ const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
     return (
         <Modal
             title={title}
-            onClose={onClose}
+            onEscape={onClose}
+            error={error}
             footer={
                 <>
                     <Button onClick={onClose}>{t('common.cancel')}</Button>
@@ -48,7 +48,6 @@ const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
                 </>
             }
         >
-            <ErrorBanner message={error} />
             <p className="text-sm text-ink-soft">{message}</p>
             {checkboxLabel && (
                 <label className="mt-5 flex cursor-pointer select-none items-center gap-2 text-sm text-ink-soft">

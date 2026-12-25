@@ -1,12 +1,16 @@
 import React, { useId, useLayoutEffect, useRef } from 'react';
+import ErrorBanner from './ErrorBanner';
 
 const WIDTHS = { sm: 'max-w-sm', md: 'max-w-2xl', lg: 'max-w-3xl' };
 
 interface ModalProps {
     title: string;
     subtitle?: string;
-    // Also called for Escape. Leave out while the dialog must stay, such as during a save.
-    onClose?: () => void;
+    // What Escape does. Leave it out while the dialog must stay: during a save, or when
+    // something was entered that one key should not throw away.
+    onEscape?: () => void;
+    // Shown above the buttons, where it is seen however far the content is scrolled.
+    error?: string | null;
     size?: keyof typeof WIDTHS;
     footer: React.ReactNode;
     children: React.ReactNode;
@@ -17,7 +21,7 @@ interface ModalProps {
 // The browser's own modal dialog keeps the keyboard inside and everything behind it out of
 // reach, and gives the focus back afterwards. An element with data-autofocus gets the focus
 // first; otherwise the dialog itself does, so a key pressed too often confirms nothing.
-const Modal: React.FC<ModalProps> = ({ title, subtitle, onClose, size = 'sm', footer, children }) => {
+const Modal: React.FC<ModalProps> = ({ title, subtitle, onEscape, error = null, size = 'sm', footer, children }) => {
     const titleId = useId();
     const ref = useRef<HTMLDialogElement>(null);
 
@@ -33,11 +37,11 @@ const Modal: React.FC<ModalProps> = ({ title, subtitle, onClose, size = 'sm', fo
     const handleCancel = (e: React.SyntheticEvent) => {
         if (e.target !== e.currentTarget) return; // from a file field inside
         e.preventDefault();
-        onClose?.();
+        onEscape?.();
     };
     const handleNativeClose = () => {
         if (ref.current?.open !== false) return;
-        if (onClose) onClose();
+        if (onEscape) onEscape();
         else ref.current.showModal();
     };
 
@@ -46,6 +50,7 @@ const Modal: React.FC<ModalProps> = ({ title, subtitle, onClose, size = 'sm', fo
             ref={ref}
             aria-labelledby={titleId}
             tabIndex={-1}
+            {...{ closedby: onEscape ? 'closerequest' : 'none' }}
             onCancel={handleCancel}
             onClose={handleNativeClose}
             className={`m-auto w-[calc(100%-2rem)] ${WIDTHS[size]} max-h-[90vh] rounded border border-line bg-surface p-0 text-left text-ink outline-none backdrop:bg-ink/30`}
@@ -58,6 +63,11 @@ const Modal: React.FC<ModalProps> = ({ title, subtitle, onClose, size = 'sm', fo
                     {subtitle && <p className="mt-1 text-sm text-ink-muted">{subtitle}</p>}
                 </div>
                 <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-5">{children}</div>
+                {error && (
+                    <div className="px-6 pt-2">
+                        <ErrorBanner message={error} />
+                    </div>
+                )}
                 <div className="flex items-center justify-end gap-2 border-t border-line px-6 py-4">{footer}</div>
             </div>
         </dialog>

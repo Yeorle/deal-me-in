@@ -5,7 +5,6 @@ import { useLoad } from '../../hooks/useLoad';
 import type { TranslationKey } from '../../i18n/translations';
 import { useSettings } from '../../i18n/useSettings';
 import Button from '../../ui/Button';
-import ErrorBanner from '../../ui/ErrorBanner';
 import Field from '../../ui/Field';
 import { inputClass } from '../../ui/inputClass';
 import LoadError from '../../ui/LoadError';
@@ -47,7 +46,7 @@ const TournamentCreator: React.FC<TournamentCreatorProps> = ({ currentName, onCl
         return (
             <Modal
                 title={t('creator.title')}
-                onClose={onClose}
+                onEscape={onClose}
                 footer={<Button onClick={onClose}>{t('common.close')}</Button>}
             >
                 <LoadError onRetry={choices.reload} />
@@ -81,7 +80,12 @@ const CreatorForm: React.FC<CreatorFormProps> = ({ structures, players, currentN
     const { error, run } = useAction('creator.createFailed');
     const [isSaving, setIsSaving] = useState(false);
 
-    const change = (patch: Partial<TournamentForm>) => setForm((previous) => ({ ...previous, ...patch }));
+    const [isChanged, setIsChanged] = useState(false);
+
+    const change = (patch: Partial<TournamentForm>) => {
+        setForm((previous) => ({ ...previous, ...patch }));
+        setIsChanged(true);
+    };
     const problem = findProblem(form);
     const seats = countSeats(form);
     const selected = form.playerIds.length;
@@ -98,7 +102,8 @@ const CreatorForm: React.FC<CreatorFormProps> = ({ structures, players, currentN
             title={t('creator.title')}
             subtitle={currentName && t('creator.currentWaits', { name: currentName })}
             size="md"
-            onClose={isSaving ? undefined : onClose}
+            onEscape={isSaving || isChanged ? undefined : onClose}
+            error={error}
             footer={
                 <>
                     {/* Why the button is disabled. */}
@@ -114,7 +119,6 @@ const CreatorForm: React.FC<CreatorFormProps> = ({ structures, players, currentN
                 </>
             }
         >
-            <ErrorBanner message={error} />
             <div className="space-y-6">
                 <Field label={t('creator.tournamentName')} required>
                     {(id) => (

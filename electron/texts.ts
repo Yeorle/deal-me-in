@@ -34,7 +34,7 @@ const en = {
     'file.unreadable': 'The selected file could not be read.',
     'file.tooLarge': 'The selected file is larger than 50 MB.',
 
-    'structure.unreadable': 'The levels of this structure cannot be read. Save it again in the editor.',
+    'structure.unreadable': 'The levels of this structure cannot be read. Choose another one, or create it again.',
     'structure.missing': 'This structure does not exist anymore.',
     'tournament.unreadable': 'The saved state of this tournament cannot be read.',
     'tournament.notSaved':
@@ -80,7 +80,7 @@ const fr: Record<TextKey, string> = {
     'file.tooLarge': 'Le fichier choisi dépasse 50 Mo.',
 
     'structure.unreadable':
-        "Les niveaux de cette structure ne peuvent pas être lus. Enregistrez-la à nouveau dans l'éditeur.",
+        'Les niveaux de cette structure ne peuvent pas être lus. Choisissez-en une autre, ou recréez-la.',
     'structure.missing': "Cette structure n'existe plus.",
     'tournament.unreadable': "L'état enregistré de ce tournoi ne peut pas être lu.",
     'tournament.notSaved':

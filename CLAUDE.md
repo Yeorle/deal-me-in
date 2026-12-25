@@ -123,7 +123,7 @@ The creator sends `tableCount`. The first draw (`seatEveryone()`) opens that man
 
 `src/ui/` has the parts every screen is made of: `Page`, `Card`, `Table`, `Button`, `Field`, `Choice`, `Toggle`, `Modal`, `ConfirmationModal`, `ErrorBanner`. Use them instead of writing the classes again. They carry the accessibility: labels, focus, contrast.
 
-- `Modal` is the browser's own modal dialog, so the keyboard cannot reach what is behind it. Render it only while it is open (`{isOpen && <Modal … />}`); then its state starts fresh every time.
+- `Modal` is the browser's own modal dialog, so the keyboard cannot reach what is behind it. Render it only while it is open (`{isOpen && <Modal … />}`); then its state starts fresh every time. Pass `onEscape` only while nothing would be lost by closing, and errors as `error`, so they show above the buttons.
 - A clickable table row is a `RowLink` in one cell of a `relative` row, not an `onClick` on the row, which the keyboard cannot reach.
 - Use `MoneyInput` for money and `NumberInput` for whole numbers. Both tell an empty field (`null`) from 0. A plain number field ignores a comma on an English system, which turned 7,50 into 750.
 - Show money with `formatMoney(amount, currency)` from `useSettings()`, with the tournament's own currency. Write French texts with ordinary spaces: `translations.ts` makes the ones before `?`, `!` and `:` non-breaking.

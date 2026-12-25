@@ -8,7 +8,7 @@ The app has these sections, reachable from the left sidebar:
 - **Players** — your roster of players, with a profile page for each.
 - **History** — past tournaments and their results.
 - **Structure** — reusable blind schedules.
-- **Settings** — language, accent color, and currency.
+- **Settings** — language, accent color, currency, and backups.
 - **Projector** — design the look of the full-screen room display.
 
 ---
@@ -31,7 +31,7 @@ A *structure* is the schedule of blind levels your tournament follows. Go to **S
 - Give the structure a **name** and a **starting chip** count.
 - Click **Add Level** to add a blind level. Each level has a small blind, big blind, ante, and a **duration in minutes**. New levels pre-fill by doubling the previous blinds — adjust as needed.
 - Click **Add Break** to insert a break (used by the projector's "next break" countdown).
-- **Drag the ☰ handle** on any row to reorder levels and breaks.
+- **Drag the ⠿ handle** on any row to reorder levels and breaks, or use the **↑ / ↓** buttons.
 - **Save & Close** when done. If you close the window or open another structure with unsaved changes, the app asks first.
 
 > The app ships with two sample structures ("Standard Turbo" and "Deep Stack").
@@ -48,20 +48,20 @@ On the **Control Panel**, click **New Tournament** and fill in:
 - **Auto-Balance Tables** — when on, the app moves players (and pauses the clock) when tables become uneven by 2 or more. Who moves is drawn at random.
 - **Auto-Merge Tables** — when on, the app collapses a table once the remaining players fit on fewer tables. The clock pauses.
 - **Shuffle Final Table** — when on, the app pauses the clock and draws new seats for everyone once the remaining players fit on one table. This is **on** unless you switch it off.
-- **Entry fee** — the amount each player pays to enter, in your chosen currency. A player's earnings for the tournament are their prize minus this fee, so a player who doesn't cash ends up negative. Leave it at 0 for a free game.
+- **Entry fee** — the amount each player pays to enter, in your chosen currency. Type decimals with a point or a comma, such as `7.50` or `7,50`. A player's earnings for the tournament are their prize minus this fee, so a player who doesn't cash ends up negative. Leave it at 0 for a free game.
 - **Prize distribution** — add a payout amount per finishing place. Empty places are ignored.
 - **Select players** — everyone on your roster starts selected. Click a player who is **not** playing to remove them, or use Deselect All and pick the players yourself.
 
-Click **Create Tournament**. Players start **unassigned** — they aren't seated yet.
+Next to the buttons, the app says what is still missing. When everything is there, click **Create Tournament**. If another tournament is running, it is paused, and you can go back to it later. Players start **unassigned** — they aren't seated yet.
 
 ---
 
 ## 3. Seating players
 
-Open **Players** on the running tournament card (the *Manage Players* panel of the main control window).
+Open the **Players** tab of the running tournament on the **Control Panel**.
 
 - Click **Randomize** to seat all unassigned players across tables automatically.
-- Once there are tables, you can also **drag** an unassigned player onto an empty seat, for example after bringing someone back. The first seating always uses **Randomize**.
+- Once there are tables, you can also **drag** an unassigned player onto an empty seat, or click **Seat…** and choose one, for example after bringing someone back. The first seating always uses **Randomize**.
 - Use the **search box** to find a specific player.
 
 The clock **cannot be started until every player is seated** — a reminder appears if players are still unassigned.
@@ -82,10 +82,10 @@ On the Control Panel tournament card:
 
 ### Busting and un-busting players
 
-In the **Manage Players** panel:
+On the **Players** tab:
 
 - Click **Bust** on a seated player when they're eliminated. Their seat empties and "players remaining" decreases. The app then auto-balances or auto-merges if enabled.
-- Click **Unbust** to bring a player back. They return to **unassigned** and need a seat (Randomize or drag) before the clock can start.
+- Click **Unbust** to bring a player back. They return to **unassigned** and need a seat (**Randomize**, **Seat…** or drag) before the clock can start.
 - Clicked Unbust by mistake? Just **Bust** the player again before giving them a seat: they get their original place and playing time back.
 
 ---
@@ -95,11 +95,11 @@ In the **Manage Players** panel:
 Click **Projector** on the tournament card to open a full-screen window for the room. If a second monitor or projector is connected, it opens there and leaves your controls visible. It shows:
 
 - The wall clock, total elapsed time, and a **countdown to the next break**.
-- The big level countdown, current blinds/ante, and the **next** level's blinds. Before a break, it shows the blinds that follow it.
+- The big level countdown, current blinds/ante, and the **next** level's blinds. Before a break, it shows the blinds that follow it. During the last level it says so.
 - **Players remaining / total entries** and the **average stack**.
 - The **prize distribution** (the first 10 places).
 
-It updates live and needs no interaction.
+It updates live and needs no interaction. While no tournament is running, it shows your logo and the time.
 
 - **Wrong screen?** Press **Esc** on the projector window to leave full screen, drag it to the right screen, and press **F11** (**Ctrl+Cmd+F** on a Mac). The app remembers the screen for next time.
 - **Close it** with **Close projector** on the tournament card. The tournament keeps running.
@@ -117,7 +117,7 @@ When you're done, click **Terminate** on the tournament card. This opens the **F
 Then choose:
 
 - **Save Results & Archive** — records every player's place, playtime, and earnings, and moves the tournament to **History**.
-- **Archive without results** — files the tournament away with no per-player results (it will show an empty results page in History). The app asks you to confirm, because this cannot be undone.
+- **Archive without results** — files the tournament away with no per-player results (History then shows “–” instead of a winner and a prize pool). The app asks you to confirm, because this cannot be undone.
 - **Cancel** — keeps the tournament running; nothing is saved.
 
 > You can have several tournaments open, but **only one clock runs at a time**. The others are paused and appear under **Other Running Tournaments** with a **Switch to** button. Switching, or creating a new tournament, pauses the current one. Tournaments are saved automatically. When you reopen the app, the one you used last is restored, paused.
@@ -142,7 +142,7 @@ Use **Delete** on a row to permanently remove a tournament and its results. This
 
 Click any player in the **Players** list to open their profile:
 
-- **Player info** — edit name, nickname, email, and photo, then **Save**. (This is where player editing lives now.)
+- **Player info** — edit name, nickname, email, and photo, then **Save**.
 - **Statistics** — tournaments played, total playtime, total earnings, best finish, wins, and number of cashes.
 - **Play history** — every tournament they entered, with date, place, playtime, and earnings. Click a row to open that tournament's results.
 
@@ -152,16 +152,16 @@ Click any player in the **Players** list to open their profile:
 
 Under **Settings** you can change:
 
-- **Language** — English or Français.
+- **Language** — English or Français, also for the menus and messages.
 - **Accent color** — the highlight color used across the app.
-- **Currency** — how prize amounts are formatted (EUR / USD / GBP / CHF). The currency is recorded with each tournament when it's created, so past results keep the currency they were played in.
+- **Currency** — how amounts are shown (EUR / USD / GBP / CHF). Decimals only appear when there are any. The currency is recorded with each tournament when it's created, so past results keep the currency they were played in.
 
 Changes apply immediately to every open window.
 
 ### Backing up your data
 
 - **Export all data** saves a single `.dmibak` file containing all players, tournaments, structures, results, settings and photos.
-- **Import backup** restores a backup file. Everything currently in the app is replaced; a safety backup of the pre-import data is saved first, to the `backups` folder inside the app's data folder:
+- **Import backup** restores a backup file. Everything currently in the app is replaced; a safety backup of the pre-import data is saved first, to the `backups` folder inside the app's data folder. If some photos could not be restored, the app says which ones:
   - Linux: `~/.config/deal-me-in/`
   - macOS: `~/Library/Application Support/deal-me-in/`
   - Windows: `%APPDATA%\deal-me-in\`

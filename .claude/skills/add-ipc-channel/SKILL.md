@@ -17,7 +17,9 @@ description: Use when adding a new request the renderer can make of the main pro
 3. **`electron/ipc/<topic>.ts`**: the handler. Usually one line.
 4. **The page**: `window.api.<name>(...)`. Wrap it in `useAction()` or show the error some other way.
 
-The types are not checked while the app runs. Check arguments that hold money, sizes or paths in the handler (`checkConfig()` is the model). Throw when something cannot be done; do not return as if it had worked.
+The types are not checked while the app runs. Check arguments that hold money, sizes or paths in the handler (`checkConfig()` is the model). Throw when something cannot be done; do not return as if it had worked. If the operator can do something about it, throw a `UserError` with a text in both languages (`electron/texts.ts`), and the page shows that text.
+
+In the page, load data with `useLoad()` and run actions with `useAction()`; both show a failure.
 
 ## An event (the main process tells the page)
 
@@ -25,7 +27,7 @@ The types are not checked while the app runs. Check arguments that hold money, s
 2. Send it with `broadcast(name, payload)` to every window or `send(window, name, payload)` to one.
 3. In the page, `window.api.<name>(callback)` subscribes and returns the function that unsubscribes: return it from the effect.
 
-Anything about the current tournament already arrives with `onTournamentState`. Fetch `getTournamentState()` once when the view appears, then follow the event (`ControlPanel.tsx`, `ProjectorView.tsx`).
+Anything about the current tournament already arrives with `onTournamentState`: use `useTournamentState()`.
 
 ## Verify
 

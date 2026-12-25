@@ -24,6 +24,14 @@ const StructureEditor: React.FC = () => {
             : { id: null, initialForm: EMPTY_FORM, isMissing: id !== null };
     }, [id]);
     const loaded = useLoad(load);
+    const show = useShowStructure();
+
+    // Once a structure is open, Editor listens instead: it asks about unsaved changes first.
+    const { status, reload } = loaded;
+    useEffect(() => {
+        if (status === 'ready') return undefined;
+        return window.api.onOpenStructure((requested) => (requested === id ? reload() : show(requested)));
+    }, [status, reload, show, id]);
 
     if (loaded.status === 'loading') return null;
     if (loaded.status === 'failed') {
@@ -36,6 +44,19 @@ const StructureEditor: React.FC = () => {
     // The key makes it start over for every address, also for "new" after "new".
     return <Editor key={search} {...loaded.data} />;
 };
+
+// Goes to another structure, or to a new one for null.
+function useShowStructure() {
+    const navigate = useNavigate();
+    return useCallback(
+        (id: number | null) => {
+            // `n` makes the address different every time.
+            const query = id === null ? '' : `id=${id}&`;
+            void navigate(`/structure-editor?${query}n=${Date.now()}`, { replace: true });
+        },
+        [navigate],
+    );
+}
 
 interface Loaded {
     id: number | null; // null for a structure that is not in the database yet
@@ -50,7 +71,7 @@ type Notice = { isError: boolean; text: string };
 
 const Editor: React.FC<Loaded> = ({ id: initialId, initialForm, isMissing }) => {
     const { t } = useSettings();
-    const navigate = useNavigate();
+    const show = useShowStructure();
     const [id, setId] = useState(initialId);
     const [form, setForm] = useState(initialForm);
     const [savedForm, setSavedForm] = useState(initialForm);
@@ -74,9 +95,7 @@ const Editor: React.FC<Loaded> = ({ id: initialId, initialForm, isMissing }) => 
             mayUnload.current = true;
             window.close();
         } else {
-            // `n` makes the address different every time.
-            const query = target.id === null ? '' : `id=${target.id}&`;
-            void navigate(`/structure-editor?${query}n=${Date.now()}`, { replace: true });
+            show(target.id);
         }
     };
 

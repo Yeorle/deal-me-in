@@ -30,7 +30,7 @@ When a tournament is finalized, one row per player is written to the **`Tourname
 
 - **Earnings are derived, never stored.** Compute `prize − entry_fee` when reading: per row in the renderer, totals per currency in `getPlayerProfile()`. Don't add an `earnings` column.
 - **Soft-deleted players.** A deleted player's row stays (FK intact) with `name = ''` and `is_deleted = 1`. Any reporting join must tolerate a blank/`NULL` name and render the `common.deletedPlayer` placeholder (`???`). Never make a results query inner-filter on `is_deleted`.
-- **Currency is per-tournament.** `Tournaments.currency` is snapshotted at creation (and now also rides on `TournamentState` as `state.currency` for live views). Format historical money with `formatCurrencyWith(amount, tournament.currency, language)`, not the live `formatCurrency` from settings. Player-profile aggregates are grouped per currency (`earnings_by_currency`); the raw `total_earnings` sum is only for sign-color logic.
+- **Currency is per-tournament.** `Tournaments.currency` is snapshotted at creation (and now also rides on `TournamentState` as `state.currency` for live views). Show historical money with `formatMoney(amount, tournament.currency)` and earnings with `<Earnings>`, always with that currency. Player-profile totals are grouped per currency (`earnings_by_currency`): never add up different ones.
 - **Place is 1-based**, 1 = winner. Use `placeLabel(place, t)` (`src/utils/place.ts`) for ordinals and `formatDuration(seconds)` for playtime.
 
 ## Adding a new stat or column
