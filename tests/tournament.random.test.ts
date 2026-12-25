@@ -1,0 +1,289 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import type { BrowserWindow } from 'electron';
+
+// Plays thousands of random but repeatable operations against the engine and checks,
+// after every one, the rules that must hold whatever the operator does. Hand-written
+// scenarios only cover the sequences someone thought of.
+//
+// A failure prints the seed and the shortest list of operations that still fails.
+
+const awake = vi.hoisted(() => ({ blockers: 0 }));
+vi.mock('electron', () => ({
+    BrowserWindow: class { },
+    powerSaveBlocker: { start: () => { awake.blockers++; return 1; }, stop: () => { awake.blockers--; } },
+    app: { isPackaged: true },
+}));
+
+interface Row { id: number; name: string; status: string; state: string; entry_fee: number; currency: string }
+interface Result { player_id: number; place: number; prize: number }
+const store = vi.hoisted(() => ({ row: undefined as unknown, results: [] as unknown[] }));
+vi.mock('../electron/db', () => ({
+    getRunningTournament: () => store.row,
+    getTournamentById: () => store.row,
+    createTournament: (name: string, state: object, meta: { entryFee: number; currency: string }) => {
+        store.row = { id: 1, name, status: 'running', state: JSON.stringify(state), entry_fee: meta.entryFee, currency: meta.currency };
+        return { lastInsertRowid: 1 };
+    },
+    updateTournamentState: (_id: number, state: object) => { (store.row as Row).state = JSON.stringify(state); },
+    archiveTournament: vi.fn(),
+    finalizeTournament: (_id: number, results: unknown[]) => { store.results = results; },
+}));
+
+import { TournamentManager, type Level, type Prize, type SeatLocation, type SeatMove, type TournamentState } from '../electron/tournament';
+
+// Enough to catch every fault tried so far in about two seconds. For a longer run:
+// RANDOM_PLAYS=5000 npx vitest run tests/tournament.random.test.ts
+const SEQUENCES = Number(process.env.RANDOM_PLAYS ?? 120);
+const OPERATIONS = 60;
+
+interface Setup {
+    players: number;
+    playersPerTable: number;
+    autoBalance: boolean;
+    autoMerge: boolean;
+    shuffleFinalTable: boolean;
+    levels: Level[];
+    prizes: Prize[];
+}
+
+type Operation =
+    | { do: 'bust' | 'unbust' | 'remove'; id: number }
+    | { do: 'seat'; id: number; pick: number }
+    | { do: 'wait' | 'setTimeLeft'; seconds: number }
+    | { do: 'randomize' | 'start' | 'pause' | 'nextLevel' | 'previousLevel' | 'restart' };
+
+// mulberry32: small, seedable, good enough here.
+function seededRandom(seed: number) {
+    return () => {
+        seed = (seed + 0x6D2B79F5) | 0;
+        let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+}
+
+function randomSetup(random: () => number): Setup {
+    const int = (min: number, max: number) => min + Math.floor(random() * (max - min + 1));
+    return {
+        players: int(2, 30),
+        playersPerTable: int(2, 10),
+        autoBalance: random() < 0.7,
+        autoMerge: random() < 0.7,
+        shuffleFinalTable: random() < 0.5,
+        levels: Array.from({ length: int(1, 6) }, (_, i) => ({
+            smallBlind: 100 * (i + 1), bigBlind: 200 * (i + 1), duration: 60 * int(1, 5), isBreak: random() < 0.2,
+        })),
+        // Gaps are allowed: a prize for 1st and 3rd but not 2nd.
+        prizes: [1, 2, 3, 4].filter(() => random() < 0.7).map(place => ({ place, amount: 500 - 100 * place })),
+    };
+}
+
+function randomOperation(random: () => number, players: number): Operation {
+    const id = 1 + Math.floor(random() * players);
+    const roll = random();
+    if (roll < 0.34) return { do: 'bust', id };
+    if (roll < 0.46) return { do: 'unbust', id };
+    if (roll < 0.54) return { do: 'randomize' };
+    if (roll < 0.62) return { do: 'seat', id, pick: Math.floor(random() * 1000) };
+    if (roll < 0.72) return { do: 'start' };
+    if (roll < 0.75) return { do: 'pause' };
+    if (roll < 0.86) return { do: 'wait', seconds: Math.floor(random() * 90) };
+    if (roll < 0.89) return { do: 'nextLevel' };
+    if (roll < 0.92) return { do: 'previousLevel' };
+    if (roll < 0.95) return { do: 'setTimeLeft', seconds: Math.floor(random() * 300) };
+    if (roll < 0.97) return { do: 'remove', id };
+    return { do: 'restart' };
+}
+
+const seatedIds = (s: TournamentState) => s.tables.flatMap(t => t.seats.flatMap(seat => seat.player ? [seat.player.id!] : []));
+const freeSeats = (s: TournamentState) => s.tables.flatMap(t => t.seats.filter(seat => !seat.player).map(seat => ({ table: t.tableNumber, seat: seat.seatNumber })));
+const locationKey = (l: SeatLocation) => l.kind === 'seat' ? `${l.tableNumber}/${l.seatNumber}` : 'unassigned';
+
+function locations(s: TournamentState): Map<string, string> {
+    const map = new Map<string, string>();
+    for (const t of s.tables) for (const seat of t.seats) if (seat.player) map.set(seat.player.name, `${t.tableNumber}/${seat.seatNumber}`);
+    for (const p of s.unassignedPlayers) map.set(p.name, 'unassigned');
+    return map;
+}
+
+function play(seed: number, setup: Setup, operations: Operation[]) {
+    vi.clearAllTimers();
+    awake.blockers = 0;
+    vi.spyOn(Math, 'random').mockImplementation(seededRandom(seed ^ 0x55555));
+
+    let sent: { channel: string; payload: unknown }[] = [];
+    const openWindow = () => ({
+        on: vi.fn(),
+        isDestroyed: () => false,
+        webContents: { send: (channel: string, payload: unknown) => sent.push({ channel, payload }) },
+    }) as unknown as BrowserWindow;
+
+    let manager = new TournamentManager();
+    manager.initialize(openWindow(), setup.levels,
+        Array.from({ length: setup.players }, (_, i) => ({ id: i + 1, name: `P${i + 1}` })),
+        setup.playersPerTable, 'Random', setup.autoBalance, setup.autoMerge, setup.shuffleFinalTable, 1000, setup.prizes,
+        { entryFee: 10, currency: 'CHF', structureId: 1, structureName: 'S' });
+    manager.randomizeSeating();
+
+    // The model: who is in the tournament, and who went out in which order.
+    const entered = new Set(Array.from({ length: setup.players }, (_, i) => i + 1));
+    let bustOrder: number[] = [];
+    const prizeFor = (place: number) => setup.prizes.find(p => p.place === place)?.amount ?? 0;
+
+    for (const operation of operations) {
+        const before = manager.getState();
+        const wasPlaying = 'id' in operation && [...seatedIds(before), ...before.unassignedPlayers.map(p => p.id!)].includes(operation.id);
+        sent = [];
+
+        switch (operation.do) {
+            case 'bust': manager.bustPlayer(operation.id); if (wasPlaying) bustOrder.push(operation.id); break;
+            case 'unbust': manager.unbustPlayer(operation.id); bustOrder = bustOrder.filter(id => id !== operation.id); break;
+            case 'remove':
+                manager.removePlayerFromTournament(operation.id);
+                entered.delete(operation.id);
+                bustOrder = bustOrder.filter(id => id !== operation.id);
+                break;
+            case 'seat': {
+                const free = freeSeats(before);
+                if (free.length > 0) {
+                    const target = free[operation.pick % free.length];
+                    manager.seatPlayer(operation.id, target.table, target.seat);
+                }
+                break;
+            }
+            case 'randomize': manager.randomizeSeating(); break;
+            case 'start': manager.startTimer(); break;
+            case 'pause': manager.pauseTimer(); break;
+            case 'wait': vi.advanceTimersByTime(operation.seconds * 1000); break;
+            case 'nextLevel': manager.goToNextLevel(); break;
+            case 'previousLevel': manager.goToPreviousLevel(); break;
+            case 'setTimeLeft': manager.setTimeLeftInLevel(operation.seconds); break;
+            case 'restart': {
+                // The app is killed and started again: only the saved row survives.
+                vi.clearAllTimers();
+                awake.blockers = 0;
+                manager = new TournamentManager();
+                manager.addWindow(openWindow());
+                manager.load();
+                expect(manager.getState(), 'state after a restart').toEqual({ ...JSON.parse(JSON.stringify(before)), isPaused: true });
+                break;
+            }
+        }
+
+        const after = manager.getState();
+        const seated = seatedIds(after);
+        const waiting = after.unassignedPlayers.map(p => p.id!);
+        const playing = [...seated, ...waiting];
+
+        // Players: everyone who entered is in exactly one place.
+        expect([...playing, ...after.bustedPlayers.map(p => p.id!)].sort((a, b) => a - b), 'each player in one place').toEqual([...entered].sort((a, b) => a - b));
+        expect(after.playersRemaining, 'players remaining').toBe(playing.length);
+        expect(after.bustedPlayers.map(p => p.id), 'elimination order').toEqual(bustOrder);
+        if (after.tables.length > 0) expect(freeSeats(after).length, 'a free seat for everyone waiting').toBeGreaterThanOrEqual(waiting.length);
+
+        // Standings: every place once, with its own prize and a possible playtime.
+        const standings = manager.getStandings();
+        expect(standings.map(r => r.place), 'places').toEqual(standings.map((_, i) => i + 1));
+        expect(standings.map(r => r.prize), 'prizes').toEqual(standings.map(r => prizeFor(r.place)));
+        const playtimes = standings.map(r => r.playtimeSec);
+        expect(playtimes, 'nobody outlasts someone who placed higher').toEqual([...playtimes].sort((a, b) => b - a));
+        expect(playtimes.every(t => t >= 0 && t <= after.elapsedTime), 'playtime within the elapsed time').toBe(true);
+
+        for (const table of after.tables) expect(table.seats.map(s => s.seatNumber), 'seat numbers').toEqual(table.seats.map((_, i) => i + 1));
+
+        // Clock: only waiting makes time pass. The engine may lose part of a second when a
+        // level ends, and stops counting when the last one does.
+        const passed = operation.do === 'wait' && !before.isPaused ? operation.seconds : 0;
+        expect(after.elapsedTime, 'elapsed time').toBeLessThanOrEqual(before.elapsedTime + passed);
+        if (!after.isPaused) expect(after.elapsedTime, 'elapsed time').toBeGreaterThanOrEqual(before.elapsedTime + passed - 1);
+        expect(after.elapsedTime, 'elapsed time never goes back').toBeGreaterThanOrEqual(before.elapsedTime);
+        expect(after.timeLeftInLevel).toBeGreaterThanOrEqual(0);
+        expect(after.timeLeftInLevel).toBeLessThanOrEqual(setup.levels[after.currentLevelIndex].duration);
+        expect(vi.getTimerCount(), 'running timers').toBe(after.isPaused ? 0 : 1);
+        expect(awake.blockers, 'display kept awake only while running').toBe(after.isPaused ? 0 : 1);
+
+        // Seat moves: announced, only by enabled features, and never with the clock running.
+        const moves = sent.filter(m => m.channel === 'seat-moves-notification').flatMap(m => m.payload as SeatMove[]);
+        const reasons = new Set(moves.map(m => m.reason));
+        if (!setup.autoMerge) expect(reasons.has('merge'), 'merge while disabled').toBe(false);
+        if (!setup.autoBalance) expect(reasons.has('balance'), 'balance while disabled').toBe(false);
+        if (!setup.shuffleFinalTable) expect(reasons.has('final-table'), 'final table while disabled').toBe(false);
+        if (['merge', 'balance', 'final-table'].some(r => reasons.has(r as SeatMove['reason']))) expect(after.isPaused, 'paused after moving players').toBe(true);
+
+        // Replaying the announced moves must lead to the actual seating.
+        const expected = locations(before);
+        if (operation.do === 'bust' || operation.do === 'remove') expected.delete(`P${operation.id}`);
+        if (operation.do === 'unbust' && before.bustedPlayers.some(p => p.id === operation.id)) expected.set(`P${operation.id}`, 'unassigned');
+        for (const move of moves) {
+            expect(expected.get(move.playerName), `where ${move.playerName} moves from`).toBe(locationKey(move.from));
+            expected.set(move.playerName, locationKey(move.to));
+        }
+        expect(Object.fromEntries([...locations(after)].sort()), 'seating explained by the moves').toEqual(Object.fromEntries([...expected].sort()));
+
+        // Tables are in order after every elimination.
+        if (operation.do === 'bust' && wasPlaying && after.tables.length > 1) {
+            const counts = after.tables.map(t => t.seats.filter(s => s.player).length);
+            if (setup.autoMerge) {
+                const seatsWithoutLastTable = after.tables.slice(0, -1).reduce((n, t) => n + t.seats.length, 0);
+                expect(playing.length === 0 || playing.length > seatsWithoutLastTable, 'should have merged').toBe(true);
+            }
+            if (setup.shuffleFinalTable) expect(playing.length, 'should be on the final table').toBeGreaterThan(setup.playersPerTable);
+            if (setup.autoBalance) expect(Math.max(...counts) - Math.min(...counts), 'unbalanced tables').toBeLessThanOrEqual(1);
+        }
+
+        // Windows and the saved row always have the latest state.
+        const lastUpdate = sent.filter(m => m.channel === 'timer-update').at(-1);
+        if (lastUpdate) expect(lastUpdate.payload, 'last broadcast').toEqual(after);
+        const saved = JSON.parse((store.row as Row).state);
+        expect({ tables: saved.tables, left: saved.timeLeftInLevel, remaining: saved.playersRemaining }, 'saved row')
+            .toEqual({ tables: JSON.parse(JSON.stringify(after.tables)), left: after.timeLeftInLevel, remaining: after.playersRemaining });
+    }
+
+    // Finalize with the survivors in an order of the operator's choosing.
+    const survivors = manager.getStandings().filter(r => r.isSurvivor).map(r => r.playerId).reverse();
+    manager.finalize(survivors);
+    const results = [...store.results as Result[]].sort((a, b) => a.place - b.place);
+    expect(results.map(r => r.player_id), 'final order').toEqual([...survivors, ...[...bustOrder].reverse()]);
+    expect(results.map(r => r.prize), 'final prizes').toEqual(results.map((_, i) => prizeFor(i + 1)));
+    expect(manager.getState().isActive).toBe(false);
+    expect(vi.getTimerCount()).toBe(0);
+}
+
+function failure(seed: number, setup: Setup, operations: Operation[]): Error | null {
+    try {
+        play(seed, setup, operations);
+        return null;
+    } catch (e) {
+        return e as Error;
+    }
+}
+
+function shortest(seed: number, setup: Setup, operations: Operation[]): Operation[] {
+    for (let i = operations.length - 1; i >= 0; i--) {
+        const without = operations.filter((_, j) => j !== i);
+        if (failure(seed, setup, without)) operations = without;
+    }
+    return operations;
+}
+
+describe('random play', () => {
+    beforeEach(() => {
+        vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'], now: 1_700_000_000_000 });
+    });
+    afterEach(() => {
+        vi.useRealTimers();
+        vi.restoreAllMocks();
+    });
+
+    it(`keeps every rule over ${SEQUENCES} random tournaments`, () => {
+        for (let seed = 1; seed <= SEQUENCES; seed++) {
+            const random = seededRandom(seed);
+            const setup = randomSetup(random);
+            const operations = Array.from({ length: OPERATIONS }, () => randomOperation(random, setup.players));
+            if (failure(seed, setup, operations)) {
+                const minimal = shortest(seed, setup, operations);
+                throw new Error(`seed ${seed}: ${failure(seed, setup, minimal)?.message}\nsetup: ${JSON.stringify(setup)}\noperations: ${JSON.stringify(minimal)}`);
+            }
+        }
+    }, 600_000);
+});

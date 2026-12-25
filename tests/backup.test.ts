@@ -352,18 +352,18 @@ describe('sanitizeZipEntryName', () => {
     });
 });
 
-// Forge an archive whose headers declare an entry as 0 bytes while its data
-// inflates to much more, by zeroing the uncompressed-size field in both the
-// central directory record and the local file header.
-function declareZeroSize(archivePath: string, entryName: string) {
+// Forge the size an archive declares for an entry, without touching its data, by
+// rewriting the uncompressed-size field in both the central directory record and
+// the local file header.
+function declareSize(archivePath: string, entryName: string, size: number) {
     const buf = fs.readFileSync(archivePath);
     const eocd = buf.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
     let pos = buf.readUInt32LE(eocd + 16);
     while (pos < eocd) {
         const nameLen = buf.readUInt16LE(pos + 28);
         if (buf.toString('utf-8', pos + 46, pos + 46 + nameLen) === entryName) {
-            buf.writeUInt32LE(0, pos + 24);
-            buf.writeUInt32LE(0, buf.readUInt32LE(pos + 42) + 22);
+            buf.writeUInt32LE(size, pos + 24);
+            buf.writeUInt32LE(size, buf.readUInt32LE(pos + 42) + 22);
             fs.writeFileSync(archivePath, buf);
             return;
         }
@@ -506,7 +506,7 @@ describe('exportAllData / importAllData round-trip', () => {
         const padded = zip.readAsText('data.json') + ' '.repeat(2 * 1024 * 1024);
         zip.updateFile('data.json', Buffer.from(padded));
         zip.writeZip(archivePath);
-        declareZeroSize(archivePath, 'data.json');
+        declareSize(archivePath, 'data.json', 0);
 
         expect(() => importAllData(archivePath)).toThrow(/data\.json/);
         expect(replaceAllData).not.toHaveBeenCalled();
@@ -517,9 +517,25 @@ describe('exportAllData / importAllData round-trip', () => {
         const zip = new AdmZip(archivePath);
         zip.updateFile('photos/111-aaa.jpg', Buffer.alloc(2 * 1024 * 1024));
         zip.writeZip(archivePath);
-        declareZeroSize(archivePath, 'photos/111-aaa.jpg');
+        declareSize(archivePath, 'photos/111-aaa.jpg', 0);
 
         expect(() => importAllData(archivePath)).toThrow(/media file/);
         expect(fs.existsSync(path.join(dstDir, 'photos', '111-aaa.jpg'))).toBe(false);
+    });
+
+    it('refuses an archive that declares an unreasonable size', () => {
+        const MB = 1024 * 1024;
+        exportAllData(archivePath, srcDir);
+        declareSize(archivePath, 'photos/111-aaa.jpg', 257 * MB);
+        expect(() => importAllData(archivePath)).toThrow(/unexpectedly large entry/);
+
+        // Each entry is allowed on its own, but together they exceed 1 GB.
+        const zip = new AdmZip();
+        const names = ['a', 'b', 'c', 'd', 'e'].map(n => `photos/${n}.jpg`);
+        for (const name of names) zip.addFile(name, Buffer.from('x'));
+        zip.writeZip(archivePath);
+        for (const name of names) declareSize(archivePath, name, 250 * MB);
+        expect(() => importAllData(archivePath)).toThrow(/unreasonable size/);
+        expect(replaceAllData).not.toHaveBeenCalled();
     });
 });
