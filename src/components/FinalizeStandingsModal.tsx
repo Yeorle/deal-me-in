@@ -6,6 +6,7 @@ import { placeLabel } from '../utils/place';
 import { mediaUrl } from '../utils/media';
 import { defaultAvatar } from '../utils/avatar';
 import ConfirmationModal from './ConfirmationModal';
+import ErrorBanner from './ErrorBanner';
 
 interface FinalizeStandingsModalProps {
     isOpen: boolean;
@@ -26,6 +27,9 @@ const FinalizeStandingsModal: React.FC<FinalizeStandingsModalProps> = ({ isOpen,
     const [isSaving, setIsSaving] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
     const [isConfirmingSkip, setIsConfirmingSkip] = useState(false);
+    // Saving without the loaded standings would record an order nobody confirmed.
+    const [isLoaded, setIsLoaded] = useState(false);
+    const [error, setError] = useState<'finalize.loadFailed' | 'finalize.saveFailed' | null>(null);
 
     useEffect(() => {
         if (!isOpen) return;
@@ -56,6 +60,8 @@ const FinalizeStandingsModal: React.FC<FinalizeStandingsModalProps> = ({ isOpen,
             setSurvivors([]);
             setEliminated([]);
             setIsConfirmingSkip(false);
+            setIsLoaded(false);
+            setError(null);
             setPrizes([]);
             setEntryFee(0);
             setCurrency(null);
@@ -70,8 +76,10 @@ const FinalizeStandingsModal: React.FC<FinalizeStandingsModalProps> = ({ isOpen,
             }
             try {
                 await load();
+                if (!cancelled) setIsLoaded(true);
             } catch (e) {
                 console.error('Failed to load standings', e);
+                if (!cancelled) setError('finalize.loadFailed');
             } finally {
                 if (!cancelled) setIsLoading(false);
             }
@@ -100,13 +108,15 @@ const FinalizeStandingsModal: React.FC<FinalizeStandingsModalProps> = ({ isOpen,
     };
 
     const handleConfirm = async () => {
-        if (isSaving || isLoading) return;
+        if (isSaving || !isLoaded) return;
         setIsSaving(true);
+        setError(null);
         try {
             await window.api.finalizeTournament(survivors.map(s => s.playerId), eliminated.map(s => s.playerId));
             onFinalized();
         } catch (e) {
             console.error('Failed to finalize tournament', e);
+            setError('finalize.saveFailed');
         } finally {
             setIsSaving(false);
         }
@@ -115,6 +125,7 @@ const FinalizeStandingsModal: React.FC<FinalizeStandingsModalProps> = ({ isOpen,
     const handleSkip = async () => {
         if (isSaving || isLoading) return;
         setIsSaving(true);
+        setError(null);
         try {
             // Await the archive so onFinalized's re-query of running
             // tournaments can't race it.
@@ -122,6 +133,7 @@ const FinalizeStandingsModal: React.FC<FinalizeStandingsModalProps> = ({ isOpen,
             onFinalized();
         } catch (e) {
             console.error('Failed to stop tournament', e);
+            setError('finalize.saveFailed');
         } finally {
             setIsSaving(false);
         }
@@ -189,6 +201,7 @@ const FinalizeStandingsModal: React.FC<FinalizeStandingsModalProps> = ({ isOpen,
                 </div>
 
                 <div className="flex-1 overflow-y-auto px-6 py-5 space-y-6">
+                    <ErrorBanner message={error && t(error)} />
                     {survivors.length > 0 && (
                         <div>
                             <div className="flex items-center justify-between mb-2">
@@ -258,7 +271,7 @@ const FinalizeStandingsModal: React.FC<FinalizeStandingsModalProps> = ({ isOpen,
                     </button>
                     <button
                         onClick={handleConfirm}
-                        disabled={isSaving || isLoading}
+                        disabled={isSaving || !isLoaded}
                         className="px-5 py-2 rounded text-sm font-medium bg-accent text-white hover:bg-accent-600 transition-colors disabled:opacity-50"
                     >
                         {isSaving ? t('finalize.saving') : t('finalize.confirm')}

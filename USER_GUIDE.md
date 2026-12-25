@@ -77,6 +77,8 @@ On the Control Panel tournament card:
 
 > If auto-balance or auto-merge moves players, the clock pauses and a **Seat Movements** popup shows exactly who moved, from where, to where, and why. Resume with **Play** when the room is ready.
 
+> If the app shows a red message that **changes are not being saved**, keep it open and free up some disk space. The tournament goes on, and the message disappears as soon as saving works again.
+
 ### Busting and un-busting players
 
 In the **Manage Players** panel:

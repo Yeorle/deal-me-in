@@ -125,7 +125,23 @@ function cleanupReplacedProjectorMedia(previousTheme: string | undefined, nextTh
 // windows or navigate the app window away from the local bundle.
 function hardenWindow(w: BrowserWindow) {
   w.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
-  w.webContents.on('will-navigate', (e) => e.preventDefault())
+  w.webContents.on('will-navigate', (e) => {
+    // Reloading the page counts as navigating to the same address.
+    if (e.url !== w.webContents.getURL()) e.preventDefault()
+  })
+  reloadAfterCrash(w)
+}
+
+// The tournament lives in this process, so a window whose page crashed only needs
+// to load again. Give up if it keeps crashing.
+function reloadAfterCrash(w: BrowserWindow) {
+  let crashes: number[] = []
+  w.webContents.on('render-process-gone', (_event, details) => {
+    if (details.reason === 'clean-exit') return
+    console.error('A window crashed:', details.reason, details.exitCode)
+    crashes = [...crashes.filter(time => Date.now() - time < 60_000), Date.now()]
+    if (crashes.length <= 3 && !w.isDestroyed()) w.webContents.reload()
+  })
 }
 
 function broadcastToAllWindows(channel: string, payload?: unknown) {

@@ -1,6 +1,8 @@
 import React, { useState, useMemo } from 'react';
 import { Table, Player } from '../types';
 import ConfirmationModal from './ConfirmationModal';
+import ErrorBanner from './ErrorBanner';
+import { useAction } from '../hooks/useAction';
 import { useSettings } from '../i18n/useSettings';
 
 interface ManagePlayersPanelProps {
@@ -14,6 +16,7 @@ const DRAG_MIME = 'application/x-poker-player-id';
 const ManagePlayersPanel: React.FC<ManagePlayersPanelProps> = ({ tables, unassignedPlayers = [], bustedPlayers = [] }) => {
     const { t } = useSettings();
     const [searchTerm, setSearchTerm] = useState('');
+    const { error, run, clearError } = useAction();
     const [bustTarget, setBustTarget] = useState<Player | null>(null);
     const [unbustTarget, setUnbustTarget] = useState<Player | null>(null);
     const [draggingPlayerId, setDraggingPlayerId] = useState<number | null>(null);
@@ -50,42 +53,18 @@ const ManagePlayersPanel: React.FC<ManagePlayersPanelProps> = ({ tables, unassig
         return { activeTables: active, filteredBustedPlayers: busted, filteredUnassignedPlayers: unassigned };
     }, [tables, bustedPlayers, unassignedPlayers, searchTerm]);
 
-    const handleBustClick = (player: Player) => {
-        setBustTarget(player);
-    };
-
+    // The dialogs stay open and show the error if the action fails.
     const confirmBust = async () => {
-        try {
-            if (bustTarget?.id != null) {
-                await window.api.bustPlayer(bustTarget.id);
-            }
-        } catch (e) {
-            console.error('Failed to bust player', e);
-        } finally {
-            // The modal must close even if the IPC call rejects.
-            setBustTarget(null);
-        }
+        const id = bustTarget?.id;
+        if (id == null || await run(() => window.api.bustPlayer(id))) setBustTarget(null);
     };
 
     const confirmUnbust = async () => {
-        try {
-            if (unbustTarget?.id != null) {
-                await window.api.unbustPlayer(unbustTarget.id);
-            }
-        } catch (e) {
-            console.error('Failed to un-bust player', e);
-        } finally {
-            setUnbustTarget(null);
-        }
+        const id = unbustTarget?.id;
+        if (id == null || await run(() => window.api.unbustPlayer(id))) setUnbustTarget(null);
     };
 
-    const handleRandomizeSeating = async () => {
-        try {
-            await window.api.randomizeSeating();
-        } catch (e) {
-            console.error('Failed to randomize seating', e);
-        }
-    };
+    const handleRandomizeSeating = () => run(() => window.api.randomizeSeating());
 
     const handleDragStart = (e: React.DragEvent, playerId: number) => {
         e.dataTransfer.effectAllowed = 'move';
@@ -117,15 +96,12 @@ const ManagePlayersPanel: React.FC<ManagePlayersPanelProps> = ({ tables, unassig
         setDragOverSeat(null);
         setDraggingPlayerId(null);
         if (!playerId) return;
-        try {
-            await window.api.seatPlayer(playerId, tableNumber, seatNumber);
-        } catch (e) {
-            console.error('Failed to seat player', e);
-        }
+        await run(() => window.api.seatPlayer(playerId, tableNumber, seatNumber));
     };
 
     return (
         <div>
+            {!bustTarget && !unbustTarget && <ErrorBanner message={error} onDismiss={clearError} />}
             <div className="mb-5">
                 <input
                     type="text"
@@ -173,7 +149,7 @@ const ManagePlayersPanel: React.FC<ManagePlayersPanelProps> = ({ tables, unassig
                                                 </div>
                                                 {seat.player && (
                                                     <button
-                                                        onClick={() => handleBustClick(seat.player!)}
+                                                        onClick={() => setBustTarget(seat.player!)}
                                                         className="text-micro uppercase text-ink-muted hover:text-danger transition-colors font-medium"
                                                     >
                                                         {t('manage.bust')}
@@ -219,7 +195,7 @@ const ManagePlayersPanel: React.FC<ManagePlayersPanelProps> = ({ tables, unassig
                                         <span className="text-sm text-ink font-medium truncate" title={p.name}>{p.name}</span>
                                         <div className="flex items-center gap-2 shrink-0">
                                             <button
-                                                onClick={() => handleBustClick(p)}
+                                                onClick={() => setBustTarget(p)}
                                                 className="text-micro uppercase text-ink-muted hover:text-danger transition-colors font-medium"
                                             >
                                                 {t('manage.bust')}
@@ -269,7 +245,8 @@ const ManagePlayersPanel: React.FC<ManagePlayersPanelProps> = ({ tables, unassig
 
             <ConfirmationModal
                 isOpen={bustTarget !== null}
-                onClose={() => setBustTarget(null)}
+                onClose={() => { setBustTarget(null); clearError(); }}
+                error={error}
                 onConfirm={confirmBust}
                 title={t('manage.bustTitle')}
                 message={bustTarget ? t('manage.bustMessage', { name: bustTarget.name }) : ''}
@@ -278,7 +255,8 @@ const ManagePlayersPanel: React.FC<ManagePlayersPanelProps> = ({ tables, unassig
             />
             <ConfirmationModal
                 isOpen={unbustTarget !== null}
-                onClose={() => setUnbustTarget(null)}
+                onClose={() => { setUnbustTarget(null); clearError(); }}
+                error={error}
                 onConfirm={confirmUnbust}
                 title={t('manage.unbustTitle')}
                 message={unbustTarget ? t('manage.unbustMessage', { name: unbustTarget.name }) : ''}

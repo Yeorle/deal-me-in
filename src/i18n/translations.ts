@@ -16,6 +16,9 @@ export const en = {
     'common.cancel': 'Cancel',
     'common.close': 'Close',
     'common.error': 'Something went wrong. Please try again.',
+    'crash.title': 'This screen stopped working',
+    'crash.message': 'Your tournament is safe: it keeps running and is saved separately from this window. Reload to continue.',
+    'crash.reload': 'Reload',
     'common.loading': 'Loading…',
     'common.save': 'Save',
     'common.delete': 'Delete',
@@ -37,6 +40,8 @@ export const en = {
 
     // ControlPanel
     'controlPanel.title': 'Control Panel',
+    'controlPanel.saveFailed': 'Changes are not being saved, for example because the disk is full. Keep the app open: anything since the last save would be lost if it closes. This message goes away once saving works again.',
+    'controlPanel.loadFailed': 'The current tournament could not be loaded.',
     'controlPanel.newTournament': 'New Tournament',
     'controlPanel.level': 'Level',
     'controlPanel.ant': 'ANT',
@@ -278,6 +283,8 @@ export const en = {
     'finalize.confirm': 'Save Results & Archive',
     'finalize.skip': 'Archive without results',
     'finalize.saving': 'Saving…',
+    'finalize.saveFailed': 'The tournament could not be archived. Nothing was lost: it is still open. Please try again.',
+    'finalize.loadFailed': 'The standings could not be loaded.',
 
     // Tournament History
     'history.title': 'Tournament History',
@@ -342,6 +349,9 @@ export const fr: Record<TranslationKey, string> = {
     'common.cancel': 'Annuler',
     'common.close': 'Fermer',
     'common.error': 'Une erreur est survenue. Veuillez réessayer.',
+    'crash.title': 'Cet écran a cessé de fonctionner',
+    'crash.message': 'Votre tournoi est en sécurité : il continue et est enregistré séparément de cette fenêtre. Rechargez pour continuer.',
+    'crash.reload': 'Recharger',
     'common.loading': 'Chargement…',
     'common.save': 'Enregistrer',
     'common.delete': 'Supprimer',
@@ -363,6 +373,8 @@ export const fr: Record<TranslationKey, string> = {
 
     // ControlPanel
     'controlPanel.title': 'Panneau de contrôle',
+    'controlPanel.saveFailed': 'Les modifications ne sont pas enregistrées, par exemple parce que le disque est plein. Gardez l\'application ouverte : tout ce qui a changé depuis le dernier enregistrement serait perdu. Ce message disparaît dès que l\'enregistrement fonctionne à nouveau.',
+    'controlPanel.loadFailed': 'Le tournoi en cours n\'a pas pu être chargé.',
     'controlPanel.newTournament': 'Nouveau tournoi',
     'controlPanel.level': 'Niveau',
     'controlPanel.ant': 'ANT',
@@ -604,6 +616,8 @@ export const fr: Record<TranslationKey, string> = {
     'finalize.confirm': 'Enregistrer & archiver',
     'finalize.skip': 'Archiver sans résultats',
     'finalize.saving': 'Enregistrement…',
+    'finalize.saveFailed': 'Le tournoi n\'a pas pu être archivé. Rien n\'est perdu : il est toujours ouvert. Veuillez réessayer.',
+    'finalize.loadFailed': 'Le classement n\'a pas pu être chargé.',
 
     // Tournament History
     'history.title': 'Historique des tournois',

@@ -11,6 +11,7 @@ import ProjectorView from './components/ProjectorView';
 import ProjectorDesigner from './components/ProjectorDesigner';
 import Settings from './components/Settings';
 import SeatMovePopup from './components/SeatMovePopup';
+import ErrorBoundary from './components/ErrorBoundary';
 import SoundCuePlayer from './utils/SoundCuePlayer';
 import { SettingsProvider } from './i18n/SettingsContext';
 import { useSettings } from './i18n/useSettings';
@@ -92,9 +93,11 @@ const App: React.FC = () => {
     return (
         <SettingsProvider>
             <SoundCuePlayer />
-            <HashRouter>
-                <AppContent />
-            </HashRouter>
+            <ErrorBoundary>
+                <HashRouter>
+                    <AppContent />
+                </HashRouter>
+            </ErrorBoundary>
         </SettingsProvider>
     );
 };

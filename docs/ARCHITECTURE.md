@@ -165,7 +165,7 @@ known column and `ALTER TABLE … ADD COLUMN` if missing. SQLite cannot alter ex
 column constraints, so the `CREATE TABLE` bodies only describe *fresh* databases — any
 column added after first release must also appear in `migrateSchema()`. Changes to the
 `state` JSON *content* are not migrated here; they are handled by defaulting in
-`applySavedRow()` (the `/edit-tournament-state` skill walks through this).
+`applySavedState()` (the `/edit-tournament-state` skill walks through this).
 
 All query functions are thin, synchronous prepared statements. Multi-statement writes
 (`finalizeTournament`, `replaceAllData`) run inside `db.transaction()`.
@@ -251,7 +251,7 @@ Design rules that everything else depends on:
 - **Soft delete.** `deletePlayer()` sets `is_deleted = 1`, blanks `name` (legacy `NOT NULL`), nulls the PII columns, deletes the photo file, and scrubs the player from every tournament's `state` JSON snapshot. `getPlayers()` filters deleted rows and `getPlayerProfile()` returns `null` for them; result joins keep them, rendered as `???` (`common.deletedPlayer`).
 - **State snapshots are PII-sanitized.** `getStateForSave()` persists only `id`/`name`/`nickname`/`photo_path` per player — never `email`.
 - **Units gotcha.** `Structures.data` stores level `duration` in **minutes**; the `tournament:create` handler multiplies by 60 once, and everything downstream (engine, timer, state JSON) is in **seconds**.
-- **`state` JSON round-trip.** `getStateForSave()` / `applySavedRow()` define exactly which engine fields persist (including `entryFee` and `bustElapsed`, so finalize survives an app restart). `applySavedRow` checks the type of every field and falls back to a default, for rows written by older versions or damaged ones.
+- **`state` JSON round-trip.** `getStateForSave()` / `applySavedState()` define exactly which engine fields persist (including `entryFee` and `bustElapsed`, so finalize survives an app restart). `applySavedState` checks the type of every field and falls back to a default, for rows written by older versions or damaged ones.
 
 ## Tournament lifecycle
 

@@ -12,7 +12,7 @@ When a tournament is finalized, one row per player is written to the **`Tourname
 1. **During play** (`electron/tournament.ts`)
    - `bustPlayer()` adds to `bustedPlayers[]` and records `bustElapsed[playerId]` (playtime) and `bustNumber[playerId]` (elimination order). `unbustPlayer()` keeps both until the player is seated again, so a mistaken un-bust is undone by busting them again.
    - `bustedPlayers[]` is in elimination order (first out = last place).
-   - `entryFee`, `bustElapsed` and `bustNumber` live in the persisted `state` JSON (`getStateForSave` / `applySavedRow`) so finalize survives a restart.
+   - `entryFee`, `bustElapsed` and `bustNumber` live in the persisted `state` JSON (`getStateForSave` / `applySavedState`) so finalize survives a restart.
 
 2. **Finalize** (`FinalizeStandingsModal` → `tournament:finalize`)
    - `getStandings()` returns provisional `StandingRow[]`: survivors (still seated/unassigned) pre-ordered by seating at places `1..n`, busted players at fixed places `n+1..total`.

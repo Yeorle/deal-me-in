@@ -3,6 +3,8 @@ import { Level, Player, Prize, Table, TournamentState } from '../types';
 import TournamentCreator from './TournamentCreator';
 import ManagePlayersPanel from './ManagePlayersPanel';
 import FinalizeStandingsModal from './FinalizeStandingsModal';
+import ErrorBanner from './ErrorBanner';
+import { useAction } from '../hooks/useAction';
 import { formatEuropeanDateTime, formatDuration, formatClock, formatCurrencyWith } from '../utils/format';
 import { placeLabel } from '../utils/place';
 import { useSettings } from '../i18n/useSettings';
@@ -27,6 +29,7 @@ interface TimerState {
     elapsedTime: number;
     prizes?: Prize[];
     currency?: string;
+    saveFailed: boolean;
 }
 
 type ActiveMenu = 'players' | 'structure' | 'prizes';
@@ -45,8 +48,11 @@ const ControlPanel: React.FC = () => {
         isActive: false,
         name: '',
         currentLevelIndex: 0,
-        elapsedTime: 0
+        elapsedTime: 0,
+        saveFailed: false
     });
+    const { error: actionError, run, clearError } = useAction();
+    const [loadFailed, setLoadFailed] = useState(false);
     const [isStateLoaded, setIsStateLoaded] = useState(false);
     const [isCreatorOpen, setIsCreatorOpen] = useState(false);
     const [runningTournaments, setRunningTournaments] = useState<{ id: number; name: string; start_date: string }[]>([]);
@@ -72,6 +78,7 @@ const ControlPanel: React.FC = () => {
             lastLevelIndex = state.currentLevelIndex;
             if (levelChanged) setDragTime(null);
             setIsStateLoaded(true);
+            setLoadFailed(false);
             setTimerState({
                 id: state.id,
                 remainingTime: state.timeLeftInLevel,
@@ -91,16 +98,17 @@ const ControlPanel: React.FC = () => {
                 currentLevelIndex: state.currentLevelIndex,
                 elapsedTime: state.elapsedTime,
                 prizes: state.prizes,
-                currency: state.currency
+                currency: state.currency,
+                saveFailed: state.saveFailed
             });
         };
 
         window.api.getTournamentState().then(s => {
             if (!receivedBroadcast) handleStateUpdate(s);
         }).catch(e => {
-            // Without this, a failed initial fetch silently leaves the panel
-            // on the "no tournament" default even when one is running.
+            // The panel would otherwise claim that no tournament is running.
             console.error('Failed to load tournament state', e);
+            if (!receivedBroadcast) setLoadFailed(true);
         });
 
         const removeListener = window.ipcRenderer.on('timer-update', handleStateUpdate);
@@ -124,7 +132,7 @@ const ControlPanel: React.FC = () => {
     };
 
     const handleOpenProjector = () => {
-        window.api.openProjector().catch(e => console.error('Failed to open projector', e));
+        run(() => window.api.openProjector());
     };
 
     const sliderValue = dragTime ?? timerState.remainingTime;
@@ -150,7 +158,7 @@ const ControlPanel: React.FC = () => {
     }
 
     const handleSwitchTournament = (id: number) => {
-        window.api.switchTournament(id).catch(e => console.error('Failed to switch tournament', e));
+        run(() => window.api.switchTournament(id));
     }
 
     const hasUnassigned = !!timerState.unassignedPlayers && timerState.unassignedPlayers.length > 0;
@@ -175,6 +183,10 @@ const ControlPanel: React.FC = () => {
                     {t('controlPanel.newTournament')}
                 </button>
             </div>
+
+            <ErrorBanner message={timerState.saveFailed ? t('controlPanel.saveFailed') : null} />
+            <ErrorBanner message={loadFailed ? t('controlPanel.loadFailed') : null} />
+            <ErrorBanner message={actionError} onDismiss={clearError} />
 
             <section>
                 {timerState.isActive ? (
@@ -331,7 +343,7 @@ const ControlPanel: React.FC = () => {
                             )}
                         </section>
                     </div>
-                ) : (
+                ) : isStateLoaded && (
                     <div className="border border-line rounded bg-surface text-center py-16 text-ink-muted">
                         <p className="text-sm">{t('controlPanel.noTournamentRunning')}</p>
                         <p className="text-xs mt-1 text-ink-faint">{t('controlPanel.noTournamentSubtitle')}</p>

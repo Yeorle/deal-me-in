@@ -567,7 +567,7 @@ describe('switchTournament', () => {
             expect(manager.getState().isPaused).toBe(false);
 
             vi.mocked(updateTournamentState).mockClear();
-            manager.switchTournament(42); // getTournamentById is mocked → undefined
+            expect(() => manager.switchTournament(42)).toThrow('not running'); // getTournamentById is mocked → undefined
 
             expect(manager.getState().isPaused).toBe(false);
             // The stale save() must not have been flushed either.
@@ -886,7 +886,8 @@ describe('round-5 hardening', () => {
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
         } as any));
         const manager = new TournamentManager();
-        manager.switchTournament(99);
+        vi.spyOn(console, 'error').mockImplementationOnce(() => { });
+        expect(() => manager.switchTournament(99)).toThrow('cannot be read');
 
         const state = manager.getState();
         expect(state.isActive).toBe(false);
@@ -1382,13 +1383,46 @@ describe('rules the operator relies on', () => {
         expect(manager.finalize([3, 2])).toBe(1); // a retry works
     });
 
-    it('keeps playing when a save fails', () => {
-        const { manager, main } = start(3);
-        const logged = vi.spyOn(console, 'error').mockImplementation(() => { });
-        vi.mocked(updateTournamentState).mockImplementationOnce(() => { throw new Error('disk full'); });
-        expect(() => manager.bustPlayer(1)).not.toThrow();
-        expect(logged).toHaveBeenCalled();
-        expect(main.received('timer-update').at(-1)).toMatchObject({ playersRemaining: 2 });
+    describe('when saving fails', () => {
+        const failSaves = () => {
+            vi.spyOn(console, 'error').mockImplementation(() => { });
+            vi.mocked(updateTournamentState).mockImplementation(() => { throw new Error('disk full'); });
+        };
+        afterEach(() => { vi.mocked(updateTournamentState).mockReset(); });
+
+        it('keeps playing, warns the operator, and stops warning once saving works', () => {
+            const { manager, main } = start(4);
+            failSaves();
+            expect(() => manager.bustPlayer(1)).not.toThrow();
+            expect(main.received('timer-update').at(-1)).toMatchObject({ playersRemaining: 3, saveFailed: true });
+            vi.mocked(updateTournamentState).mockReset();
+            manager.bustPlayer(2);
+            expect(main.received('timer-update').at(-1)).toMatchObject({ playersRemaining: 2, saveFailed: false });
+        });
+
+        it('refuses to replace the current tournament, which only exists in memory', () => {
+            const { manager, main } = start(4);
+            const other = { id: 2, name: 'Other', status: 'running', state: JSON.stringify(savedState()) };
+            vi.mocked(createTournament).mockClear();
+            failSaves();
+            manager.bustPlayer(1);
+            vi.mocked(getTournamentById).mockReturnValueOnce(other);
+            expect(() => manager.switchTournament(2)).toThrow('could not be saved');
+            expect(() => manager.initialize(main.window, LEVELS, makePlayers(2), 9, 'New', true, true, false, 5000, [],
+                { entryFee: 0, currency: 'EUR', structureId: 1, structureName: 'S' })).toThrow('could not be saved');
+            expect(createTournament).not.toHaveBeenCalled();
+            expect(manager.getState()).toMatchObject({ id: 1, name: 'Rules', playersRemaining: 3, saveFailed: true });
+        });
+    });
+
+    it('keeps the current tournament when a new one cannot be created', () => {
+        const { manager, main } = start(4);
+        manager.bustPlayer(1);
+        const before = manager.getState();
+        vi.mocked(createTournament).mockImplementationOnce(() => { throw new Error('disk full'); });
+        expect(() => manager.initialize(main.window, LEVELS, makePlayers(2), 9, 'New', true, true, false, 5000, [],
+            { entryFee: 0, currency: 'EUR', structureId: 1, structureName: 'S' })).toThrow('disk full');
+        expect(manager.getState()).toEqual(before);
     });
 
     it('stops the clock when a tick fails instead of failing four times a second', () => {
