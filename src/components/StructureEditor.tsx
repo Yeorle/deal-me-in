@@ -62,11 +62,11 @@ const StructureEditor: React.FC = () => {
         if (target.to === 'close') {
             mayUnload.current = true;
             if (isDetachedWindow) window.close();
-            else navigate(-1);
+            else void navigate(-1);
             return;
         }
         // `n` makes the address different every time, so "new" after "new" starts over.
-        navigate(`/structure-editor?${target.id === null ? '' : `id=${target.id}&`}window=1&n=${Date.now()}`, {
+        void navigate(`/structure-editor?${target.id === null ? '' : `id=${target.id}&`}window=1&n=${Date.now()}`, {
             replace: true,
         });
     };
@@ -153,7 +153,7 @@ const StructureEditor: React.FC = () => {
                 setNotice({ kind: 'error', text: t('editor.notFound') });
             }
         };
-        loadStructure();
+        void loadStructure();
         // t is stable per language; the notice is cosmetic, no need to reload
         // the structure when the language changes.
         // eslint-disable-next-line react-hooks/exhaustive-deps

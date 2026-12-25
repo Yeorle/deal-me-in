@@ -22,7 +22,7 @@ const TournamentHistory: React.FC = () => {
     };
 
     useEffect(() => {
-        load();
+        void load();
     }, []);
 
     const confirmDelete = async () => {

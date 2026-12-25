@@ -33,12 +33,6 @@ const PlayerProfile: React.FC = () => {
     // Guards against out-of-order responses when navigating quickly between
     // two profiles — the slower stale fetch must not win.
     const loadTokenRef = useRef(0);
-    // Lets load()'s catch know whether data is already on screen (a reload
-    // after a successful save must not discard it) without closing over a
-    // stale render value.
-    const dataRef = useRef<PlayerProfileData | null>(null);
-    dataRef.current = data;
-
     // Single owner of the preview object URL: replaces the previous one
     // (revoking it) so switching photos or reloading never leaks a URL.
     const applyPreviewUrl = (next: string | null) => {
@@ -88,16 +82,13 @@ const PlayerProfile: React.FC = () => {
             if (token !== loadTokenRef.current) return;
             console.error('Failed to load player profile', e);
             setLoadFailed(true);
-            // A reload after a successful save must not throw away the data
-            // that is already on screen — only a navigation reset does.
-            if (opts?.resetData || !dataRef.current) setData(null);
         } finally {
             if (token === loadTokenRef.current) setLoaded(true);
         }
     };
 
     useEffect(() => {
-        load({ resetData: true });
+        void load({ resetData: true });
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [id]);
 

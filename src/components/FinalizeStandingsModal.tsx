@@ -81,7 +81,7 @@ const FinalizeStandingsModal: React.FC<FinalizeStandingsModalProps> = ({ isOpen,
                 if (!cancelled) setIsLoading(false);
             }
         };
-        open();
+        void open();
         return () => {
             cancelled = true;
             if (wasRunning) window.ipcRenderer.send('start-timer');
@@ -316,7 +316,7 @@ const FinalizeStandingsModal: React.FC<FinalizeStandingsModalProps> = ({ isOpen,
                 onClose={() => setIsConfirmingSkip(false)}
                 onConfirm={() => {
                     setIsConfirmingSkip(false);
-                    handleSkip();
+                    void handleSkip();
                 }}
                 title={t('finalize.skipTitle')}
                 message={t('finalize.skipMessage')}

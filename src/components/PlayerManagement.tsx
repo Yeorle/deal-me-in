@@ -31,7 +31,7 @@ const PlayerManagement: React.FC = () => {
     };
 
     useEffect(() => {
-        fetchPlayers();
+        void fetchPlayers();
     }, []);
 
     const resetForm = () => {
@@ -49,7 +49,7 @@ const PlayerManagement: React.FC = () => {
         try {
             await window.api.addPlayer({ name, nickname, email, photoPath });
             resetForm();
-            fetchPlayers();
+            void fetchPlayers();
         } catch (error) {
             console.error('Failed to save player:', error);
             setSaveError(true);
@@ -75,7 +75,7 @@ const PlayerManagement: React.FC = () => {
                 return;
             }
             setPlayerToDelete(null);
-            fetchPlayers();
+            void fetchPlayers();
         } catch (error) {
             console.error('Failed to delete player:', error);
             setDeleteError(t('common.error'));

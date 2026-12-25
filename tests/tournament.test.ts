@@ -659,15 +659,11 @@ describe('state hydration hardening', () => {
     it('applies sane defaults to a snapshot missing core fields', () => {
         // A legacy/hand-edited row without currentLevelIndex/timeLeft/etc.
         // must not hydrate into undefined/NaN fields.
-        vi.mocked(getRunningTournament).mockImplementationOnce(
-            () =>
-                ({
-                    id: 7,
-                    name: 'Legacy',
-                    state: JSON.stringify({ levels: [{ smallBlind: 100, bigBlind: 200, duration: 900 }] }),
-                    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                }) as any,
-        );
+        vi.mocked(getRunningTournament).mockImplementationOnce(() => ({
+            id: 7,
+            name: 'Legacy',
+            state: JSON.stringify({ levels: [{ smallBlind: 100, bigBlind: 200, duration: 900 }] }),
+        }));
         const manager = newManager();
         manager.load();
         const state = manager.getState();
@@ -686,16 +682,12 @@ describe('state hydration hardening', () => {
         const savedState = vi.mocked(updateTournamentState).mock.calls.at(-1)![1];
         const corrupt = JSON.parse(JSON.stringify(savedState));
         corrupt.playersPerTable = 0;
-        vi.mocked(getTournamentById).mockImplementationOnce(
-            () =>
-                ({
-                    id: 1,
-                    name: 'Test Tournament',
-                    status: 'running',
-                    state: JSON.stringify(corrupt),
-                    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                }) as any,
-        );
+        vi.mocked(getTournamentById).mockImplementationOnce(() => ({
+            id: 1,
+            name: 'Test Tournament',
+            status: 'running',
+            state: JSON.stringify(corrupt),
+        }));
         // A FRESH manager so switchTournament actually rehydrates — on the live
         // manager the matching id short-circuits and applySavedRow never runs.
         const restored = newManager();
@@ -925,16 +917,12 @@ describe('round-5 hardening', () => {
     });
 
     it('rejects a null/non-object saved state without half-hydrating the singleton', () => {
-        vi.mocked(getTournamentById).mockImplementationOnce(
-            () =>
-                ({
-                    id: 99,
-                    name: 'Corrupt',
-                    status: 'running',
-                    state: 'null',
-                    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                }) as any,
-        );
+        vi.mocked(getTournamentById).mockImplementationOnce(() => ({
+            id: 99,
+            name: 'Corrupt',
+            status: 'running',
+            state: 'null',
+        }));
         const manager = newManager();
         vi.spyOn(console, 'error').mockImplementationOnce(() => {});
         expect(() => manager.switchTournament(99)).toThrow('cannot be read');
@@ -949,16 +937,12 @@ describe('round-5 hardening', () => {
         vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
         try {
             vi.setSystemTime(0);
-            vi.mocked(getTournamentById).mockImplementationOnce(
-                () =>
-                    ({
-                        id: 5,
-                        name: 'Empty',
-                        status: 'running',
-                        state: JSON.stringify({ levels: [] }),
-                        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                    }) as any,
-            );
+            vi.mocked(getTournamentById).mockImplementationOnce(() => ({
+                id: 5,
+                name: 'Empty',
+                status: 'running',
+                state: JSON.stringify({ levels: [] }),
+            }));
             const manager = newManager();
             manager.switchTournament(5);
             manager.startTimer();
@@ -973,17 +957,13 @@ describe('round-5 hardening', () => {
     });
 
     it('falls back to the Tournaments row entry_fee when the snapshot predates it', () => {
-        vi.mocked(getTournamentById).mockImplementationOnce(
-            () =>
-                ({
-                    id: 6,
-                    name: 'Legacy',
-                    status: 'running',
-                    entry_fee: 75,
-                    state: JSON.stringify({ levels: [{ smallBlind: 1, bigBlind: 2, duration: 60 }] }),
-                    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                }) as any,
-        );
+        vi.mocked(getTournamentById).mockImplementationOnce(() => ({
+            id: 6,
+            name: 'Legacy',
+            status: 'running',
+            entry_fee: 75,
+            state: JSON.stringify({ levels: [{ smallBlind: 1, bigBlind: 2, duration: 60 }] }),
+        }));
         const manager = newManager();
         manager.switchTournament(6);
         expect(manager.getState().entryFee).toBe(75);
@@ -1036,22 +1016,18 @@ describe('round-5 hardening', () => {
 
 describe('round-6 hardening', () => {
     it('coerces wrong-typed snapshot containers instead of wedging the engine', () => {
-        vi.mocked(getTournamentById).mockImplementationOnce(
-            () =>
-                ({
-                    id: 11,
-                    name: 'Corrupt',
-                    status: 'running',
-                    state: JSON.stringify({
-                        levels: [{ smallBlind: 100, bigBlind: 200, duration: 900 }],
-                        tables: {}, // was accepted by `state.tables || []`
-                        unassignedPlayers: 'nope',
-                        bustedPlayers: 3,
-                        prizes: {},
-                    }),
-                    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                }) as any,
-        );
+        vi.mocked(getTournamentById).mockImplementationOnce(() => ({
+            id: 11,
+            name: 'Corrupt',
+            status: 'running',
+            state: JSON.stringify({
+                levels: [{ smallBlind: 100, bigBlind: 200, duration: 900 }],
+                tables: {}, // was accepted by `state.tables || []`
+                unassignedPlayers: 'nope',
+                bustedPlayers: 3,
+                prizes: {},
+            }),
+        }));
         const manager = newManager();
         manager.switchTournament(11);
 
@@ -1130,8 +1106,7 @@ describe('round-6 hardening', () => {
                 unassignedPlayers: [],
                 bustedPlayers: [],
             }),
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        } as any);
+        });
         const manager = newManager();
         manager.addWindow(win); // sends an immediate (empty) snapshot first
         vi.mocked(win.webContents.send).mockClear();
@@ -1141,8 +1116,8 @@ describe('round-6 hardening', () => {
         const calls = vi.mocked(win.webContents.send).mock.calls;
         const last = calls[calls.length - 1];
         expect(last[0]).toBe('timer-update');
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        expect((last[1] as any).id).toBe(21);
+
+        expect(last[1].id).toBe(21);
     });
 });
 

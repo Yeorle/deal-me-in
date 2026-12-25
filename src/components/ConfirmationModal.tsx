@@ -15,8 +15,11 @@ interface ConfirmationModalProps {
     error?: string | null;
 }
 
-const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
-    isOpen,
+// Mounted only while open, so it always starts with an empty checkbox.
+const ConfirmationModal: React.FC<ConfirmationModalProps> = ({ isOpen, ...props }) =>
+    isOpen ? <OpenConfirmationModal {...props} /> : null;
+
+const OpenConfirmationModal: React.FC<Omit<ConfirmationModalProps, 'isOpen'>> = ({
     onClose,
     onConfirm,
     title,
@@ -33,23 +36,17 @@ const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
     const panelRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
-        if (isOpen) {
-            setHasConfirmed(false);
-            panelRef.current?.focus();
-        }
-    }, [isOpen]);
+        panelRef.current?.focus();
+    }, []);
 
     // Escape closes the dialog for keyboard users.
     useEffect(() => {
-        if (!isOpen) return;
         const onKeyDown = (e: KeyboardEvent) => {
             if (e.key === 'Escape') onClose();
         };
         window.addEventListener('keydown', onKeyDown);
         return () => window.removeEventListener('keydown', onKeyDown);
-    }, [isOpen, onClose]);
-
-    if (!isOpen) return null;
+    }, [onClose]);
 
     const disabled = checkboxLabel ? !hasConfirmed : false;
 

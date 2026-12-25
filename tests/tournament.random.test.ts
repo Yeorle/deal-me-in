@@ -35,7 +35,7 @@ interface Result {
     place: number;
     prize: number;
 }
-const store = vi.hoisted(() => ({ row: undefined as unknown, results: [] as unknown[] }));
+const store = vi.hoisted((): { row: Row | undefined; results: Result[] } => ({ row: undefined, results: [] }));
 vi.mock('../electron/db', () => ({
     getRunningTournament: () => store.row,
     getTournamentById: () => store.row,
@@ -51,11 +51,11 @@ vi.mock('../electron/db', () => ({
         return { lastInsertRowid: 1 };
     },
     updateTournamentState: (_id: number, state: object) => {
-        (store.row as Row).state = JSON.stringify(state);
+        store.row!.state = JSON.stringify(state);
     },
     archiveTournament: vi.fn(),
     setActiveTournament: vi.fn(),
-    finalizeTournament: (_id: number, results: unknown[]) => {
+    finalizeTournament: (_id: number, results: Result[]) => {
         store.results = results;
     },
 }));
@@ -342,7 +342,7 @@ function play(seed: number, setup: Setup, operations: Operation[]) {
         // Windows and the saved row always have the latest state.
         const lastUpdate = sent.filter((m) => m.channel === 'timer-update').at(-1);
         if (lastUpdate) expect(lastUpdate.payload, 'last broadcast').toEqual(after);
-        const saved = JSON.parse((store.row as Row).state);
+        const saved = JSON.parse(store.row!.state);
         expect(
             { tables: saved.tables, left: saved.timeLeftInLevel, remaining: saved.playersRemaining },
             'saved row',
@@ -360,7 +360,7 @@ function play(seed: number, setup: Setup, operations: Operation[]) {
         .map((r) => r.playerId)
         .reverse();
     manager.finalize(survivors);
-    const results = [...(store.results as Result[])].sort((a, b) => a.place - b.place);
+    const results = [...store.results].sort((a, b) => a.place - b.place);
     expect(
         results.map((r) => r.player_id),
         'final order',
