@@ -160,6 +160,39 @@ describe('schema versions', () => {
         old.close();
     });
 
+    it('opens a database with damaged tournament states', () => {
+        const states = [
+            '{"tables":{}}',
+            '{"tables":[null]}',
+            '{"tables":[{"seats":[null]}]}',
+            '{"unassignedPlayers":{}}',
+            '[]',
+            'x',
+        ];
+        for (const state of states) {
+            db.getDB()
+                .prepare("INSERT INTO Tournaments (name, status, state) VALUES ('Damaged', 'running', ?)")
+                .run(state);
+        }
+        db.getDB().pragma('user_version = 0');
+        db.closeDB();
+        db.initDB();
+        const [alice] = players();
+        expect(db.updatePlayer(alice.id, { name: 'Alicia' })).toBe(true);
+        expect(db.getRunningTournamentsWithPlayer(alice.id)).toEqual([]);
+        expect(() => db.deletePlayer(alice.id)).not.toThrow();
+    });
+
+    it('explains when the copy cannot be made, and leaves the database alone', () => {
+        writeOldDatabase();
+        fs.writeFileSync(path.join(env.userData, 'backups'), 'a file where the folder should be');
+        expect(() => db.initDB()).toThrow(/free disk space/);
+        expect(version()).toBe(0);
+        fs.rmSync(path.join(env.userData, 'backups'));
+        db.initDB();
+        expect(version()).toBe(1);
+    });
+
     it('refuses a database from a newer version of the app instead of damaging it', () => {
         db.getDB().pragma('user_version = 99');
         db.closeDB();
@@ -430,6 +463,16 @@ describe('backup against a real database', () => {
             players: dump.players.map((p) => ({ ...p, photo_path: null })),
         });
         expect(withoutPhotoPaths(after)).toEqual(withoutPhotoPaths(before));
+    });
+
+    it('does not bring back email addresses that an old backup has in its states', () => {
+        const dump = db.getAllRowsForExport();
+        createTournament({ bustedPlayers: [{ id: 1, name: 'Daniel', email: 'secret@example.com' }] });
+        const withEmail = db.getAllRowsForExport();
+        db.replaceAllData({ ...dump, tournaments: withEmail.tournaments });
+        const [restored] = db.getAllRowsForExport().tournaments;
+        expect(restored.state).toContain('Daniel');
+        expect(restored.state).not.toContain('secret@example.com');
     });
 
     it('restores data in which an old version left a reference to a deleted structure', () => {

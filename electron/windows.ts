@@ -1,6 +1,5 @@
 import { BrowserWindow, Menu, screen } from 'electron';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
 import type { ApiEvents } from '../shared/ipc';
 import { getSettings, setSetting } from './db';
 import { chooseProjectorDisplay } from './display';
@@ -33,10 +32,12 @@ export function broadcast<K extends keyof ApiEvents>(event: K, ...payload: Paylo
     for (const window of BrowserWindow.getAllWindows()) send(window, event, ...payload);
 }
 
-// Whether an address is the app's own page, at any route.
-export function isAppPage(url: string | undefined): boolean {
-    if (!url) return false;
-    return DEV_SERVER_URL ? url.startsWith(DEV_SERVER_URL) : url.split(/[?#]/)[0] === pathToFileURL(INDEX_HTML).href;
+// Whether a request comes from the page of one of the app's windows, and not from a frame
+// inside it. Those windows cannot leave the app's page (see createWindow), so there is no
+// need to look at the address: Node and Chromium write some of them differently, such as
+// a folder called `Poker [2026]`.
+export function isFromAppPage(event: Electron.IpcMainInvokeEvent): boolean {
+    return BrowserWindow.fromWebContents(event.sender) !== null && event.senderFrame?.parent === null;
 }
 
 function createWindow(route: string, options: Electron.BrowserWindowConstructorOptions): BrowserWindow {

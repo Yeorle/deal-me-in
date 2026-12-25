@@ -35,8 +35,9 @@ const resize = (urlPart: string) =>
         )
         .toBe(true);
 
-async function launch(): Promise<Page> {
-    const args = process.env.SMOKE_APP ? [] : [root];
+async function launch(appFolder = root): Promise<Page> {
+    const isPackaged = !!process.env.SMOKE_APP;
+    const args = isPackaged ? [] : [appFolder];
     if (process.platform === 'linux') {
         args.push('--no-sandbox'); // needs a setuid helper that CI does not have
         if (!process.env.DISPLAY && !process.env.WAYLAND_DISPLAY) args.push('--ozone-platform=headless');
@@ -324,5 +325,20 @@ test('the structure editor never loses or overwrites work', async () => {
         .catch(() => {});
     await closed;
     expect(await names()).toEqual(['Standard Turbo', 'Deep Stack', 'Brand New 2']);
+    expect(problems).toEqual([]);
+});
+
+// Folders like this one are written differently in Node and Chromium addresses. The
+// packaged app cannot simply be started from another folder on every system.
+test.skipIf(!!process.env.SMOKE_APP)('the app works from a folder with an awkward name', async () => {
+    const folder = path.join(dataDir, 'Poker [2026] 100% ~1 é');
+    for (const part of ['dist', 'dist-electron', 'package.json']) {
+        fs.cpSync(path.join(root, part), path.join(folder, part), { recursive: true });
+    }
+    fs.symlinkSync(path.join(root, 'node_modules'), path.join(folder, 'node_modules'), 'junction');
+    const page = await launch(folder);
+    expect(await page.evaluate(async () => (await window.api.getPlayers()).length)).toBe(10);
+    await page.getByRole('link', { name: 'Players' }).click();
+    await page.getByText('Daniel Negreanu').waitFor();
     expect(problems).toEqual([]);
 });

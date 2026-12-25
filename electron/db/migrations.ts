@@ -1,7 +1,7 @@
 import type { Database } from 'better-sqlite3';
 import path from 'node:path';
 import fs from 'node:fs';
-import { editStates, statePlayers } from './saved-state';
+import { removeEmails } from './saved-state';
 
 // Each entry takes the database from one version to the next; the version is the number
 // of migrations that have run (SQLite's `user_version`). To change the schema, add a
@@ -20,15 +20,31 @@ export function migrate(db: Database, backupDir: string | null, migrations = MIG
     }
     if (version === migrations.length) return;
 
-    if (backupDir) {
-        fs.mkdirSync(backupDir, { recursive: true });
-        const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-        db.prepare('VACUUM INTO ?').run(path.join(backupDir, `before-update-from-v${version}-${stamp}.db`));
-    }
+    if (backupDir) copyDatabase(db, backupDir, version);
     db.transaction(() => {
         for (const run of migrations.slice(version)) run(db);
         db.pragma(`user_version = ${migrations.length}`);
     })();
+}
+
+function copyDatabase(db: Database, backupDir: string, version: number) {
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+    const file = path.join(backupDir, `before-update-from-v${version}-${stamp}.db`);
+    try {
+        fs.mkdirSync(backupDir, { recursive: true });
+        db.prepare('VACUUM INTO ?').run(file);
+    } catch (e) {
+        try {
+            fs.rmSync(file, { force: true }); // half a copy is of no use
+        } catch {
+            // The message below matters more than a leftover file.
+        }
+        throw new Error(
+            'Before updating your data, the app keeps a copy of it, and that copy could not be made. ' +
+                `Please check that there is free disk space and that this folder can be written to:\n${backupDir}`,
+            { cause: e },
+        );
+    }
 }
 
 // Version 1. Databases from before versions were counted can be in any earlier shape,
@@ -93,11 +109,7 @@ function baseline(db: Database) {
     addColumn('Tournaments', 'structure_id', 'INTEGER');
     addColumn('Tournaments', 'structure_name', 'TEXT');
 
-    // Saved states used to include email addresses, which would end up in every backup
-    // and outlive a deleted player.
-    editStates(db, 'all', (state) => {
-        for (const player of statePlayers(state)) delete player.email;
-    });
+    removeEmails(db);
 
     // Deleting a structure used to leave references to it behind.
     db.exec('UPDATE Tournaments SET structure_id = NULL WHERE structure_id NOT IN (SELECT id FROM Structures)');
