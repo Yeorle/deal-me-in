@@ -217,7 +217,7 @@ Non-route components: `TournamentCreator` (modal: structure, players, tables,
 auto-balance/merge/final-table toggles, entry fee, prize distribution),
 `ManagePlayersPanel` (seating grid with drag-and-drop of unassigned players onto
 seats, bust/un-bust), `FinalizeStandingsModal` (survivor ordering + results
-confirmation), `SeatMovePopup`, `ConfirmationModal`.
+confirmation), `SeatMovePopup`. The shared parts they are built from are in `src/ui/`.
 
 State pattern used by live views (`ControlPanel`, `ProjectorView`): fetch the snapshot
 once on mount, subscribe to `onTournamentState`, project the snapshot into a local

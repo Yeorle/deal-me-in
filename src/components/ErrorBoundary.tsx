@@ -1,5 +1,6 @@
 import React from 'react';
 import { useSettings } from '../i18n/useSettings';
+import Button from '../ui/Button';
 
 // Leave the page that failed, or it would fail again. The projector and the structure
 // editor have only one page.
@@ -17,13 +18,9 @@ const CrashedScreen: React.FC = () => {
         >
             <h1 className="text-lg font-semibold">{t('crash.title')}</h1>
             <p className="max-w-md text-sm text-ink-soft">{t('crash.message')}</p>
-            <button
-                type="button"
-                onClick={reload}
-                className="px-4 py-2 rounded text-sm font-medium bg-accent text-white hover:bg-accent-600 transition-colors"
-            >
+            <Button variant="primary" onClick={reload}>
                 {t('crash.reload')}
-            </button>
+            </Button>
         </div>
     );
 };

@@ -3,7 +3,7 @@ import { Level, Player, Prize, Table, TournamentState, RunningTournament } from 
 import TournamentCreator from './TournamentCreator';
 import ManagePlayersPanel from './ManagePlayersPanel';
 import FinalizeStandingsModal from './FinalizeStandingsModal';
-import ErrorBanner from './ErrorBanner';
+import ErrorBanner from '../ui/ErrorBanner';
 import { useAction } from '../hooks/useAction';
 import { formatEuropeanDateTime, formatDuration, formatClock, formatCurrencyWith } from '../utils/format';
 import { placeLabel } from '../utils/place';
@@ -424,14 +424,14 @@ const ControlPanel: React.FC = () => {
                 />
             )}
 
-            <FinalizeStandingsModal
-                isOpen={isFinalizeOpen}
-                onClose={() => setIsFinalizeOpen(false)}
-                onFinalized={() => {
-                    setIsFinalizeOpen(false);
-                    void loadRunningTournaments();
-                }}
-            />
+            {isFinalizeOpen && (
+                <FinalizeStandingsModal
+                    onClose={() => {
+                        setIsFinalizeOpen(false);
+                        void loadRunningTournaments();
+                    }}
+                />
+            )}
         </div>
     );
 };

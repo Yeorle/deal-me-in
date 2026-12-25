@@ -1,29 +1,9 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AccentName, AppSettings, CurrencyCode, Language, ProjectorTheme } from '../../shared/types';
 import { translate } from './translations';
 import { applyAccent } from './accents';
 import { SettingsContext, SettingsContextValue } from './context';
-
-const DEFAULT_PROJECTOR_THEME: ProjectorTheme = {
-    backgroundType: 'color',
-    backgroundColor: '#f5f5f5', // matches bg-surface-sunken
-    backgroundImage: null,
-    textColor: '#1a1a1a', // matches text-ink
-    logoPath: null,
-    textShadow: false,
-    textShadowColor: '#000000',
-    textShadowBlur: 8,
-    textOutline: false,
-    textOutlineColor: '#000000',
-    textOutlineWidth: 2,
-};
-
-const DEFAULTS: AppSettings = {
-    language: 'en',
-    accentColor: 'moss',
-    currency: 'EUR',
-    projector: DEFAULT_PROJECTOR_THEME,
-};
+import { DEFAULT_PROJECTOR_THEME, DEFAULT_SETTINGS } from './defaults';
 
 const ALLOWED_LANGUAGES: Language[] = ['en', 'fr'];
 const ALLOWED_ACCENTS: AccentName[] = ['moss', 'slate', 'terracotta', 'plum', 'charcoal'];
@@ -77,13 +57,13 @@ function parseProjectorTheme(raw: string | undefined): ProjectorTheme {
 function parseSettings(raw: Record<string, string>): AppSettings {
     const language = ALLOWED_LANGUAGES.includes(raw.language as Language)
         ? (raw.language as Language)
-        : DEFAULTS.language;
+        : DEFAULT_SETTINGS.language;
     const accentColor = ALLOWED_ACCENTS.includes(raw.accentColor as AccentName)
         ? (raw.accentColor as AccentName)
-        : DEFAULTS.accentColor;
+        : DEFAULT_SETTINGS.accentColor;
     const currency = ALLOWED_CURRENCIES.includes(raw.currency as CurrencyCode)
         ? (raw.currency as CurrencyCode)
-        : DEFAULTS.currency;
+        : DEFAULT_SETTINGS.currency;
     const projector = parseProjectorTheme(raw.projectorTheme);
     return { language, accentColor, currency, projector };
 }
@@ -102,68 +82,62 @@ function buildFormatCurrency(language: Language, currency: CurrencyCode) {
 }
 
 export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-    const [settings, setSettings] = useState<AppSettings>(DEFAULTS);
+    const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
+    // The newest settings, also between two renders: two quick changes to the projector
+    // must not undo each other. Null until they have loaded.
+    const latest = useRef<AppSettings | null>(null);
+
+    const show = useCallback((next: AppSettings) => {
+        latest.current = next;
+        setSettings(next);
+        applyAccent(next.accentColor);
+        document.documentElement.lang = next.language;
+    }, []);
 
     useEffect(() => {
-        let cancelled = false;
-        // A settings-update broadcast (e.g. from a backup import) can arrive
-        // before the initial fetch resolves; the newer broadcast must win.
-        let receivedBroadcast = false;
+        let isMounted = true;
         window.api
             .getSettings()
             .then((raw) => {
-                if (cancelled || receivedBroadcast) return;
-                const next = parseSettings(raw);
-                setSettings(next);
-                applyAccent(next.accentColor);
-                document.documentElement.lang = next.language;
+                if (isMounted && !latest.current) show(parseSettings(raw));
             })
-            .catch((e) => {
-                // Stay on defaults rather than leaving an unhandled rejection (the
-                // accent would never be applied either).
-                console.error('Failed to load settings', e);
-            });
-
-        const unsub = window.api.onSettingsUpdate((raw) => {
-            receivedBroadcast = true;
-            const next = parseSettings(raw);
-            setSettings(next);
-            applyAccent(next.accentColor);
-            document.documentElement.lang = next.language;
-        });
-
+            .catch((e) => console.error('Failed to load settings', e));
+        const unsubscribe = window.api.onSettingsUpdate((raw) => show(parseSettings(raw)));
         return () => {
-            cancelled = true;
-            unsub();
+            isMounted = false;
+            unsubscribe();
         };
-    }, []);
+    }, [show]);
 
-    const value = useMemo<SettingsContextValue>(() => {
-        const formatter = buildFormatCurrency(settings.language, settings.currency);
-        return {
+    const updateProjectorTheme = useCallback(
+        async (patch: Partial<ProjectorTheme>) => {
+            const before = latest.current;
+            // The defaults on the screen would replace the operator's own design.
+            if (!before) throw new Error('The settings have not been loaded');
+            const projector = { ...before.projector, ...patch };
+            show({ ...before, projector }); // at once: saving is slower than a slider
+            try {
+                await window.api.setSetting('projectorTheme', JSON.stringify(projector));
+            } catch (e) {
+                if (latest.current?.projector === projector) show(before);
+                throw e;
+            }
+        },
+        [show],
+    );
+
+    const value = useMemo<SettingsContextValue>(
+        () => ({
             ...settings,
             t: (key, vars) => translate(settings.language, key, vars),
-            formatCurrency: formatter,
-            setLanguage: async (language) => {
-                await window.api.setSetting('language', language);
-            },
-            setAccentColor: async (accent) => {
-                await window.api.setSetting('accentColor', accent);
-            },
-            setCurrency: async (currency) => {
-                await window.api.setSetting('currency', currency);
-            },
-            setProjectorTheme: async (theme) => {
-                // Optimistic local update: the DB write + `settings-update`
-                // broadcast round-trip is slower than two consecutive user
-                // interactions, and without this the second interaction would
-                // spread a stale `projector` object and silently revert the
-                // first change (e.g. toggle shadow, then quickly outline).
-                setSettings((prev) => ({ ...prev, projector: theme }));
-                await window.api.setSetting('projectorTheme', JSON.stringify(theme));
-            },
-        };
-    }, [settings]);
+            formatCurrency: buildFormatCurrency(settings.language, settings.currency),
+            setLanguage: (language) => window.api.setSetting('language', language),
+            setAccentColor: (accent) => window.api.setSetting('accentColor', accent),
+            setCurrency: (currency) => window.api.setSetting('currency', currency),
+            updateProjectorTheme,
+        }),
+        [settings, updateProjectorTheme],
+    );
 
     return <SettingsContext.Provider value={value}>{children}</SettingsContext.Provider>;
 };

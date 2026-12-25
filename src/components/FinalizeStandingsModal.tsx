@@ -1,331 +1,244 @@
 import React, { useEffect, useState } from 'react';
-import { Prize, StandingRow } from '../../shared/types';
+import type { StandingRow, TournamentState } from '../../shared/types';
+import { useAction } from '../hooks/useAction';
 import { useSettings } from '../i18n/useSettings';
-import { formatDuration, formatCurrencyWith } from '../utils/format';
+import Avatar from '../ui/Avatar';
+import Button from '../ui/Button';
+import ConfirmationModal from '../ui/ConfirmationModal';
+import Earnings from '../ui/Earnings';
+import ErrorBanner from '../ui/ErrorBanner';
+import Modal from '../ui/Modal';
+import Table from '../ui/Table';
+import { formatCurrencyWith, formatDuration } from '../utils/format';
 import { placeLabel } from '../utils/place';
-import { mediaUrl } from '../utils/media';
-import { defaultAvatar } from '../utils/avatar';
-import ConfirmationModal from './ConfirmationModal';
-import ErrorBanner from './ErrorBanner';
 
-interface FinalizeStandingsModalProps {
-    isOpen: boolean;
-    onClose: () => void;
-    // Called after the tournament has been archived (with or without results).
-    onFinalized: () => void;
+interface Standings {
+    // Both best place first. The operator can change either order.
+    survivors: StandingRow[];
+    eliminated: StandingRow[];
+    state: TournamentState;
 }
 
-const FinalizeStandingsModal: React.FC<FinalizeStandingsModalProps> = ({ isOpen, onClose, onFinalized }) => {
-    const { t, language, currency: settingsCurrency } = useSettings();
-    const [survivors, setSurvivors] = useState<StandingRow[]>([]);
-    const [eliminated, setEliminated] = useState<StandingRow[]>([]);
-    const [prizes, setPrizes] = useState<Prize[]>([]);
-    const [entryFee, setEntryFee] = useState(0);
-    // The tournament's currency snapshot — displayed money must not follow
-    // the live settings currency.
-    const [currency, setCurrency] = useState<string | null>(null);
+async function loadStandings(): Promise<Standings> {
+    const [rows, state] = await Promise.all([window.api.getStandings(), window.api.getTournamentState()]);
+    const sorted = rows.toSorted((a, b) => a.place - b.place);
+    return {
+        survivors: sorted.filter((row) => row.isSurvivor),
+        eliminated: sorted.filter((row) => !row.isSurvivor),
+        state,
+    };
+}
+
+function swap<T>(items: T[], i: number, j: number): T[] {
+    const next = [...items];
+    [next[i], next[j]] = [next[j], next[i]];
+    return next;
+}
+
+// Render it only while it is open: it loads the standings when it appears.
+const FinalizeStandingsModal: React.FC<{ onClose: () => void }> = ({ onClose }) => {
+    const { t } = useSettings();
+    const { error, run } = useAction('finalize.saveFailed');
+    // Without the standings nothing can be saved: nobody would have confirmed the order.
+    const [standings, setStandings] = useState<Standings | null>(null);
+    const [loadFailed, setLoadFailed] = useState(false);
     const [isSaving, setIsSaving] = useState(false);
-    const [isLoading, setIsLoading] = useState(false);
     const [isConfirmingSkip, setIsConfirmingSkip] = useState(false);
-    // Saving without the loaded standings would record an order nobody confirmed.
-    const [isLoaded, setIsLoaded] = useState(false);
-    const [error, setError] = useState<'finalize.loadFailed' | 'finalize.saveFailed' | null>(null);
 
+    // The clock stops while this is open, or the playing times on the screen would not be
+    // the ones that are saved. It goes on after a cancel; otherwise there is nothing left
+    // to start.
     useEffect(() => {
-        if (!isOpen) return;
-        let cancelled = false;
-        // The clock keeps ticking while the operator reorders survivors, so
-        // the displayed playtimes (and the survivor set, with multiple control
-        // windows open) would drift from what finalize actually records. Pause
-        // it while the modal is open and restore it on cancel — finalize/stop
-        // leave the clock stopped anyway, in which case the resume is a no-op.
+        let isOpen = true;
         let wasRunning = false;
-        const load = async () => {
-            const [rows, state] = await Promise.all([window.api.getStandings(), window.api.getTournamentState()]);
-            if (cancelled) return;
-            setSurvivors(rows.filter((r) => r.isSurvivor).sort((a, b) => a.place - b.place));
-            setEliminated(rows.filter((r) => !r.isSurvivor).sort((a, b) => a.place - b.place));
-            setPrizes(state.prizes || []);
-            setEntryFee(state.entryFee || 0);
-            setCurrency(state.currency ?? null);
-        };
         const open = async () => {
-            // Discard the previous tournament's standings/prizes immediately.
-            // The modal stays mounted while closed, so without this a reopen
-            // (after finalizing a previous tournament) would briefly render —
-            // and let the operator act on — stale players and money.
-            setSurvivors([]);
-            setEliminated([]);
-            setIsConfirmingSkip(false);
-            setIsLoaded(false);
-            setError(null);
-            setPrizes([]);
-            setEntryFee(0);
-            setCurrency(null);
-            setIsLoading(true);
-            try {
-                const state = await window.api.getTournamentState();
-                if (cancelled) return;
-                wasRunning = state.isActive && !state.isPaused;
-                if (wasRunning) await window.api.pauseTimer();
-            } catch (e) {
-                console.error('Failed to fetch tournament state', e);
-            }
-            try {
-                await load();
-                if (!cancelled) setIsLoaded(true);
-            } catch (e) {
-                console.error('Failed to load standings', e);
-                if (!cancelled) setError('finalize.loadFailed');
-            } finally {
-                if (!cancelled) setIsLoading(false);
-            }
+            const state = await window.api.getTournamentState();
+            if (!isOpen) return;
+            wasRunning = state.isActive && !state.isPaused;
+            if (wasRunning) await window.api.pauseTimer();
+            const loaded = await loadStandings();
+            if (isOpen) setStandings(loaded);
         };
-        void open();
+        open().catch((e) => {
+            console.error('Failed to load standings', e);
+            if (isOpen) setLoadFailed(true);
+        });
         return () => {
-            cancelled = true;
-            if (wasRunning) {
-                window.api.startTimer().catch((e) => console.error('Failed to resume the clock', e));
-            }
+            isOpen = false;
+            if (wasRunning) window.api.startTimer().catch((e) => console.error('Failed to resume the clock', e));
         };
-    }, [isOpen]);
+    }, []);
 
-    if (!isOpen) return null;
-
-    const prizeForPlace = (place: number) => prizes.find((p) => p.place === place)?.amount ?? 0;
-
-    const move = (rows: StandingRow[], setRows: (rows: StandingRow[]) => void, index: number, dir: -1 | 1) => {
-        // No reordering while finalize is in flight — the order was already
-        // serialized into the IPC call, and moving rows now would desync the
-        // UI from what was actually saved if the finalize later fails.
-        if (isSaving) return;
-        const target = index + dir;
-        if (target < 0 || target >= rows.length) return;
-        const next = [...rows];
-        [next[index], next[target]] = [next[target], next[index]];
-        setRows(next);
-    };
-
-    const handleConfirm = async () => {
-        if (isSaving || !isLoaded) return;
+    const archive = async (action: () => Promise<unknown>) => {
         setIsSaving(true);
-        setError(null);
-        try {
-            await window.api.finalizeTournament(
-                survivors.map((s) => s.playerId),
-                eliminated.map((s) => s.playerId),
-            );
-            onFinalized();
-        } catch (e) {
-            console.error('Failed to finalize tournament', e);
-            setError('finalize.saveFailed');
-        } finally {
-            setIsSaving(false);
-        }
+        const isArchived = await run(action);
+        setIsSaving(false);
+        if (isArchived) onClose();
     };
 
-    const handleSkip = async () => {
-        if (isSaving || isLoading) return;
-        setIsSaving(true);
-        setError(null);
-        try {
-            // Await the archive so onFinalized's re-query of running
-            // tournaments can't race it.
-            await window.api.stopTournament();
-            onFinalized();
-        } catch (e) {
-            console.error('Failed to stop tournament', e);
-            setError('finalize.saveFailed');
-        } finally {
-            setIsSaving(false);
-        }
-    };
-
-    const earningsClass = (earnings: number) =>
-        earnings > 0 ? 'text-accent' : earnings < 0 ? 'text-danger' : 'text-ink-muted';
-
-    const renderRow = (
-        row: StandingRow,
-        place: number,
-        index: number,
-        rows: StandingRow[],
-        setRows: (rows: StandingRow[]) => void,
-    ) => {
-        const prize = prizeForPlace(place);
-        const earnings = prize - entryFee;
-        return (
-            <tr key={row.playerId} className="border-t border-line">
-                <td className="px-4 py-2.5 tabular text-ink-muted w-16">{placeLabel(place, t)}</td>
-                <td className="px-4 py-2.5">
-                    <div className="flex items-center gap-2.5">
-                        <img
-                            src={row.photoPath ? mediaUrl(row.photoPath) : defaultAvatar}
-                            onError={(e) => {
-                                (e.target as HTMLImageElement).src = defaultAvatar;
-                            }}
-                            alt={row.name}
-                            className="w-7 h-7 rounded-full object-cover border border-line"
-                        />
-                        <span className="text-ink font-medium">{row.name}</span>
-                    </div>
-                </td>
-                <td className="px-4 py-2.5 tabular text-ink-soft">{formatDuration(row.playtimeSec)}</td>
-                <td className="px-4 py-2.5 tabular text-ink-soft text-right">
-                    {formatCurrencyWith(prize, currency ?? settingsCurrency, language)}
-                </td>
-                <td className={`px-4 py-2.5 tabular text-right font-medium ${earningsClass(earnings)}`}>
-                    {formatCurrencyWith(earnings, currency ?? settingsCurrency, language)}
-                </td>
-                <td className="px-3 py-2.5 w-20 text-right">
-                    <div className="inline-flex gap-1">
-                        <button
-                            type="button"
-                            onClick={() => move(rows, setRows, index, -1)}
-                            disabled={isSaving || index === 0}
-                            title={t('finalize.moveUp')}
-                            aria-label={`${t('finalize.moveUp')}: ${row.name}`}
-                            className="px-1.5 py-0.5 rounded border border-line text-ink-muted hover:text-ink hover:bg-surface-sunken disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-                        >
-                            ↑
-                        </button>
-                        <button
-                            type="button"
-                            onClick={() => move(rows, setRows, index, 1)}
-                            disabled={isSaving || index === rows.length - 1}
-                            title={t('finalize.moveDown')}
-                            aria-label={`${t('finalize.moveDown')}: ${row.name}`}
-                            className="px-1.5 py-0.5 rounded border border-line text-ink-muted hover:text-ink hover:bg-surface-sunken disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-                        >
-                            ↓
-                        </button>
-                    </div>
-                </td>
-            </tr>
+    const handleSave = ({ survivors, eliminated }: Standings) =>
+        archive(() =>
+            window.api.finalizeTournament(
+                survivors.map((row) => row.playerId),
+                eliminated.map((row) => row.playerId),
+            ),
         );
-    };
 
     return (
-        <div className="fixed inset-0 bg-ink/30 flex items-center justify-center z-50 p-4">
-            <div className="bg-surface rounded border border-line w-full max-w-3xl h-[90vh] flex flex-col">
-                <div className="px-6 py-5 border-b border-line">
-                    <h2 className="text-base font-semibold text-ink">{t('finalize.title')}</h2>
-                    <p className="text-sm text-ink-muted mt-1">{t('finalize.subtitle')}</p>
-                </div>
+        <>
+            <Modal
+                title={t('finalize.title')}
+                subtitle={t('finalize.subtitle')}
+                size="lg"
+                onClose={isSaving ? undefined : onClose}
+                footer={
+                    <>
+                        <Button
+                            variant="danger"
+                            className="mr-auto"
+                            onClick={() => setIsConfirmingSkip(true)}
+                            disabled={isSaving}
+                        >
+                            {t('finalize.skip')}
+                        </Button>
+                        <Button variant="quiet" onClick={onClose} disabled={isSaving}>
+                            {t('common.cancel')}
+                        </Button>
+                        <Button
+                            variant="primary"
+                            onClick={() => standings && handleSave(standings)}
+                            disabled={isSaving || !standings}
+                        >
+                            {t(isSaving ? 'finalize.saving' : 'finalize.confirm')}
+                        </Button>
+                    </>
+                }
+            >
+                <ErrorBanner message={loadFailed ? t('finalize.loadFailed') : error} />
+                {!standings && !loadFailed && <p className="text-sm text-ink-muted">{t('common.loading')}</p>}
+                {standings && (
+                    <div className="space-y-6">
+                        <StandingsTable
+                            title={t('finalize.stillIn')}
+                            hint={t('finalize.reorderHint')}
+                            rows={standings.survivors}
+                            firstPlace={1}
+                            state={standings.state}
+                            disabled={isSaving}
+                            onReorder={(survivors) => setStandings({ ...standings, survivors })}
+                        />
+                        <StandingsTable
+                            title={t('finalize.eliminated')}
+                            hint={t('finalize.eliminatedHint')}
+                            rows={standings.eliminated}
+                            firstPlace={standings.survivors.length + 1}
+                            state={standings.state}
+                            disabled={isSaving}
+                            onReorder={(eliminated) => setStandings({ ...standings, eliminated })}
+                        />
+                    </div>
+                )}
+            </Modal>
+            {isConfirmingSkip && (
+                <ConfirmationModal
+                    onClose={() => setIsConfirmingSkip(false)}
+                    onConfirm={() => {
+                        setIsConfirmingSkip(false);
+                        void archive(() => window.api.stopTournament());
+                    }}
+                    title={t('finalize.skipTitle')}
+                    message={t('finalize.skipMessage')}
+                    confirmButtonText={t('finalize.skip')}
+                    isDestructive
+                />
+            )}
+        </>
+    );
+};
 
-                <div className="flex-1 overflow-y-auto px-6 py-5 space-y-6">
-                    <ErrorBanner message={error && t(error)} />
-                    {survivors.length > 0 && (
-                        <div>
-                            <div className="flex items-center justify-between mb-2">
-                                <h3 className="text-micro uppercase text-ink-muted">{t('finalize.stillIn')}</h3>
-                            </div>
-                            <p className="text-xs text-ink-muted mb-3">{t('finalize.reorderHint')}</p>
-                            <div className="bg-surface-raised border border-line rounded overflow-hidden">
-                                <table className="w-full text-sm">
-                                    <thead className="text-micro uppercase text-ink-muted">
-                                        <tr>
-                                            <th className="px-4 py-2 text-left font-medium">
-                                                {t('finalize.colPlace')}
-                                            </th>
-                                            <th className="px-4 py-2 text-left font-medium">
-                                                {t('finalize.colPlayer')}
-                                            </th>
-                                            <th className="px-4 py-2 text-left font-medium">
-                                                {t('finalize.colPlaytime')}
-                                            </th>
-                                            <th className="px-4 py-2 text-right font-medium">
-                                                {t('finalize.colPrize')}
-                                            </th>
-                                            <th className="px-4 py-2 text-right font-medium">
-                                                {t('finalize.colEarnings')}
-                                            </th>
-                                            <th className="px-3 py-2"></th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {survivors.map((row, i) => renderRow(row, i + 1, i, survivors, setSurvivors))}
-                                    </tbody>
-                                </table>
-                            </div>
-                        </div>
-                    )}
+interface StandingsTableProps {
+    title: string;
+    hint: string;
+    rows: StandingRow[];
+    firstPlace: number;
+    state: TournamentState;
+    disabled: boolean;
+    onReorder: (rows: StandingRow[]) => void;
+}
 
-                    {eliminated.length > 0 && (
-                        <div>
-                            <h3 className="text-micro uppercase text-ink-muted mb-2">{t('finalize.eliminated')}</h3>
-                            <p className="text-xs text-ink-muted mb-3">{t('finalize.eliminatedHint')}</p>
-                            <div className="bg-surface-raised border border-line rounded overflow-hidden">
-                                <table className="w-full text-sm">
-                                    <thead className="text-micro uppercase text-ink-muted">
-                                        <tr>
-                                            <th className="px-4 py-2 text-left font-medium">
-                                                {t('finalize.colPlace')}
-                                            </th>
-                                            <th className="px-4 py-2 text-left font-medium">
-                                                {t('finalize.colPlayer')}
-                                            </th>
-                                            <th className="px-4 py-2 text-left font-medium">
-                                                {t('finalize.colPlaytime')}
-                                            </th>
-                                            <th className="px-4 py-2 text-right font-medium">
-                                                {t('finalize.colPrize')}
-                                            </th>
-                                            <th className="px-4 py-2 text-right font-medium">
-                                                {t('finalize.colEarnings')}
-                                            </th>
-                                            <th className="px-3 py-2"></th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {eliminated.map((row, i) =>
-                                            renderRow(row, survivors.length + i + 1, i, eliminated, setEliminated),
-                                        )}
-                                    </tbody>
-                                </table>
-                            </div>
-                        </div>
-                    )}
-                </div>
+const StandingsTable: React.FC<StandingsTableProps> = ({
+    title,
+    hint,
+    rows,
+    firstPlace,
+    state,
+    disabled,
+    onReorder,
+}) => {
+    const { t, language, currency: settingsCurrency } = useSettings();
+    if (rows.length === 0) return null;
+    const currency = state.currency ?? settingsCurrency;
 
-                <div className="px-6 py-4 border-t border-line flex justify-end items-center gap-3">
-                    <button
-                        onClick={() => setIsConfirmingSkip(true)}
-                        disabled={isSaving || isLoading}
-                        className="px-4 py-2 rounded text-sm font-medium bg-surface border border-line text-danger hover:bg-danger-soft transition-colors disabled:opacity-50 mr-auto"
-                    >
-                        {t('finalize.skip')}
-                    </button>
-                    {isLoading && <span className="text-xs text-ink-muted mr-2">{t('common.loading')}</span>}
-                    <button
-                        onClick={onClose}
-                        disabled={isSaving}
-                        className="px-4 py-2 rounded text-sm font-medium text-ink-muted hover:text-ink transition-colors"
-                    >
-                        {t('common.cancel')}
-                    </button>
-                    <button
-                        onClick={handleConfirm}
-                        disabled={isSaving || !isLoaded}
-                        className="px-5 py-2 rounded text-sm font-medium bg-accent text-white hover:bg-accent-600 transition-colors disabled:opacity-50"
-                    >
-                        {isSaving ? t('finalize.saving') : t('finalize.confirm')}
-                    </button>
-                </div>
-            </div>
-
-            <ConfirmationModal
-                isOpen={isConfirmingSkip}
-                onClose={() => setIsConfirmingSkip(false)}
-                onConfirm={() => {
-                    setIsConfirmingSkip(false);
-                    void handleSkip();
-                }}
-                title={t('finalize.skipTitle')}
-                message={t('finalize.skipMessage')}
-                confirmButtonText={t('finalize.skip')}
-                isDestructive={true}
-            />
-        </div>
+    return (
+        <section>
+            <h3 className="mb-2 text-micro uppercase text-ink-muted">{title}</h3>
+            <p className="mb-3 text-xs text-ink-muted">{hint}</p>
+            <Table
+                columns={[
+                    { label: t('finalize.colPlace'), className: 'w-16' },
+                    { label: t('finalize.colPlayer') },
+                    { label: t('finalize.colPlaytime') },
+                    { label: t('finalize.colPrize'), align: 'right' },
+                    { label: t('finalize.colEarnings'), align: 'right' },
+                    { label: t('finalize.colOrder'), align: 'right', className: 'w-24' },
+                ]}
+            >
+                {rows.map((row, i) => {
+                    const place = firstPlace + i;
+                    const prize = state.prizes.find((p) => p.place === place)?.amount ?? 0;
+                    return (
+                        <tr key={row.playerId}>
+                            <td className="text-ink-muted tabular">{placeLabel(place, t)}</td>
+                            <td>
+                                <div className="flex items-center gap-2.5 font-medium">
+                                    <Avatar photoPath={row.photoPath} className="h-7 w-7" />
+                                    {row.name}
+                                </div>
+                            </td>
+                            <td className="text-ink-soft tabular">{formatDuration(row.playtimeSec)}</td>
+                            <td className="text-right text-ink-soft tabular">
+                                {formatCurrencyWith(prize, currency, language)}
+                            </td>
+                            <td className="text-right">
+                                <Earnings amount={prize - (state.entryFee ?? 0)} currency={currency} />
+                            </td>
+                            <td className="whitespace-nowrap text-right">
+                                <Button
+                                    size="sm"
+                                    variant="quiet"
+                                    aria-label={`${t('common.moveUp')}: ${row.name}`}
+                                    title={t('common.moveUp')}
+                                    disabled={disabled || i === 0}
+                                    onClick={() => onReorder(swap(rows, i, i - 1))}
+                                >
+                                    ↑
+                                </Button>
+                                <Button
+                                    size="sm"
+                                    variant="quiet"
+                                    aria-label={`${t('common.moveDown')}: ${row.name}`}
+                                    title={t('common.moveDown')}
+                                    disabled={disabled || i === rows.length - 1}
+                                    onClick={() => onReorder(swap(rows, i, i + 1))}
+                                >
+                                    ↓
+                                </Button>
+                            </td>
+                        </tr>
+                    );
+                })}
+            </Table>
+        </section>
     );
 };
 

@@ -1,0 +1,60 @@
+import React, { useId, useLayoutEffect, useRef } from 'react';
+
+const WIDTHS = { sm: 'max-w-sm', md: 'max-w-2xl', lg: 'max-w-3xl' };
+
+interface ModalProps {
+    title: string;
+    subtitle?: string;
+    // Also called for Escape. Leave out while the dialog must stay, such as during a save.
+    onClose?: () => void;
+    size?: keyof typeof WIDTHS;
+    footer: React.ReactNode;
+    children: React.ReactNode;
+}
+
+// Every dialog of the app. Render it only while it is open.
+//
+// The browser's own modal dialog keeps the keyboard inside and everything behind it out of
+// reach, and gives the focus back afterwards. An element with data-autofocus gets the focus
+// first; otherwise the dialog itself does, so a key pressed too often confirms nothing.
+const Modal: React.FC<ModalProps> = ({ title, subtitle, onClose, size = 'sm', footer, children }) => {
+    const titleId = useId();
+    const ref = useRef<HTMLDialogElement>(null);
+
+    useLayoutEffect(() => {
+        const dialog = ref.current!;
+        dialog.showModal();
+        (dialog.querySelector<HTMLElement>('[data-autofocus]') ?? dialog).focus();
+        return () => dialog.close();
+    }, []);
+
+    const handleKeyDown = (e: React.KeyboardEvent) => {
+        e.stopPropagation(); // a dialog on top of another one: only close the top one
+        if (e.key === 'Escape') onClose?.();
+    };
+
+    return (
+        <dialog
+            ref={ref}
+            aria-labelledby={titleId}
+            tabIndex={-1}
+            onKeyDown={handleKeyDown}
+            // The browser would close it on Escape without asking.
+            {...{ closedby: 'none' }}
+            className={`m-auto w-[calc(100%-2rem)] ${WIDTHS[size]} max-h-[90vh] rounded border border-line bg-surface p-0 text-left text-ink outline-none backdrop:bg-ink/30`}
+        >
+            <div className="flex max-h-[90vh] flex-col">
+                <div className="px-6 pt-5 pb-4">
+                    <h2 id={titleId} className="text-base font-semibold">
+                        {title}
+                    </h2>
+                    {subtitle && <p className="mt-1 text-sm text-ink-muted">{subtitle}</p>}
+                </div>
+                <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-5">{children}</div>
+                <div className="flex items-center justify-end gap-2 border-t border-line px-6 py-4">{footer}</div>
+            </div>
+        </dialog>
+    );
+};
+
+export default Modal;

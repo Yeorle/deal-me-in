@@ -8,7 +8,8 @@ export interface SettingsContextValue extends AppSettings {
     setLanguage: (language: Language) => Promise<void>;
     setAccentColor: (accent: AccentName) => Promise<void>;
     setCurrency: (currency: CurrencyCode) => Promise<void>;
-    setProjectorTheme: (theme: ProjectorTheme) => Promise<void>;
+    // Changes part of the design. It shows at once and is undone if it cannot be saved.
+    updateProjectorTheme: (patch: Partial<ProjectorTheme>) => Promise<void>;
 }
 
 export const SettingsContext = createContext<SettingsContextValue | null>(null);

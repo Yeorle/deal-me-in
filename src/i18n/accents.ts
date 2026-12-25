@@ -9,14 +9,16 @@ export interface AccentPalette {
     700: string;
 }
 
+// 500 is used for buttons with white text and for text on the page background. Both must be
+// easy to read (tests/utils.test.ts).
 export const accentPalettes: Record<AccentName, AccentPalette> = {
     moss: {
         50: '#f3f5ec',
         100: '#e6ead4',
         200: '#cdd4a9',
-        500: '#7e8c54',
-        600: '#6e7c47',
-        700: '#5a6539',
+        500: '#667441',
+        600: '#5a6539',
+        700: '#4a5430',
     },
     slate: {
         50: '#eef2f6',
@@ -30,8 +32,8 @@ export const accentPalettes: Record<AccentName, AccentPalette> = {
         50: '#fbf2ee',
         100: '#f5d9c8',
         200: '#ecbb9f',
-        500: '#b66a40',
-        600: '#9c5732',
+        500: '#a45a33',
+        600: '#8a4b29',
         700: '#7a4321',
     },
     plum: {
