@@ -32,7 +32,7 @@ A *structure* is the schedule of blind levels your tournament follows. Go to **S
 - Click **Add Level** to add a blind level. Each level has a small blind, big blind, ante, and a **duration in minutes**. New levels pre-fill by doubling the previous blinds — adjust as needed.
 - Click **Add Break** to insert a break (used by the projector's "next break" countdown).
 - **Drag the ☰ handle** on any row to reorder levels and breaks.
-- **Save & Close** when done.
+- **Save & Close** when done. If you close the window or open another structure with unsaved changes, the app asks first.
 
 > The app ships with two sample structures ("Standard Turbo" and "Deep Stack").
 

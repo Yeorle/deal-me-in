@@ -150,6 +150,9 @@ function broadcastToAllWindows(channel: string, payload?: unknown) {
 // be persisted by the next broadcast — freeze input until the reload swaps
 // in a fresh renderer.
 function freezeAndReloadAllWindows() {
+  // An open editor shows a structure of the replaced data, and would ask about its
+  // unsaved changes instead of reloading.
+  if (structureEditorWin && !structureEditorWin.isDestroyed()) structureEditorWin.destroy()
   for (const w of BrowserWindow.getAllWindows()) {
     if (!w.isDestroyed()) w.setEnabled(false)
   }
@@ -681,16 +684,10 @@ app.whenReady().then(() => {
     // route is rendered inside the main window).
     const hash = id ? `/structure-editor?id=${id}&window=1` : '/structure-editor?window=1';
 
-    // Reuse the existing editor instead of opening duplicates. If a specific
-    // structure was requested, navigate the open window to it.
+    // Reuse the existing editor instead of opening duplicates. It decides itself what
+    // to do with unsaved changes before showing the requested (or a new) structure.
     if (structureEditorWin && !structureEditorWin.isDestroyed()) {
-      if (id) {
-        if (VITE_DEV_SERVER_URL) {
-          structureEditorWin.loadURL(`${VITE_DEV_SERVER_URL}#${hash}`)
-        } else {
-          structureEditorWin.loadFile(path.join(RENDERER_DIST, 'index.html'), { hash })
-        }
-      }
+      structureEditorWin.webContents.send('open-structure', id ?? null)
       if (structureEditorWin.isMinimized()) structureEditorWin.restore()
       structureEditorWin.focus()
       return

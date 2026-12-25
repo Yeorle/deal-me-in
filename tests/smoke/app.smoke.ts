@@ -19,6 +19,13 @@ let dataDir: string;
 let app: ElectronApplication | undefined;
 const problems: string[] = [];
 
+// Without a display, windows can start too small to click in.
+const resize = (urlPart: string) => app!.evaluate(({ BrowserWindow }, part) => {
+    const window = BrowserWindow.getAllWindows().find(w => w.webContents.getURL().includes(part))!;
+    window.setFullScreen(false);
+    window.setContentSize(1280, 900);
+}, urlPart);
+
 async function launch(): Promise<Page> {
     const args = process.env.SMOKE_APP ? [] : [root];
     if (process.platform === 'linux') {
@@ -36,8 +43,7 @@ async function launch(): Promise<Page> {
     page.setDefaultTimeout(10_000);
     page.on('pageerror', e => problems.push(`page error: ${e.message}`));
     page.on('console', m => { if (m.type() === 'error') problems.push(`console error: ${m.text()}`); });
-    // Without a display the window can start too small to click in.
-    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1280, 900));
+    await resize('index.html');
     await page.getByRole('heading', { name: 'Control Panel' }).waitFor();
     return page;
 }
@@ -58,7 +64,12 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
-    await app?.close();
+    // Not app.close(): a window with unsaved changes would stay open and ask.
+    if (app && app.process().exitCode === null) {
+        const exited = new Promise(resolve => app!.process().once('exit', resolve));
+        await app.evaluate(({ app }) => app.exit(0)).catch(() => { });
+        await exited;
+    }
     fs.rmSync(dataDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 });
 
@@ -118,11 +129,7 @@ test('a tournament can be created, played, resumed after a crash and saved', asy
 
     // The projector opens in its own window.
     const [projector] = await Promise.all([app!.waitForEvent('window'), button(page, 'PROJECTOR').click()]);
-    await app!.evaluate(({ BrowserWindow }) => {
-        const window = BrowserWindow.getAllWindows().find(w => w.webContents.getURL().includes('#/projector'))!;
-        window.setFullScreen(false);
-        window.setContentSize(1280, 720); // its text scales with the window
-    });
+    await resize('#/projector');
     await projector.getByText('Smoke Night').waitFor();
     await button(page, 'CLOSE PROJECTOR').click();
     await button(page, 'PROJECTOR').waitFor();
@@ -225,4 +232,56 @@ test('failures are shown, and a broken window recovers', async () => {
         BrowserWindow.getAllWindows()[0].webContents.executeJavaScript('document.body.innerText'),
         new Promise(resolve => setTimeout(resolve, 500, 'no answer')), // a dead page never replies
     ])), { timeout: 10_000 }).toContain('Bad Luck');
+});
+
+test('the structure editor never loses or overwrites work', async () => {
+    const page = await launch();
+    const names = () => page.evaluate(async () => (await window.api.getStructures()).map(s => s.name));
+    await page.getByRole('link', { name: 'Structure' }).click();
+
+    const [editor] = await Promise.all([app!.waitForEvent('window'), button(page, 'Edit').first().click()]);
+    const name = editor.getByPlaceholder('e.g. Weekly Turbo');
+    const question = editor.getByRole('dialog');
+    await expect.poll(() => name.inputValue()).toBe('Standard Turbo');
+    await resize('structure-editor');
+    editor.setDefaultTimeout(10_000);
+
+    // Asking for a new structure with unsaved changes: keep them, then discard them.
+    await name.fill('Changed');
+    await button(page, 'Create New Structure').click();
+    await question.getByRole('button', { name: 'Cancel' }).click();
+    expect(await name.inputValue()).toBe('Changed');
+    await button(page, 'Create New Structure').click();
+    await question.getByRole('button', { name: 'Discard changes' }).click();
+    await expect.poll(() => name.inputValue()).toBe('');
+
+    // The new structure is added; it used to replace the one that was open before.
+    await name.fill('Brand New');
+    await button(editor, 'Add Level').click();
+    await button(editor, 'Save').click();
+    await editor.getByText('Structure saved successfully!').waitFor();
+    expect(await names()).toEqual(['Standard Turbo', 'Deep Stack', 'Brand New']);
+
+    // Deleted meanwhile: saving says so, and saving again keeps it.
+    await page.evaluate(async () => window.api.deleteStructure((await window.api.getStructures())[2].id!));
+    await name.fill('Brand New 2');
+    await button(editor, 'Save').click();
+    await editor.getByText('was deleted in the meantime', { exact: false }).waitFor();
+    await button(editor, 'Save').click();
+    await editor.getByText('Structure saved successfully!').waitFor();
+    expect(await names()).toEqual(['Standard Turbo', 'Deep Stack', 'Brand New 2']);
+
+    // Closing the window with unsaved changes asks first.
+    const closeWindow = () => app!.evaluate(({ BrowserWindow }) =>
+        BrowserWindow.getAllWindows().find(w => w.webContents.getURL().includes('structure-editor'))?.close());
+    await name.fill('Half done');
+    await closeWindow();
+    await question.getByRole('button', { name: 'Cancel' }).click();
+    expect(await name.inputValue()).toBe('Half done');
+    await closeWindow();
+    const closed = editor.waitForEvent('close');
+    await question.getByRole('button', { name: 'Discard changes' }).click();
+    await closed;
+    expect(await names()).toEqual(['Standard Turbo', 'Deep Stack', 'Brand New 2']);
+    expect(problems).toEqual([]);
 });

@@ -215,8 +215,9 @@ declare global {
             // Refused while the player is in a running tournament (names returned).
             deletePlayer: (id: number) => Promise<{ deleted: boolean; runningTournaments: string[] }>;
             saveStructure: (structure: Structure) => Promise<{ lastInsertRowid: number | bigint }>;
-            getStructure: (id: number) => Promise<Structure>;
-            updateStructure: (structure: Structure) => Promise<void>;
+            getStructure: (id: number) => Promise<Structure | undefined>;
+            // `changes` is 0 when the structure no longer exists.
+            updateStructure: (structure: Structure) => Promise<{ changes: number }>;
             deleteStructure: (id: number) => Promise<void>;
             randomizeSeating: (playersPerTable?: number) => Promise<void>;
             bustPlayer: (playerId: number) => Promise<void>;
@@ -228,6 +229,8 @@ declare global {
             onProjectorOpen: (callback: (isOpen: boolean) => void) => () => void;
             getStructures: () => Promise<Structure[]>;
             openStructureEditor: (id?: number) => Promise<void>;
+            // Sent to an editor window that is already open; null means a new structure.
+            onOpenStructure: (callback: (id: number | null) => void) => () => void;
             createTournament: (config: { structureId: number; playerIds: number[]; tableCount: number; maxPlayersPerTable: number; name: string; autoBalance: boolean; autoMerge: boolean; shuffleFinalTable: boolean; prizes: Prize[]; entryFee: number }) => Promise<{ success: boolean }>;
             getTournamentState: () => Promise<TournamentState>;
             getStandings: () => Promise<StandingRow[]>;

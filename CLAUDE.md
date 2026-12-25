@@ -91,7 +91,7 @@ Three window types, all loading the same renderer bundle but routing via the URL
 
 - Main window — `/` (`ControlPanel`), `/players` (`PlayerManagement`), `/players/:id` (`PlayerProfile`), `/history` (`TournamentHistory`), `/history/:id` (`TournamentResultsView`), `/structure` (`StructureList`), `/settings` (`Settings`), `/projector-designer` (`ProjectorDesigner`)
 - Projector window — `#/projector` (`ProjectorView`), opened by `window:open-projector`, fullscreen, no sidebar. `chooseProjectorDisplay()` picks the display. All its sizes use the CSS variable `--u` (1% of the width, limited by the height), so nothing is cut off on any screen shape: do not add fixed pixel or `vw` sizes
-- Structure editor window — `#/structure-editor` or `#/structure-editor?id=<id>` (`StructureEditor`), opened by `window:open-structure-editor`
+- Structure editor window — `#/structure-editor` or `#/structure-editor?id=<id>` (`StructureEditor`), opened by `window:open-structure-editor`. When it is already open, main sends `open-structure` and the editor itself decides, asking about unsaved changes first. It blocks its own closing while there are any, so main must use `destroy()` to force it
 
 `AppContent` in `src/App.tsx` hides the sidebar when the route is the projector or structure editor so those windows render standalone.
 
