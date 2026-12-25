@@ -24,7 +24,7 @@ const StructureList: React.FC = () => {
         void fetchStructures();
         // The main process broadcasts after every structure mutation (saves
         // happen in the separate editor window), so no polling is needed.
-        const removeListener = window.ipcRenderer.on('structures-updated', () => void fetchStructures());
+        const removeListener = window.api.onStructuresUpdate(() => void fetchStructures());
         return () => removeListener();
     }, []);
 

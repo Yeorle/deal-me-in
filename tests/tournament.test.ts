@@ -1144,7 +1144,7 @@ describe('round-6 hardening', () => {
 
         const calls = vi.mocked(win.webContents.send).mock.calls;
         const last = calls[calls.length - 1];
-        expect(last[0]).toBe('timer-update');
+        expect(last[0]).toBe('onTournamentState');
 
         expect(last[1].id).toBe(21);
     });
@@ -1278,7 +1278,7 @@ describe('rules the operator relies on', () => {
                 timeLeftInLevel: 40,
                 currentLevelIndex: 0,
             });
-            expect(main.received('sound-cue')).toEqual([]);
+            expect(main.received('onSoundCue')).toEqual([]);
         });
     });
 
@@ -1416,14 +1416,14 @@ describe('rules the operator relies on', () => {
             });
             manager.bustPlayer(1); // nine left: final table
             const before = seating(manager);
-            const moves = main.received('seat-moves-notification').length;
+            const moves = main.received('onSeatMoves').length;
 
             manager.unbustPlayer(1);
             expect(manager.getState().tables).toHaveLength(2); // room to sit down
             expect(seating(manager)[0]).toEqual(before[0]);
             manager.bustPlayer(1);
             expect(seating(manager)).toEqual(before);
-            expect(main.received('seat-moves-notification')).toHaveLength(moves);
+            expect(main.received('onSeatMoves')).toHaveLength(moves);
 
             // If they really are back, the tables are evened out once they sit down.
             manager.unbustPlayer(1);
@@ -1440,20 +1440,20 @@ describe('rules the operator relies on', () => {
             });
             manager.bustPlayer(1); // a mistake: it was player 2
             const before = seating(manager);
-            const moves = main.received('seat-moves-notification').length;
+            const moves = main.received('onSeatMoves').length;
 
             manager.unbustPlayer(1);
             manager.bustPlayer(2);
             expect(seating(manager)).toEqual(before.map((table) => table.map((id) => (id === 2 ? null : id))));
             manager.randomizeSeating();
             expect(seating(manager)).toEqual(before.map((table) => table.map((id) => (id === 2 ? 1 : id))));
-            expect(main.received('seat-moves-notification')).toHaveLength(moves + 1); // only player 1 sits down
+            expect(main.received('onSeatMoves')).toHaveLength(moves + 1); // only player 1 sits down
         });
 
         it('still draws the final table when the last player of the other table goes out', () => {
             const { manager, main } = start(10, { playersPerTable: 9, shuffleFinalTable: true });
             manager.bustPlayer(seatedAt(manager, 1)[0]);
-            const last = main.received('seat-moves-notification').at(-1) as { reason: string }[];
+            const last = main.received('onSeatMoves').at(-1) as { reason: string }[];
             expect(last[0].reason).toBe('final-table');
         });
 
@@ -1543,7 +1543,7 @@ describe('rules the operator relies on', () => {
         for (let i = 0; i < 60; i++) {
             const { manager, main } = start(12, { playersPerTable: 6, autoBalance: true });
             for (const id of seatedAt(manager, 0).slice(0, 2)) manager.bustPlayer(id);
-            const [move] = main.received('seat-moves-notification').at(-1) as { from: { seatNumber: number } }[];
+            const [move] = main.received('onSeatMoves').at(-1) as { from: { seatNumber: number } }[];
             movedFrom.add(move.from.seatNumber);
         }
         expect(movedFrom.size).toBeGreaterThan(3); // out of 6 seats
@@ -1554,7 +1554,7 @@ describe('rules the operator relies on', () => {
         for (const id of seatedAt(manager, 0).slice(0, 5)) manager.bustPlayer(id);
         for (const id of seatedAt(manager, 1).slice(0, 2)) manager.bustPlayer(id);
         expect(tableCounts(manager)).toEqual([1, 4]);
-        expect(main.received('seat-moves-notification')).toHaveLength(1); // only the first draw
+        expect(main.received('onSeatMoves')).toHaveLength(1); // only the first draw
     });
 
     it.each([
@@ -1570,7 +1570,7 @@ describe('rules the operator relies on', () => {
             if (i >= from.length) throw new Error(`${feature} never happened`);
             manager.bustPlayer(from[i++]);
         }
-        const last = main.received('seat-moves-notification').at(-1) as { reason: string }[];
+        const last = main.received('onSeatMoves').at(-1) as { reason: string }[];
         expect(new Set(last.map((m) => m.reason))).toEqual(new Set([feature]));
     });
 
@@ -1581,31 +1581,31 @@ describe('rules the operator relies on', () => {
         manager.startTimer();
         manager.bustPlayer(1);
         vi.advanceTimersByTime(125_000);
-        expect(main.received('sound-cue')).toEqual([
+        expect(main.received('onSoundCue')).toEqual([
             'eliminate',
             'level-warning',
             'break-start',
             'level-warning',
             'level-start',
         ]);
-        expect(projector.received('sound-cue')).toEqual([]);
-        expect(projector.received('timer-update').length).toBeGreaterThan(100);
+        expect(projector.received('onSoundCue')).toEqual([]);
+        expect(projector.received('onTournamentState').length).toBeGreaterThan(100);
     });
 
     it('announces a level the operator skips to', () => {
         const { manager, main } = start(3);
         manager.goToNextLevel();
         manager.goToNextLevel();
-        expect(main.received('sound-cue')).toEqual(['break-start', 'level-start']);
+        expect(main.received('onSoundCue')).toEqual(['break-start', 'level-start']);
     });
 
     it('shows a roster change straight away', () => {
         const { manager, main } = start(3);
-        const updates = main.received('timer-update').length;
+        const updates = main.received('onTournamentState').length;
         manager.updatePlayerInfo(1, { name: 'Renamed' });
-        expect(main.received('timer-update')).toHaveLength(updates + 1);
+        expect(main.received('onTournamentState')).toHaveLength(updates + 1);
         manager.updatePlayerInfo(99, { name: 'Not playing' });
-        expect(main.received('timer-update')).toHaveLength(updates + 1);
+        expect(main.received('onTournamentState')).toHaveLength(updates + 1);
     });
 
     it('leaves nothing of a finished tournament behind', () => {
@@ -1626,9 +1626,9 @@ describe('rules the operator relies on', () => {
         const projector = recordingWindow();
         manager.addWindow(projector.window);
         projector.close();
-        const sent = projector.received('timer-update').length;
+        const sent = projector.received('onTournamentState').length;
         manager.bustPlayer(1);
-        expect(projector.received('timer-update')).toHaveLength(sent);
+        expect(projector.received('onTournamentState')).toHaveLength(sent);
     });
 
     it('saves and stops the current tournament before a new one replaces it', () => {
@@ -1682,10 +1682,10 @@ describe('rules the operator relies on', () => {
             const { manager, main } = start(4);
             failSaves();
             expect(() => manager.bustPlayer(1)).not.toThrow();
-            expect(main.received('timer-update').at(-1)).toMatchObject({ playersRemaining: 3, saveFailed: true });
+            expect(main.received('onTournamentState').at(-1)).toMatchObject({ playersRemaining: 3, saveFailed: true });
             vi.mocked(updateTournamentState).mockReset();
             manager.bustPlayer(2);
-            expect(main.received('timer-update').at(-1)).toMatchObject({ playersRemaining: 2, saveFailed: false });
+            expect(main.received('onTournamentState').at(-1)).toMatchObject({ playersRemaining: 2, saveFailed: false });
         });
 
         it('refuses to replace the current tournament, which only exists in memory', () => {

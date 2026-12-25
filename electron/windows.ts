@@ -1,0 +1,239 @@
+import { BrowserWindow, Menu, screen } from 'electron';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import type { ApiEvents } from '../shared/ipc';
+import { getSettings, setSetting } from './db';
+import { chooseProjectorDisplay } from './display';
+import { tournamentManager } from './tournament';
+
+// Set by the dev server (vite-plugin-electron); undefined in a build.
+const DEV_SERVER_URL = process.env['VITE_DEV_SERVER_URL'];
+
+// Everything here is bundled into dist-electron/, next to dist/ with the renderer.
+const ROOT = path.join(import.meta.dirname, '..');
+const INDEX_HTML = path.join(ROOT, 'dist', 'index.html');
+const ICON = path.join(ROOT, DEV_SERVER_URL ? 'public' : 'dist', 'logo.png');
+
+// Settings key: id of the display the projector was last shown on.
+const PROJECTOR_DISPLAY_KEY = 'projectorDisplayId';
+
+// The app has at most one window of each kind.
+let controlPanel: BrowserWindow | null = null;
+let projector: BrowserWindow | null = null;
+let structureEditor: BrowserWindow | null = null;
+let editorHasUnsavedChanges = false;
+
+type Payload<K extends keyof ApiEvents> = ApiEvents[K] extends void ? [] : [payload: ApiEvents[K]];
+
+export function send<K extends keyof ApiEvents>(window: BrowserWindow, event: K, ...payload: Payload<K>) {
+    if (!window.isDestroyed()) window.webContents.send(event, ...payload);
+}
+
+export function broadcast<K extends keyof ApiEvents>(event: K, ...payload: Payload<K>) {
+    for (const window of BrowserWindow.getAllWindows()) send(window, event, ...payload);
+}
+
+// Whether an address is the app's own page, at any route.
+export function isAppPage(url: string | undefined): boolean {
+    if (!url) return false;
+    return DEV_SERVER_URL ? url.startsWith(DEV_SERVER_URL) : url.split(/[?#]/)[0] === pathToFileURL(INDEX_HTML).href;
+}
+
+function createWindow(route: string, options: Electron.BrowserWindowConstructorOptions): BrowserWindow {
+    const window = new BrowserWindow({
+        icon: ICON,
+        autoHideMenuBar: true,
+        webPreferences: { preload: path.join(import.meta.dirname, 'preload.mjs') },
+        ...options,
+    });
+    // The page may not open windows or navigate away from the app. Reloading counts as
+    // navigating to the same address.
+    window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+    window.webContents.on('will-navigate', (e) => {
+        if (e.url !== window.webContents.getURL()) e.preventDefault();
+    });
+    reloadAfterCrash(window);
+
+    const loading = DEV_SERVER_URL
+        ? window.loadURL(`${DEV_SERVER_URL}#${route}`)
+        : // loadFile turns the path into a URL (Windows backslashes, special characters);
+          // hand-built file:// strings do not.
+          window.loadFile(INDEX_HTML, { hash: route });
+    loading.catch((e) => {
+        // Closing a window while it loads also ends up here.
+        if (!window.isDestroyed()) console.error(`Failed to load ${route}`, e);
+    });
+    return window;
+}
+
+// The tournament lives in this process, so a window whose page crashed only needs
+// to load again. Give up if it keeps crashing.
+function reloadAfterCrash(window: BrowserWindow) {
+    let crashes: number[] = [];
+    window.webContents.on('render-process-gone', (_event, details) => {
+        if (details.reason === 'clean-exit') return;
+        console.error('A window crashed:', details.reason, details.exitCode);
+        crashes = [...crashes.filter((time) => Date.now() - time < 60_000), Date.now()];
+        if (crashes.length <= 3 && !window.isDestroyed()) window.webContents.reload();
+    });
+}
+
+function bringToFront(window: BrowserWindow) {
+    if (window.isMinimized()) window.restore();
+    window.show();
+    window.focus();
+}
+
+export function getControlPanel() {
+    return controlPanel;
+}
+
+// Opens the control panel, or brings it to the front. On Windows and Linux the menu entry
+// is the only way back once it was closed behind the projector.
+export function showControlPanel() {
+    if (controlPanel) return bringToFront(controlPanel);
+    const window = createWindow('/', {});
+    controlPanel = window;
+    window.on('closed', () => {
+        controlPanel = null;
+    });
+    tournamentManager.addWindow(window);
+    tournamentManager.setPrimaryWindow(window); // plays the sounds
+}
+
+export function openProjector() {
+    if (projector) return bringToFront(projector);
+
+    const lastDisplay = getSettings()[PROJECTOR_DISPLAY_KEY];
+    const controlPanelDisplay = controlPanel
+        ? screen.getDisplayMatching(controlPanel.getBounds())
+        : screen.getPrimaryDisplay();
+    const { workArea } =
+        chooseProjectorDisplay(
+            screen.getAllDisplays(),
+            controlPanelDisplay.id,
+            lastDisplay ? Number(lastDisplay) : null,
+        ) ?? controlPanelDisplay;
+    // The size it has outside full screen, so it can be dragged to another display.
+    const width = Math.min(1280, workArea.width);
+    const height = Math.min(720, workArea.height);
+
+    const window = createWindow('/projector', {
+        width,
+        height,
+        x: workArea.x + Math.round((workArea.width - width) / 2),
+        y: workArea.y + Math.round((workArea.height - height) / 2),
+        fullscreen: true,
+    });
+    projector = window;
+    broadcast('onProjectorOpen', true);
+
+    // Open on the same display next time. With a single display there was no choice,
+    // and remembering it would hide the control panel once a projector is connected.
+    window.on('enter-full-screen', () => {
+        if (screen.getAllDisplays().length < 2) return;
+        try {
+            setSetting(PROJECTOR_DISPLAY_KEY, String(screen.getDisplayMatching(window.getBounds()).id));
+        } catch (e) {
+            console.error('Failed to remember the projector display', e);
+        }
+    });
+    window.webContents.on('before-input-event', (_event, input) => {
+        if (input.type === 'keyDown' && input.key === 'Escape' && window.isFullScreen()) window.setFullScreen(false);
+    });
+    window.on('closed', () => {
+        projector = null;
+        broadcast('onProjectorOpen', false);
+    });
+    tournamentManager.addWindow(window);
+}
+
+export function closeProjector() {
+    projector?.close();
+}
+
+export function isProjectorOpen() {
+    return projector !== null;
+}
+
+export function openStructureEditor(id?: number) {
+    if (structureEditor) {
+        // The editor decides itself what to do with unsaved changes before showing the
+        // requested (or a new) structure.
+        send(structureEditor, 'onOpenStructure', id ?? null);
+        return bringToFront(structureEditor);
+    }
+    // `window=1` tells the page that it has its own window, so it may close it.
+    const window = createWindow(id ? `/structure-editor?id=${id}&window=1` : '/structure-editor?window=1', {
+        width: 900,
+        height: 700,
+        title: 'Structure Editor',
+    });
+    structureEditor = window;
+    window.on('closed', () => {
+        structureEditor = null;
+        editorHasUnsavedChanges = false;
+    });
+}
+
+export function setEditorHasUnsavedChanges(hasChanges: boolean) {
+    editorHasUnsavedChanges = hasChanges;
+}
+
+// The editor refuses to close while it has unsaved changes. Quitting would then close
+// every other window and leave the clock running with no controls, so stop before that
+// and let the editor ask. Returns whether it did.
+export function askEditorBeforeQuitting(): boolean {
+    if (!structureEditor || !editorHasUnsavedChanges) return false;
+    bringToFront(structureEditor);
+    structureEditor.close();
+    return true;
+}
+
+// After a backup import every window has to load the new data. Input is frozen until
+// then: a click would change the imported tournament on the basis of the old screen.
+export function reloadAllWindowsSoon() {
+    // An open editor shows a structure of the replaced data, and would ask about its
+    // unsaved changes instead of reloading.
+    structureEditor?.destroy();
+    for (const window of BrowserWindow.getAllWindows()) window.setEnabled(false);
+    // Long enough to read the success message.
+    setTimeout(() => {
+        for (const window of BrowserWindow.getAllWindows()) {
+            window.setEnabled(true);
+            window.webContents.reload();
+        }
+    }, 1500);
+}
+
+export function installAppMenu() {
+    if (process.platform === 'darwin') return; // keep the default macOS menu
+    Menu.setApplicationMenu(
+        Menu.buildFromTemplate([
+            {
+                label: 'File',
+                submenu: [
+                    { label: 'Show Control Panel', accelerator: 'CmdOrCtrl+Shift+M', click: showControlPanel },
+                    { type: 'separator' },
+                    { role: 'quit' },
+                ],
+            },
+            {
+                label: 'Edit',
+                submenu: [
+                    { role: 'undo' },
+                    { role: 'redo' },
+                    { type: 'separator' },
+                    { role: 'cut' },
+                    { role: 'copy' },
+                    { role: 'paste' },
+                    { role: 'selectAll' },
+                ],
+            },
+            {
+                label: 'Window',
+                submenu: [{ role: 'togglefullscreen' }, { role: 'minimize' }, { role: 'close' }],
+            },
+        ]),
+    );
+}

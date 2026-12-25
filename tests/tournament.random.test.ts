@@ -303,9 +303,7 @@ function play(seed: number, setup: Setup, operations: Operation[]) {
         expect(awake.blockers, 'display kept awake only while running').toBe(after.isPaused ? 0 : 1);
 
         // Seat moves: announced, only by enabled features, and never with the clock running.
-        const moves = sent
-            .filter((m) => m.channel === 'seat-moves-notification')
-            .flatMap((m) => m.payload as SeatMove[]);
+        const moves = sent.filter((m) => m.channel === 'onSeatMoves').flatMap((m) => m.payload as SeatMove[]);
         const reasons = new Set(moves.map((m) => m.reason));
         if (!setup.autoMerge) expect(reasons.has('merge'), 'merge while disabled').toBe(false);
         if (!setup.autoBalance) expect(reasons.has('balance'), 'balance while disabled').toBe(false);
@@ -340,7 +338,7 @@ function play(seed: number, setup: Setup, operations: Operation[]) {
         }
 
         // Windows and the saved row always have the latest state.
-        const lastUpdate = sent.filter((m) => m.channel === 'timer-update').at(-1);
+        const lastUpdate = sent.filter((m) => m.channel === 'onTournamentState').at(-1);
         if (lastUpdate) expect(lastUpdate.payload, 'last broadcast').toEqual(after);
         const saved = JSON.parse(store.row!.state);
         expect(

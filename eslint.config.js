@@ -33,9 +33,8 @@ export default defineConfig(
         },
     },
     {
-        // IPC arguments and the saved tournament state are still untyped. Turn these on
-        // once they are.
-        files: ['electron/main.ts', 'electron/tournament.ts'],
+        // The saved tournament state is still untyped. Turn these on once it is.
+        files: ['electron/tournament.ts'],
         rules: unsafeRulesOff,
     },
     {
@@ -83,7 +82,7 @@ export default defineConfig(
         rules: {
             'no-restricted-imports': [
                 'error',
-                { patterns: [{ group: ['*', '!./*'], message: 'shared/ runs in both processes: no dependencies.' }] },
+                { patterns: [{ regex: '^(?!\\./)', message: 'shared/ runs in both processes: no dependencies.' }] },
             ],
         },
     },

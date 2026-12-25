@@ -183,6 +183,9 @@ export interface BackupOperationResult {
     error?: string;
 }
 
+// The settings the operator can change.
+export type SettingKey = 'language' | 'accentColor' | 'currency' | 'projectorTheme';
+
 export interface AppSettings {
     language: Language;
     accentColor: AccentName;

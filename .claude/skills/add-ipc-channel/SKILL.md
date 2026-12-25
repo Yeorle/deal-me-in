@@ -1,42 +1,31 @@
 ---
 name: add-ipc-channel
-description: Use when adding a new IPC method that the renderer should call on the main process (DB query, tournament action, window action). Walks through every file that has to be touched, in the order that minimizes broken intermediate states.
+description: Use when adding a new request the renderer can make of the main process (DB query, tournament action, window action), or a new event the main process sends. Covers the contract, the handler and what the compiler cannot check.
 ---
 
-# Adding a new IPC channel
+# Adding a request or an event
 
-The renderer can only reach the main process through the bridge in `electron/preload.ts`. Nothing checks that the three hand-written halves (`main.ts`, `preload.ts`, `window.d.ts`) agree: a misspelled channel or a wrong type passes lint, type-check, unit tests and build. Copy the channel name instead of retyping it, and run the smoke test.
+`shared/ipc.ts` is the contract between the two processes. Start there and follow the compiler: it reports a missing handler, a wrong type and a misspelled name.
 
-## 1. Implement the work in the main process
+## A request (the page asks, the main process answers)
 
-- Database access: a new exported function in the matching file of `electron/db/`, with a test in `tests/db.test.ts`. For a new column or table, follow `/change-db-schema`.
-- Tournament action: a new method on `TournamentManager` in `electron/tournament.ts`, with a test. If it changes state, end with `this.broadcastState()`, which also saves. If it moves players, also call `this.broadcastMoves(moves)`.
-- New window: create it in the handler in `main.ts`, call `hardenWindow(win)`, and register it with `tournamentManager.addWindow(win)` if it shows tournament state.
+1. **`shared/ipc.ts`**: declare it in `ApiRequests` with its real result, including `undefined` or `null` for something missing, and add its name to `REQUESTS`. New shapes go in `shared/types.ts`.
+2. **The work itself**
+   - Database: a function in the matching file of `electron/db/`, with a test in `tests/db.test.ts`. For a new column or table, follow `/change-db-schema`.
+   - Tournament: a method on `TournamentManager`, with a test. If it changes state, end with `this.broadcastState()`, which also saves.
+   - Window: `electron/windows.ts`.
+3. **`electron/ipc/<topic>.ts`**: the handler. Usually one line.
+4. **The page**: `window.api.<name>(...)`. Wrap it in `useAction()` or show the error some other way.
 
-## 2. Register the handler in `electron/main.ts`
+The types are not checked while the app runs. Check arguments that hold money, sizes or paths in the handler (`checkConfig()` is the model). Throw when something cannot be done; do not return as if it had worked.
 
-| Prefix | Used for |
-| --- | --- |
-| `db:<verb>-<noun>` | database reads and writes |
-| `tournament:<verb>` | tournament actions |
-| `window:open-<thing>` | opening a window |
-| `data:<verb>`, `projector:<verb>` | backup, projector images |
+## An event (the main process tells the page)
 
-Use `ipcMain.handle` by default, so the renderer can wait for the result and see errors. `ipcMain.on` is only for the fire-and-forget clock controls. Validate arguments that hold money, sizes or paths. Return something the caller can act on: an update that matched no row must not look like success.
+1. **`shared/ipc.ts`**: declare it in `ApiEvents` with its payload, and add its name to `EVENTS`.
+2. Send it with `broadcast(name, payload)` to every window or `send(window, name, payload)` to one.
+3. In the page, `window.api.<name>(callback)` subscribes and returns the function that unsubscribes: return it from the effect.
 
-## 3. Expose it in `electron/preload.ts`
-
-Add the method to the `window.api` object. Do not use the raw `window.ipcRenderer` bridge for new channels; it only accepts the channels in its whitelist.
-
-## 4. Type it in `src/window.d.ts`
-
-Add the signature to `Window['api']` with the type it really returns, including `undefined` or `null` for a missing row. New shapes go in `shared/types.ts`, and the handler and the query should use them too.
-
-## 5. Call it from the renderer
-
-Call `window.api.<method>(...)` and show the user when it fails; a `console.error` is invisible in the packaged app. For anything that depends on the live tournament, use the `getTournamentState()` fetch plus `timer-update` pattern (`ControlPanel.tsx`, `ProjectorView.tsx`) instead of a new channel.
-
-Then add the channel to the table in `CLAUDE.md`.
+Anything about the current tournament already arrives with `onTournamentState`. Fetch `getTournamentState()` once when the view appears, then follow the event (`ControlPanel.tsx`, `ProjectorView.tsx`).
 
 ## Verify
 
