@@ -33,7 +33,7 @@ gotchas, see [CLAUDE.md](../CLAUDE.md).
 | Desktop shell | Electron 45 (macOS 13 or later) |
 | UI | React 18 + React Router 7 (`HashRouter`) |
 | Language | TypeScript (`electron/`, `src/` and their common types in `shared/`) |
-| Build / dev | Vite 5 + `vite-plugin-electron` (`npm run dev` is the only dev command) |
+| Build / dev | Vite 8 + `vite-plugin-electron` (`npm run dev` is the only dev command) |
 | Persistence | SQLite via `better-sqlite3` (synchronous, WAL mode) |
 | Styling | Tailwind CSS 3 (semantic tokens: `surface`, `ink`, `accent`, `line`, …) |
 | Packaging | electron-builder → DMG / NSIS / AppImage |
@@ -331,5 +331,5 @@ Sound cues are bundled mp3s in `src/assets/sounds/`, played only in the primary 
 - `npm run dev` — Vite dev server + Electron with HMR for both processes.
 - `npm run build` — type-check → `vite build` (renderer to `dist/`, main/preload to `dist-electron/` via `vite-plugin-electron`) → `electron-builder` (config in `electron-builder.json5`; artifacts under `release/<version>/`, git-ignored).
 - `npm run lint` — ESLint over the repo with `--max-warnings 0`.
-- **`better-sqlite3` is a native module**: it is declared `external` in the main-process Rollup options (`vite.config.ts`) and loaded from `node_modules` at runtime. Since version 13 it ships ready-made Node-API binaries that work in both Node and Electron, so nothing is compiled on install or when packaging (`npmRebuild` is off), and the tests can use real SQLite. Do not try to bundle it.
+- **`better-sqlite3` is a native module**: it is declared `external` in the main-process build options (`rolldownOptions` in `vite.config.ts`; if that setting stops working, the build still succeeds but the app cannot start, which only the smoke test notices) and loaded from `node_modules` at runtime. Since version 13 it ships ready-made Node-API binaries that work in both Node and Electron, so nothing is compiled on install or when packaging (`npmRebuild` is off), and the tests can use real SQLite. Do not try to bundle it.
 - Each part is type-checked on its own (`npm run typecheck`): `electron/` without browser globals, `src/` without Node, `shared/` without either, plus `tests/` and the configuration files in the root. All extend `tsconfig.base.json`.
