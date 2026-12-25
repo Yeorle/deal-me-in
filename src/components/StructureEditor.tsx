@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useSettings } from '../i18n/useSettings';
+import { blurOnWheel } from '../utils/blurOnWheel';
+import ConfirmationModal from './ConfirmationModal';
 
 interface BlindLevel {
     smallBlind: number;
@@ -17,6 +19,17 @@ interface EditorLevel extends BlindLevel {
     _key: number;
 }
 
+// The levels as they are stored, without the client-side key.
+const serializeLevels = (levels: EditorLevel[]) => JSON.stringify(
+    levels.map(({ smallBlind, bigBlind, ante, duration, isBreak }) => ({ smallBlind, bigBlind, ante, duration, isBreak })));
+
+const snapshot = (name: string, chips: number, levels: EditorLevel[]) => JSON.stringify([name, chips, serializeLevels(levels)]);
+
+const DEFAULT_CHIPS = 1000;
+
+// What to do once unsaved changes are out of the way.
+type Leave = { to: 'close' } | { to: 'structure'; id: number | null };
+
 const StructureEditor: React.FC = () => {
     const { t } = useSettings();
     const location = useLocation();
@@ -26,13 +39,52 @@ const StructureEditor: React.FC = () => {
     // in the main window would close the whole app window.
     const [isDetachedWindow, setIsDetachedWindow] = useState(false);
     const [structureName, setStructureName] = useState('');
-    const [startingChips, setStartingChips] = useState(1000);
+    const [startingChips, setStartingChips] = useState(DEFAULT_CHIPS);
     const [levels, setLevels] = useState<EditorLevel[]>([]);
     const [editId, setEditId] = useState<number | null>(null);
     const [draggedItemIndex, setDraggedItemIndex] = useState<number | null>(null);
     const [notice, setNotice] = useState<{ kind: 'error' | 'success'; text: string } | null>(null);
     const keyCounter = useRef(0);
     const newKey = () => ++keyCounter.current;
+
+    // The form as it was last loaded or saved.
+    const [savedSnapshot, setSavedSnapshot] = useState(() => snapshot('', DEFAULT_CHIPS, []));
+    const isDirty = snapshot(structureName, startingChips, levels) !== savedSnapshot;
+    // Set while the operator is asked whether to discard unsaved changes.
+    const [pendingLeave, setPendingLeave] = useState<Leave | null>(null);
+    const mayUnload = useRef(false);
+
+    const leave = (target: Leave) => {
+        setPendingLeave(null);
+        if (target.to === 'close') {
+            mayUnload.current = true;
+            if (isDetachedWindow) window.close();
+            else navigate(-1);
+            return;
+        }
+        // `n` makes the address different every time, so "new" after "new" starts over.
+        navigate(`/structure-editor?${target.id === null ? '' : `id=${target.id}&`}window=1&n=${Date.now()}`, { replace: true });
+    };
+
+    const requestLeave = (target: Leave) => {
+        if (target.to === 'structure' && target.id !== null && target.id === editId) return; // already open
+        if (isDirty) setPendingLeave(target);
+        else leave(target);
+    };
+
+    // Opening a structure from the list while this window is open.
+    useEffect(() => window.api.onOpenStructure(id => requestLeave({ to: 'structure', id })));
+
+    // Closing the window with its own button.
+    useEffect(() => {
+        const onBeforeUnload = (e: BeforeUnloadEvent) => {
+            if (!isDirty || mayUnload.current) return;
+            e.preventDefault();
+            setPendingLeave({ to: 'close' });
+        };
+        window.addEventListener('beforeunload', onBeforeUnload);
+        return () => window.removeEventListener('beforeunload', onBeforeUnload);
+    }, [isDirty]);
 
     useEffect(() => {
         const loadStructure = async () => {
@@ -44,8 +96,9 @@ const StructureEditor: React.FC = () => {
             const resetToNew = () => {
                 setEditId(null);
                 setStructureName('');
-                setStartingChips(1000);
+                setStartingChips(DEFAULT_CHIPS);
                 setLevels([]);
+                setSavedSnapshot(snapshot('', DEFAULT_CHIPS, []));
             };
 
             if (!idParam) {
@@ -75,6 +128,7 @@ const StructureEditor: React.FC = () => {
                         _key: newKey()
                     }));
                     setLevels(parsedLevels);
+                    setSavedSnapshot(snapshot(struct.name, struct.starting_chips, parsedLevels));
                 } else {
                     // Stale id (structure deleted while this window was
                     // opening): reset so a save can't overwrite whatever the
@@ -173,7 +227,10 @@ const StructureEditor: React.FC = () => {
 
     const validate = (): string | null => {
         if (!structureName.trim()) return t('editor.validationName');
-        if (levels.length === 0) return t('editor.validationNoLevels');
+        if (!levels.some(l => !l.isBreak)) return t('editor.validationNoLevels');
+        if (![Number(startingChips), ...levels.flatMap(l => [l.smallBlind, l.bigBlind, l.ante, l.duration])].every(Number.isInteger)) {
+            return t('editor.validationWhole');
+        }
         if (!Number.isFinite(Number(startingChips)) || Number(startingChips) <= 0) {
             return t('editor.validationStartingChips');
         }
@@ -206,19 +263,23 @@ const StructureEditor: React.FC = () => {
             const structData = {
                 name: structureName,
                 starting_chips: Number(startingChips),
-                // Strip the client-side _key — only the level fields are stored.
-                data: JSON.stringify(levels.map(({ smallBlind, bigBlind, ante, duration, isBreak }) =>
-                    ({ smallBlind, bigBlind, ante, duration, isBreak })))
+                data: serializeLevels(levels)
             };
 
             if (editId) {
-                await window.api.updateStructure({ ...structData, id: editId });
+                const { changes } = await window.api.updateStructure({ ...structData, id: editId });
+                if (changes === 0) {
+                    setEditId(null);
+                    setNotice({ kind: 'error', text: t('editor.deletedMeanwhile') });
+                    return false;
+                }
             } else {
                 // Capture the new row id so a second "Save" updates the same
                 // structure instead of inserting a duplicate.
                 const result = await window.api.saveStructure(structData);
                 setEditId(Number(result.lastInsertRowid));
             }
+            setSavedSnapshot(snapshot(structureName, startingChips, levels));
             return true;
         } catch (error) {
             console.error('Failed to save structure:', error);
@@ -234,17 +295,8 @@ const StructureEditor: React.FC = () => {
         if (success) setNotice({ kind: 'success', text: t('editor.savedAlert') });
     };
 
-    const onClose = () => {
-        if (isDetachedWindow) window.close();
-        else navigate(-1);
-    };
-
     const onSaveAndClose = async () => {
-        const success = await handleSave();
-        if (success) {
-            if (isDetachedWindow) window.close();
-            else navigate(-1);
-        }
+        if (await handleSave()) leave({ to: 'close' });
     };
 
     const inputClass = "w-full bg-surface border border-line rounded px-3 py-2 text-sm text-ink focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-colors";
@@ -271,6 +323,7 @@ const StructureEditor: React.FC = () => {
                         <label className="block text-micro uppercase text-ink-muted mb-1.5">{t('editor.startingChips')}</label>
                         <input
                             type="number"
+                            onWheel={blurOnWheel}
                             value={startingChips}
                             onChange={(e) => setStartingChips(Number(e.target.value))}
                             className={inputClass}
@@ -322,6 +375,7 @@ const StructureEditor: React.FC = () => {
                                             <div className="flex items-center gap-2">
                                                 <input
                                                     type="number"
+                                                    onWheel={blurOnWheel}
                                                     value={lvl.smallBlind}
                                                     onChange={(e) => handleUpdateLevel(idx, 'smallBlind', Number(e.target.value))}
                                                     className={cellInputClass}
@@ -329,6 +383,7 @@ const StructureEditor: React.FC = () => {
                                                 <span className="text-ink-faint">/</span>
                                                 <input
                                                     type="number"
+                                                    onWheel={blurOnWheel}
                                                     value={lvl.bigBlind}
                                                     onChange={(e) => handleUpdateLevel(idx, 'bigBlind', Number(e.target.value))}
                                                     className={cellInputClass}
@@ -340,6 +395,7 @@ const StructureEditor: React.FC = () => {
                                         {!lvl.isBreak && (
                                             <input
                                                 type="number"
+                                                onWheel={blurOnWheel}
                                                 value={lvl.ante}
                                                 onChange={(e) => handleUpdateLevel(idx, 'ante', Number(e.target.value))}
                                                 className={cellInputClass}
@@ -350,6 +406,7 @@ const StructureEditor: React.FC = () => {
                                         <div className="relative">
                                             <input
                                                 type="number"
+                                                onWheel={blurOnWheel}
                                                 value={lvl.duration}
                                                 onChange={(e) => handleUpdateLevel(idx, 'duration', Number(e.target.value))}
                                                 className={`${cellInputClass} pr-8`}
@@ -396,13 +453,13 @@ const StructureEditor: React.FC = () => {
             </div>
 
             <div className="fixed bottom-0 left-0 right-0 bg-surface border-t border-line px-6 py-3 flex justify-end items-center gap-2 z-50">
-                {notice && (
+                {notice && (notice.kind === 'error' || !isDirty) && (
                     <span className={`text-xs mr-auto ${notice.kind === 'error' ? 'text-danger' : 'text-accent'}`}>
                         {notice.text}
                     </span>
                 )}
                 <button
-                    onClick={onClose}
+                    onClick={() => requestLeave({ to: 'close' })}
                     className="px-4 py-2 rounded border border-line bg-surface text-ink text-sm font-medium hover:bg-surface-sunken transition-colors"
                 >
                     {t('common.close')}
@@ -420,6 +477,16 @@ const StructureEditor: React.FC = () => {
                     {t('editor.saveAndClose')}
                 </button>
             </div>
+
+            <ConfirmationModal
+                isOpen={pendingLeave !== null}
+                onClose={() => setPendingLeave(null)}
+                onConfirm={() => { if (pendingLeave) leave(pendingLeave); }}
+                title={t('editor.discardTitle')}
+                message={t('editor.discardMessage', { name: structureName || t('editor.newTitle') })}
+                confirmButtonText={t('editor.discard')}
+                isDestructive={true}
+            />
         </div>
     );
 };

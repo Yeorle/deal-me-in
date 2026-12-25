@@ -50,6 +50,11 @@ contextBridge.exposeInMainWorld('api', {
   },
   getStructures: () => ipcRenderer.invoke('db:get-structures'),
   openStructureEditor: (id?: number) => ipcRenderer.invoke('window:open-structure-editor', id),
+  onOpenStructure: (callback: (id: number | null) => void) => {
+    const subscription = (_event: IpcRendererEvent, id: number | null) => callback(id);
+    ipcRenderer.on('open-structure', subscription);
+    return () => ipcRenderer.removeListener('open-structure', subscription);
+  },
   createTournament: (config: { structureId: number; playerIds: number[]; tableCount: number; maxPlayersPerTable: number; name: string; autoBalance: boolean; autoMerge: boolean; shuffleFinalTable: boolean; prizes: { place: number; amount: number }[]; entryFee: number }) => ipcRenderer.invoke('tournament:create', config),
   getTournamentState: () => ipcRenderer.invoke('tournament:get-state'),
   getStandings: () => ipcRenderer.invoke('tournament:get-standings'),

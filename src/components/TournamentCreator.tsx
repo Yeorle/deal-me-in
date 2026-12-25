@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Player, Prize, Structure } from '../types';
 import { useSettings } from '../i18n/useSettings';
+import { blurOnWheel } from '../utils/blurOnWheel';
 import { placeLabel } from '../utils/place';
 import { currencySymbol } from '../utils/format';
 
@@ -8,9 +9,6 @@ interface TournamentCreatorProps {
     onClose: () => void;
     onSave: (config: { structureId: number; playerIds: number[]; tableCount: number; maxPlayersPerTable: number; name: string; autoBalance: boolean; autoMerge: boolean; shuffleFinalTable: boolean; prizes: Prize[]; entryFee: number }) => Promise<void>;
 }
-
-// Scrolling the form with the pointer over a focused number field would change it.
-const blurOnWheel = (e: React.WheelEvent<HTMLInputElement>) => e.currentTarget.blur();
 
 const TournamentCreator: React.FC<TournamentCreatorProps> = ({ onClose, onSave }) => {
     const { t, formatCurrency, currency, language } = useSettings();
