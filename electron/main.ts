@@ -6,6 +6,7 @@ import { initDB, closeDB, getPlayers, addPlayer, saveStructure, getStructures, u
 import { tournamentManager, Player, MAX_PLAYERS_PER_TABLE } from './tournament'
 import { exportAllData, importAllData, MediaExtractionError } from './backup'
 import { chooseProjectorDisplay } from './display'
+import { MEDIA_FOLDERS, deleteMedia } from './media'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
@@ -90,15 +91,6 @@ function importFileToUserData(sourcePath: string, subdir: string): string {
   return newPath
 }
 
-// Best-effort removal of a file one of our media directories owns.
-function tryUnlink(filePath: string) {
-  try {
-    fs.unlinkSync(filePath)
-  } catch {
-    // best-effort
-  }
-}
-
 // The projector background/logo absolute paths referenced by a theme JSON.
 function projectorMediaPaths(raw: string | undefined): Set<string> {
   const paths = new Set<string>()
@@ -117,11 +109,9 @@ function projectorMediaPaths(raw: string | undefined): Set<string> {
 // Replacing/clearing a projector image leaves the previous copied file behind
 // forever otherwise (importProjectorImage always writes a new unique name).
 function cleanupReplacedProjectorMedia(previousTheme: string | undefined, nextTheme: string) {
-  const root = path.join(app.getPath('userData'), 'projector') + path.sep
   const stillUsed = projectorMediaPaths(nextTheme)
   for (const oldPath of projectorMediaPaths(previousTheme)) {
-    if (stillUsed.has(oldPath) || !oldPath.startsWith(root)) continue
-    tryUnlink(oldPath)
+    if (!stillUsed.has(oldPath)) deleteMedia(oldPath)
   }
 }
 
@@ -286,10 +276,10 @@ app.whenReady().then(() => {
   // Serve local files via `media://local/<encodeURIComponent(absolutePath)>`.
   // Only files inside the app-managed media directories are served — the
   // renderer must not get an arbitrary-file-read primitive.
-  const allowedMediaRoots = [
-    path.join(app.getPath('userData'), 'photos'),
-    path.join(app.getPath('userData'), 'projector'),
-  ]
+  // Resolved like the requested file below, or a data folder behind a symlink would
+  // be refused.
+  const userData = fs.realpathSync(app.getPath('userData'))
+  const allowedMediaRoots = MEDIA_FOLDERS.map(folder => path.join(userData, folder))
   protocol.handle('media', (request) => {
     let filePath: string
     try {
@@ -326,13 +316,7 @@ app.whenReady().then(() => {
     } catch (e) {
       // The insert never landed — don't orphan the just-imported file
       // (db:update-player below does the same cleanup).
-      if (importedPhotoPath) {
-        try {
-          fs.unlinkSync(importedPhotoPath)
-        } catch {
-          // best-effort cleanup
-        }
-      }
+      deleteMedia(importedPhotoPath)
       throw e
     }
   })
@@ -348,23 +332,13 @@ app.whenReady().then(() => {
       result = updatePlayer(player)
     } catch (e) {
       // The write never landed — don't orphan the just-imported file.
-      if (importedPhotoPath) {
-        try {
-          fs.unlinkSync(importedPhotoPath)
-        } catch {
-          // best-effort cleanup
-        }
-      }
+      deleteMedia(importedPhotoPath)
       throw e
     }
     // If the write didn't land (e.g. the player was soft-deleted elsewhere),
     // the just-imported file would otherwise be orphaned.
     if (importedPhotoPath && result.changes === 0) {
-      try {
-        fs.unlinkSync(importedPhotoPath)
-      } catch {
-        // best-effort cleanup
-      }
+      deleteMedia(importedPhotoPath)
       return result
     }
     // The live tournament holds its own copies of player data; without this
@@ -448,7 +422,7 @@ app.whenReady().then(() => {
     const senderWin = BrowserWindow.fromWebContents(event.sender)
     if (!senderWin) return { ok: false, error: 'No window' }
     try {
-      const date = new Date().toISOString().slice(0, 10)
+      const date = new Date().toLocaleDateString('sv-SE') // local date as yyyy-mm-dd
       const result = await dialog.showSaveDialog(senderWin, {
         defaultPath: `deal-me-in-backup-${date}.dmibak`,
         filters: [{ name: 'Deal Me In backup', extensions: ['dmibak'] }],

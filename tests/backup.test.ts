@@ -165,21 +165,19 @@ describe('absolutizeDump', () => {
         expect(restored.settings[0]).toEqual({ key: 'currency', value: 'EUR' });
     });
 
-    it('leaves values that are not archive-relative untouched', () => {
+    it('drops paths that do not come from the archive', () => {
         const rows = makeRows();
         const { dump } = relativizeDump(rows);
         dump.players[0].photo_path = '/already/absolute.jpg';
         const restored = absolutizeDump(dump, DST);
-        expect(restored.players[0].photo_path).toBe('/already/absolute.jpg');
+        expect(restored.players[0].photo_path).toBeNull();
     });
 
     it('does not let dot segments escape the destination root', () => {
-        // `photos/..` matches the archive convention but must not resolve to
-        // userData itself.
         const rows = makeRows();
         rows.players[0].photo_path = 'photos/..';
         const restored = absolutizeDump(rows, DST);
-        expect(restored.players[0].photo_path).toBe('photos/..');
+        expect(restored.players[0].photo_path).toBeNull();
     });
 });
 
@@ -257,19 +255,21 @@ describe('validateDump', () => {
         expect(dump.tournamentResults[0].playtime_sec).toBe(0);
     });
 
-    it('rejects a running tournament whose state is not a JSON object', () => {
+    it('archives a running tournament that could not be reopened', () => {
         const base = { players: [], structures: [], tournamentResults: [], settings: [] };
         for (const bad of ['null', '[]', '42', '"x"', 'not json']) {
-            expect(() => validateDump({
-                ...base,
-                tournaments: [{ id: 1, name: 'T', status: 'running', state: bad }],
-            })).toThrow(/running tournament 1/);
+            const dump = validateDump({ ...base, tournaments: [{ id: 1, name: 'T', status: 'running', state: bad }] });
+            expect(dump.tournaments[0]).toMatchObject({ status: 'archived', state: bad });
         }
-        // Archived snapshots are opaque — only running ones drive hydration.
-        expect(() => validateDump({
-            ...base,
-            tournaments: [{ id: 1, name: 'T', status: 'archived', state: 'null' }],
-        })).not.toThrow();
+        const readable = validateDump({ ...base, tournaments: [{ id: 1, name: 'T', status: 'running', state: '{}' }] });
+        expect(readable.tournaments[0].status).toBe('running');
+    });
+
+    it('forgets references to structures that no longer exist', () => {
+        const { dump } = relativizeDump(makeRows());
+        dump.tournaments[0].structure_id = 99;
+        dump.tournaments[0].structure_name = 'Deleted one';
+        expect(validateDump(dump).tournaments[0]).toMatchObject({ structure_id: null, structure_name: 'Deleted one' });
     });
 });
 
@@ -303,18 +303,6 @@ describe('validateReferentialIntegrity', () => {
         expect(() => validateReferentialIntegrity(d3)).toThrow(/duplicate result rows/);
     });
 
-    it('rejects a tournament referencing a missing structure', () => {
-        // structure_id has no FK in the schema, so replaceAllData would import
-        // the dangling value silently — validation must catch it.
-        const { dump } = relativizeDump(makeRows());
-        dump.tournaments[0].structure_id = 99;
-        expect(() => validateReferentialIntegrity(dump)).toThrow(/missing structure/);
-
-        // A NULL structure_id (or an existing one) stays acceptable.
-        const { dump: d2 } = relativizeDump(makeRows());
-        d2.tournaments[0].structure_id = null;
-        expect(() => validateReferentialIntegrity(d2)).not.toThrow();
-    });
 });
 
 describe('relativizeDump guard', () => {
@@ -535,7 +523,7 @@ describe('exportAllData / importAllData round-trip', () => {
         for (const name of names) zip.addFile(name, Buffer.from('x'));
         zip.writeZip(archivePath);
         for (const name of names) declareSize(archivePath, name, 250 * MB);
-        expect(() => importAllData(archivePath)).toThrow(/unreasonable size/);
+        expect(() => importAllData(archivePath)).toThrow(/larger than 1 GB/);
         expect(replaceAllData).not.toHaveBeenCalled();
     });
 });

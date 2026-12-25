@@ -57,6 +57,8 @@ electron/            Main process (Node context)
   tournament.ts      TournamentManager singleton — all live tournament logic
   db.ts              SQLite open/schema/migrations + every query
   backup.ts          Full-data backup export/import (.dmibak zip, path rewriting)
+  media.ts           Player photo and projector image files
+  display.ts         Which screen the projector opens on
 src/                 Renderer (React SPA, no Node access)
   App.tsx            HashRouter routes + sidebar shell
   components/        One file per page/panel/modal (see inventory below)

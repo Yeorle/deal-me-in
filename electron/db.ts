@@ -2,6 +2,7 @@ import Database from 'better-sqlite3';
 import { app } from 'electron';
 import path from 'node:path';
 import fs from 'node:fs';
+import { deleteMedia } from './media';
 
 let db: Database.Database | undefined;
 
@@ -17,6 +18,10 @@ export function initDB() {
   db = new Database(dbPath, { verbose: app.isPackaged ? undefined : console.log });
   db.pragma('journal_mode = WAL');
   db.pragma('foreign_keys = ON');
+  // Wait for the disk on every commit. The WAL default can lose the last ones in a
+  // power cut, such as results that were just confirmed. At one write per second this
+  // costs nothing noticeable.
+  db.pragma('synchronous = FULL');
 
   const createPlayers = `
     CREATE TABLE IF NOT EXISTS Players (
@@ -85,6 +90,8 @@ export function initDB() {
     db!.exec('CREATE INDEX IF NOT EXISTS idx_results_player ON TournamentResults(player_id)');
     migrateSchema(db!);
     scrubLegacyEmailFromStates(db!);
+    // Versions before deleteStructure() did this left references to deleted structures.
+    db!.exec('UPDATE Tournaments SET structure_id = NULL WHERE structure_id NOT IN (SELECT id FROM Structures)');
   })();
 
 // Seed default data — only on a brand-new database. An existing-but-empty
@@ -153,6 +160,15 @@ function migrateSchema(database: Database.Database) {
   }
 }
 
+// Every player object embedded in a parsed tournament state.
+function statePlayers(state: { tables?: { seats?: { player: unknown }[] }[]; unassignedPlayers?: unknown[]; bustedPlayers?: unknown[] } | null): Record<string, unknown>[] {
+  return [
+    ...(state?.tables ?? []).flatMap(t => (t.seats ?? []).map(s => s.player)),
+    ...(state?.unassignedPlayers ?? []),
+    ...(state?.bustedPlayers ?? []),
+  ].filter((p): p is Record<string, unknown> => !!p && typeof p === 'object' && !Array.isArray(p));
+}
+
 // One-time, idempotent cleanup for databases written before the tournament
 // state snapshots were PII-sanitized: they may still embed `email` on players
 // in tables/unassigned/busted. getStateForSave() no longer writes it, but the
@@ -167,17 +183,12 @@ function scrubLegacyEmailFromStates(database: Database.Database) {
       const state = JSON.parse(row.state);
       if (!state || typeof state !== 'object' || Array.isArray(state)) continue;
       let changed = false;
-      const strip = (p: unknown) => {
-        if (p && typeof p === 'object' && !Array.isArray(p) && 'email' in p) {
-          delete (p as Record<string, unknown>).email;
+      for (const p of statePlayers(state)) {
+        if ('email' in p) {
+          delete p.email;
           changed = true;
         }
-      };
-      for (const table of state.tables ?? []) {
-        for (const seat of table.seats ?? []) strip(seat.player);
       }
-      for (const p of state.unassignedPlayers ?? []) strip(p);
-      for (const p of state.bustedPlayers ?? []) strip(p);
       if (changed) update.run(JSON.stringify(state), row.id);
     } catch {
       // Unparseable snapshot — leave it alone.
@@ -230,17 +241,6 @@ export function saveStructure(structure: { name: string; starting_chips: number;
 export function getStructures() {
   const stmt = getDB().prepare('SELECT * FROM Structures ORDER BY id');
   return stmt.all();
-}
-
-// Best-effort file removal — a missing file is fine, anything else is logged.
-function tryUnlink(filePath: string) {
-  try {
-    fs.unlinkSync(filePath);
-  } catch (e) {
-    if ((e as NodeJS.ErrnoException).code !== 'ENOENT') {
-      console.error('Failed to delete file:', filePath, e);
-    }
-  }
 }
 
 // Remove a player's trace from every tournament's `state` JSON snapshot.
@@ -308,6 +308,26 @@ function scrubPlayerFromTournamentStates(playerId: number) {
   }
 }
 
+// Running tournaments that are not loaded keep their own copy of each player. Without
+// this they would come back with the old name and a photo that no longer exists. (The
+// loaded one is updated in memory, see TournamentManager.updatePlayerInfo.)
+function updatePlayerInRunningTournaments(player: { id: number; name: string; nickname?: string; photo_path?: string }) {
+  const rows = getDB().prepare("SELECT id, state FROM Tournaments WHERE status = 'running'").all() as { id: number; state: string | null }[];
+  const update = getDB().prepare('UPDATE Tournaments SET state = ? WHERE id = ?');
+  for (const row of rows) {
+    try {
+      const state = JSON.parse(row.state ?? 'null');
+      const copies = statePlayers(state).filter(p => p.id === player.id);
+      for (const copy of copies) {
+        Object.assign(copy, { name: player.name, nickname: player.nickname || undefined, photo_path: player.photo_path || undefined });
+      }
+      if (copies.length > 0) update.run(JSON.stringify(state), row.id);
+    } catch {
+      // Unreadable snapshot: it cannot be resumed either.
+    }
+  }
+}
+
 export function updatePlayer(player: { id: number; name: string; nickname?: string; email?: string; photo_path?: string }) {
   const previous = getDB().prepare('SELECT photo_path FROM Players WHERE id = ?').get(player.id) as { photo_path: string | null } | undefined;
   // is_deleted guard: writing onto a soft-deleted row would half-resurrect it
@@ -317,17 +337,21 @@ export function updatePlayer(player: { id: number; name: string; nickname?: stri
     SET name = @name, nickname = @nickname, email = @email, photo_path = @photo_path
     WHERE id = @id AND is_deleted = 0
   `);
-  const result = stmt.run({
-    ...player,
-    nickname: player.nickname || null,
-    email: player.email || null,
-    photo_path: player.photo_path || null
-  });
+  const result = getDB().transaction(() => {
+    const res = stmt.run({
+      ...player,
+      nickname: player.nickname || null,
+      email: player.email || null,
+      photo_path: player.photo_path || null
+    });
+    if (res.changes > 0) updatePlayerInRunningTournaments(player);
+    return res;
+  })();
   // A replaced photo would otherwise be orphaned in userData/photos forever.
   // Only unlink when the UPDATE actually matched a row — if the player was
   // soft-deleted elsewhere, the row still references the old photo.
   if (result.changes > 0 && previous?.photo_path && previous.photo_path !== (player.photo_path || null)) {
-    tryUnlink(previous.photo_path);
+    deleteMedia(previous.photo_path);
   }
   return result;
 }
@@ -339,12 +363,7 @@ export function getRunningTournamentsWithPlayer(playerId: number): string[] {
   const rows = getDB().prepare("SELECT name, state FROM Tournaments WHERE status = 'running' ORDER BY id").all() as { name: string; state: string | null }[];
   return rows.filter(row => {
     try {
-      const state = JSON.parse(row.state ?? 'null');
-      return [
-        ...(state?.tables ?? []).flatMap((t: { seats?: { player: unknown }[] }) => (t.seats ?? []).map(s => s.player)),
-        ...(state?.unassignedPlayers ?? []),
-        ...(state?.bustedPlayers ?? []),
-      ].some((p: { id?: number } | null) => p?.id === playerId);
+      return statePlayers(JSON.parse(row.state ?? 'null')).some(p => p.id === playerId);
     } catch {
       return false; // unreadable snapshot: it cannot be resumed either
     }
@@ -371,7 +390,7 @@ export function deletePlayer(id: number) {
     return res;
   })();
   // File deletion is best-effort and outside the DB transaction.
-  if (row?.photo_path) tryUnlink(row.photo_path);
+  deleteMedia(row?.photo_path);
   return result;
 }
 
