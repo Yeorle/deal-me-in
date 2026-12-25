@@ -1,29 +1,67 @@
 name: CI
 
+# Branches are checked through their pull request, so pushes only matter on main.
 on:
   push:
+    branches: [main]
   pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   checks:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     env:
-      # lint / tsc / vitest never launch Electron (tests mock it), so the
-      # ~100 MB binary download is skipped.
+      # Nothing here launches Electron, so skip its ~100 MB download.
       ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm run lint
-      # The plain `tsc` run ignores project references, so the Vite config
-      # files (tsconfig.node.json) need their own typecheck pass.
-      - run: npx tsc --noEmit && npx tsc -p tsconfig.node.json --noEmit
-      # Build the renderer + main/preload bundles (not electron-builder — that
-      # needs the Electron binary). Catches build-only breakage the typecheck
-      # and tests cannot see (CSP injection, plugin/assets regressions).
+      - run: npm run check
+
+  # Package the app and play a short tournament in it on every platform we ship.
+  # A green build says nothing about whether the app starts.
+  app:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            executable: linux-unpacked/deal-me-in
+          - os: windows-latest
+            executable: win-unpacked/Deal me in.exe
+          - os: macos-latest
+            executable: mac-arm64/Deal me in.app/Contents/MacOS/Deal me in
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    env:
+      # There is no signing certificate; do not look for one.
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
       - run: npx vite build
-      - run: npm run test
+      - run: npx electron-builder --dir --publish never
+      - name: Smoke test the packaged app
+        env:
+          EXECUTABLE: ${{ matrix.executable }}
+        run: |
+          version=$(node -p "require('./package.json').version")
+          SMOKE_APP="$PWD/release/$version/$EXECUTABLE" npm run test:smoke

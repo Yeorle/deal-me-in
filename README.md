@@ -107,6 +107,9 @@ npm run check        # lint, type-check, unit tests and production build
 npm run test:smoke   # plays a short tournament in the built app (run the check first)
 ```
 
+CI runs the check, then packages the app on Linux, Windows and macOS and runs the smoke
+test against each package.
+
 ## Building a release
 
 ```bash

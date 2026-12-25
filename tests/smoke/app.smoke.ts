@@ -83,9 +83,10 @@ test('a tournament can be created, played, resumed after a crash and saved', asy
     await expect.poll(async () => (await state(page)).playersRemaining).toBe(9);
     const beforeCrash = await state(page);
 
-    // The app dies without warning. Nothing already done may be lost.
+    // The app dies without warning. Nothing already done may be lost. Ask the app for
+    // its process id: on Windows, app.process() is the shell Playwright starts it from.
     const exited = new Promise(resolve => app!.process().once('exit', resolve));
-    app!.process().kill('SIGKILL');
+    process.kill(await app!.evaluate(() => process.pid), 'SIGKILL');
     await exited;
     page = await launch();
     await button(page, 'PLAY').waitFor();
