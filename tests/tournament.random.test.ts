@@ -26,6 +26,7 @@ vi.mock('../electron/db', () => ({
     },
     updateTournamentState: (_id: number, state: object) => { (store.row as Row).state = JSON.stringify(state); },
     archiveTournament: vi.fn(),
+    setActiveTournament: vi.fn(),
     finalizeTournament: (_id: number, results: unknown[]) => { store.results = results; },
 }));
 

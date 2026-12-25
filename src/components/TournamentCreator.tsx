@@ -6,8 +6,11 @@ import { currencySymbol } from '../utils/format';
 
 interface TournamentCreatorProps {
     onClose: () => void;
-    onSave: (config: { structureId: number; playerIds: number[]; maxPlayersPerTable: number; name: string; autoBalance: boolean; autoMerge: boolean; shuffleFinalTable: boolean; prizes: Prize[]; entryFee: number }) => Promise<void>;
+    onSave: (config: { structureId: number; playerIds: number[]; tableCount: number; maxPlayersPerTable: number; name: string; autoBalance: boolean; autoMerge: boolean; shuffleFinalTable: boolean; prizes: Prize[]; entryFee: number }) => Promise<void>;
 }
+
+// Scrolling the form with the pointer over a focused number field would change it.
+const blurOnWheel = (e: React.WheelEvent<HTMLInputElement>) => e.currentTarget.blur();
 
 const TournamentCreator: React.FC<TournamentCreatorProps> = ({ onClose, onSave }) => {
     const { t, formatCurrency, currency, language } = useSettings();
@@ -15,7 +18,8 @@ const TournamentCreator: React.FC<TournamentCreatorProps> = ({ onClose, onSave }
     const [players, setPlayers] = useState<Player[]>([]);
     const [selectedStructureId, setSelectedStructureId] = useState<number | null>(null);
     const [selectedPlayerIds, setSelectedPlayerIds] = useState<number[]>([]);
-    const [numTables, setNumTables] = useState<number>(1);
+    // null until the operator types a number: then it follows the selected players.
+    const [chosenTables, setChosenTables] = useState<number | null>(null);
     const [maxPlayersPerTable, setMaxPlayersPerTable] = useState<number>(9);
     const [isLoading, setIsLoading] = useState(false);
     const [tournamentName, setTournamentName] = useState('');
@@ -48,7 +52,10 @@ const TournamentCreator: React.FC<TournamentCreatorProps> = ({ onClose, onSave }
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
-    const totalSeats = numTables * maxPlayersPerTable;
+    const isInvalidSize = !Number.isInteger(maxPlayersPerTable) || maxPlayersPerTable < 2 || maxPlayersPerTable > 10;
+    const numTables = chosenTables ?? Math.max(1, isInvalidSize ? 1 : Math.ceil(selectedPlayerIds.length / maxPlayersPerTable));
+    const isInvalidTables = !Number.isInteger(numTables) || numTables < 1;
+    const totalSeats = isInvalidSize || isInvalidTables ? 0 : numTables * maxPlayersPerTable;
     const isCapacityError = selectedPlayerIds.length > totalSeats;
     const isNoPlayers = selectedPlayerIds.length === 0;
 
@@ -67,6 +74,7 @@ const TournamentCreator: React.FC<TournamentCreatorProps> = ({ onClose, onSave }
             await onSave({
                 structureId: selectedStructureId,
                 playerIds: selectedPlayerIds,
+                tableCount: numTables,
                 maxPlayersPerTable,
                 name: tournamentName,
                 autoBalance,
@@ -149,16 +157,18 @@ const TournamentCreator: React.FC<TournamentCreatorProps> = ({ onClose, onSave }
                             <label className="block text-micro uppercase text-ink-muted mb-1.5">{t('creator.numTables')}</label>
                             <input
                                 type="number"
+                                onWheel={blurOnWheel}
                                 min="1"
                                 className={inputClass}
                                 value={numTables}
-                                onChange={(e) => setNumTables(Number(e.target.value))}
+                                onChange={(e) => setChosenTables(Number(e.target.value))}
                             />
                         </div>
                         <div>
                             <label className="block text-micro uppercase text-ink-muted mb-1.5">{t('creator.maxPlayersPerTable')}</label>
                             <input
                                 type="number"
+                                onWheel={blurOnWheel}
                                 min="2"
                                 max="10"
                                 className={inputClass}
@@ -220,6 +230,7 @@ const TournamentCreator: React.FC<TournamentCreatorProps> = ({ onClose, onSave }
                         <div className="relative">
                             <input
                                 type="number"
+                                onWheel={blurOnWheel}
                                 min="0"
                                 step="1"
                                 className={`${inputClass} pr-8 tabular`}
@@ -245,6 +256,7 @@ const TournamentCreator: React.FC<TournamentCreatorProps> = ({ onClose, onSave }
                                     <div className="relative flex-1">
                                         <input
                                             type="number"
+                                            onWheel={blurOnWheel}
                                             min="0"
                                             step="1"
                                             className={`${inputClass} pr-8 tabular`}

@@ -1,4 +1,4 @@
-import { test, expect, beforeAll, afterAll } from 'vitest';
+import { test, expect, beforeEach, afterEach } from 'vitest';
 import { _electron, type ElectronApplication, type Page } from 'playwright-core';
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
@@ -51,11 +51,12 @@ async function bustFirstSeatedPlayer(page: Page) {
     await page.getByRole('dialog').getByRole('button', { name: 'Bust' }).click();
 }
 
-beforeAll(() => {
+beforeEach(() => {
+    problems.length = 0;
     dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dmi-smoke-'));
 });
 
-afterAll(async () => {
+afterEach(async () => {
     await app?.close();
     fs.rmSync(dataDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 });
@@ -129,5 +130,42 @@ test('a tournament can be created, played, resumed after a crash and saved', asy
     expect(results!.results[0].prize).toBe(200);
     expect(results!.results[9].player_id).toBe(beforeCrash.bustedPlayers[0].id);
 
+    expect(problems).toEqual([]);
+});
+
+test('several tournaments can be open, and ending one leads back to the others', async () => {
+    const page = await launch();
+    const create = async (name: string, tables: string) => {
+        await button(page, 'New Tournament').click();
+        await page.getByPlaceholder('e.g. Friday Night Poker').fill(name);
+        await page.locator('input[type=number]').nth(0).fill(tables);
+        // Scrolling with the pointer over a focused field must not change it. Small steps,
+        // as from a trackpad: Chromium ignores large ones here.
+        const fee = page.locator('input[type=number]').nth(2);
+        await fee.fill('20');
+        await fee.hover();
+        for (let i = 0; i < 20; i++) {
+            await page.mouse.wheel(0, 4);
+            await page.waitForTimeout(20);
+        }
+        expect(await fee.inputValue()).toBe('20');
+        await button(page, 'Create Tournament').click();
+        await expect.poll(async () => (await state(page)).name).toBe(name);
+    };
+
+    await create('Main Event', '3');
+    await button(page, 'Randomize').click();
+    await button(page, 'OK').click();
+    expect((await state(page)).tables).toHaveLength(3);
+
+    await create('Side Event', '2');
+    await button(page, 'TERMINATE').click();
+    await button(page, 'Archive without results').click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Archive without results' }).click();
+    await page.getByText('No tournament currently running.').waitFor();
+
+    await button(page, 'Switch to').click();
+    await expect.poll(async () => (await state(page)).name).toBe('Main Event');
+    expect((await state(page)).tables).toHaveLength(3);
     expect(problems).toEqual([]);
 });

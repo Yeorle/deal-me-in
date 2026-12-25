@@ -47,6 +47,7 @@ const ControlPanel: React.FC = () => {
         currentLevelIndex: 0,
         elapsedTime: 0
     });
+    const [isStateLoaded, setIsStateLoaded] = useState(false);
     const [isCreatorOpen, setIsCreatorOpen] = useState(false);
     const [runningTournaments, setRunningTournaments] = useState<{ id: number; name: string; start_date: string }[]>([]);
 
@@ -70,6 +71,7 @@ const ControlPanel: React.FC = () => {
             const levelChanged = lastLevelIndex !== null && lastLevelIndex !== state.currentLevelIndex;
             lastLevelIndex = state.currentLevelIndex;
             if (levelChanged) setDragTime(null);
+            setIsStateLoaded(true);
             setTimerState({
                 id: state.id,
                 remainingTime: state.timeLeftInLevel,
@@ -336,11 +338,9 @@ const ControlPanel: React.FC = () => {
                     </div>
                 )}
 
-                {/* Before the first broadcast/fetch lands, timerState.id is undefined —
-                    without this gate the live tournament itself would appear
-                    under "Other running tournaments" and switching to it would
-                    needlessly pause its clock. */}
-                {timerState.id != null && runningTournaments.filter(rt => rt.id !== timerState.id).length > 0 && (
+                {/* Until the state has loaded, the live tournament itself would appear in
+                    this list, and switching to it would needlessly pause its clock. */}
+                {isStateLoaded && runningTournaments.filter(rt => rt.id !== timerState.id).length > 0 && (
                     <div className="mt-4 bg-surface border border-line rounded overflow-hidden">
                         <div className="px-5 py-3 border-b border-line text-micro uppercase text-ink-muted">
                             {t('controlPanel.otherRunning')}

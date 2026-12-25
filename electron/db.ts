@@ -427,14 +427,22 @@ export function createTournament(name: string, state: object, meta: TournamentMe
   });
 }
 
+const ACTIVE_TOURNAMENT_KEY = 'activeTournamentId';
+
+export function setActiveTournament(id: number) {
+  setSetting(ACTIVE_TOURNAMENT_KEY, String(id));
+}
+
+// The running tournament to open at startup: the one last in use, or else the
+// newest one.
 export function getRunningTournament() {
   const stmt = getDB().prepare(`
         SELECT * FROM Tournaments
         WHERE status = 'running'
-        ORDER BY id DESC
+        ORDER BY CAST(id AS TEXT) = (SELECT value FROM Settings WHERE key = ?) DESC, id DESC
         LIMIT 1
     `);
-  return stmt.get();
+  return stmt.get(ACTIVE_TOURNAMENT_KEY);
 }
 
 export function getRunningTournaments() {

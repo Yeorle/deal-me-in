@@ -43,7 +43,7 @@ contextBridge.exposeInMainWorld('api', {
   openProjector: () => ipcRenderer.invoke('window:open-projector'),
   getStructures: () => ipcRenderer.invoke('db:get-structures'),
   openStructureEditor: (id?: number) => ipcRenderer.invoke('window:open-structure-editor', id),
-  createTournament: (config: { structureId: number; playerIds: number[]; maxPlayersPerTable: number; name: string; autoBalance: boolean; autoMerge: boolean; shuffleFinalTable: boolean; prizes: { place: number; amount: number }[]; entryFee: number }) => ipcRenderer.invoke('tournament:create', config),
+  createTournament: (config: { structureId: number; playerIds: number[]; tableCount: number; maxPlayersPerTable: number; name: string; autoBalance: boolean; autoMerge: boolean; shuffleFinalTable: boolean; prizes: { place: number; amount: number }[]; entryFee: number }) => ipcRenderer.invoke('tournament:create', config),
   getTournamentState: () => ipcRenderer.invoke('tournament:get-state'),
   getStandings: () => ipcRenderer.invoke('tournament:get-standings'),
   finalizeTournament: (survivorIds: number[], eliminatedIds: number[]) => ipcRenderer.invoke('tournament:finalize', survivorIds, eliminatedIds),

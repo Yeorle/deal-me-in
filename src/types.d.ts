@@ -222,7 +222,7 @@ declare global {
             openProjector: () => Promise<void>;
             getStructures: () => Promise<Structure[]>;
             openStructureEditor: (id?: number) => Promise<void>;
-            createTournament: (config: { structureId: number; playerIds: number[]; maxPlayersPerTable: number; name: string; autoBalance: boolean; autoMerge: boolean; shuffleFinalTable: boolean; prizes: Prize[]; entryFee: number }) => Promise<{ success: boolean }>;
+            createTournament: (config: { structureId: number; playerIds: number[]; tableCount: number; maxPlayersPerTable: number; name: string; autoBalance: boolean; autoMerge: boolean; shuffleFinalTable: boolean; prizes: Prize[]; entryFee: number }) => Promise<{ success: boolean }>;
             getTournamentState: () => Promise<TournamentState>;
             getStandings: () => Promise<StandingRow[]>;
             // Both lists best place first.

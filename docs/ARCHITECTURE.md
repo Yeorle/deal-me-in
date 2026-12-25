@@ -137,7 +137,7 @@ applies, in priority order (`checkTableHealth()` in `electron/tournament.ts`):
 
 1. **Final-table shuffle** (if `shuffleFinalTable` and >1 table and all remaining players fit one table): gather all seated *and unassigned* players, shuffle, reseat everyone on table 1.
 2. **Auto-merge** (if `autoMerge`): if the field fits into N−1 tables, remove the last table and distribute its players into empty seats elsewhere, then recursively re-check.
-3. **Auto-balance** (if `autoBalance`): while `max − min ≥ 2` players across tables, move one player at a time from the fullest to the emptiest table.
+3. **Auto-balance** (if `autoBalance`): while `max − min ≥ 2` players across tables, move one player at a time, drawn at random, from the fullest to the emptiest table.
 
 All capacity checks count `unassignedPlayers` as active, so a merge or collapse never
 removes seats a pending player still needs; `unbustPlayer()` additionally calls
@@ -290,7 +290,7 @@ Details worth knowing:
 - **Places and playtime.** `bustPlayer()` records the elapsed time and an elimination number for the player; both are kept after an un-bust until the player is seated again, so an un-bust by mistake is undone exactly by busting them again. `rankPlayers()` lists survivors first, then eliminated players from last out to first out, and assigns places and prizes in that order. Survivors get the full `elapsedTime` as playtime.
 - **`finalize(survivorIds, eliminatedIds)`** takes the order the operator confirmed for both groups. Unknown ids are ignored and players left out keep their order after the others, so nobody is dropped from the results.
 - **`reset()` vs `finalize()`** both archive and both call the shared `clearInMemory()`; archiving is the caller's responsibility (never double-archive).
-- **Multiple running tournaments.** Creating a tournament while another runs first saves the old one; both stay `status='running'`. The ControlPanel lists "other running tournaments" and `switchTournament(id)` re-hydrates the singleton from any running row (always paused after a switch). On app startup, `load()` resumes the *most recent* running tournament, paused.
+- **Multiple running tournaments.** Creating a tournament while another runs first saves the old one; both stay `status='running'`. The ControlPanel lists "other running tournaments" and `switchTournament(id)` re-hydrates the singleton from any running row (always paused after a switch). On app startup, `load()` resumes the running tournament that was last in use, paused.
 
 ## Settings and i18n
 

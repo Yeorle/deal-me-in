@@ -224,6 +224,18 @@ describe('running tournaments and structures', () => {
         expect(db.getAllRowsForExport().tournamentResults).toHaveLength(0);
     });
 
+    it('reopens the tournament last in use, not the newest', () => {
+        const [first, second, third] = [createTournament(), createTournament(), createTournament()];
+        const opened = () => (db.getRunningTournament() as TournamentRow).id;
+        expect(opened()).toBe(third);
+        db.setActiveTournament(second);
+        expect(opened()).toBe(second);
+        db.archiveTournament(second);
+        expect(opened()).toBe(third);
+        db.archiveTournament(third);
+        expect(opened()).toBe(first);
+    });
+
     it('unlinks a deleted structure but keeps its name on past tournaments', () => {
         const id = createTournament();
         db.deleteStructure(1);
