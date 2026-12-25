@@ -54,7 +54,7 @@ electron/
   main.ts        app lifecycle
   windows.ts     control panel, projector and structure editor windows
   ipc/           request handlers by topic
-  tournament.ts  TournamentManager singleton — the live tournament state
+  tournament/    the live tournament: clock, seating, standings
   db/            better-sqlite3 setup, migrations, queries, demo data
   preload.ts     builds window.api from the contract
 shared/

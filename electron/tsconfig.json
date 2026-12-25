@@ -1,6 +1,6 @@
 {
   // The main process and the preload: Node and Electron, no browser globals.
   "extends": "../tsconfig.base.json",
-  "compilerOptions": { "types": ["node"] },
+  "compilerOptions": { "types": ["node"], "noUncheckedIndexedAccess": true },
   "include": [".", "../shared"]
 }

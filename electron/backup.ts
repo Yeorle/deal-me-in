@@ -375,11 +375,9 @@ export function validateReferentialIntegrity(dump: DataDumpRows): void {
 // Only flat entries directly inside photos/ or projector/ are extractable —
 // everything else (nested dirs, ../ traversal, absolute paths) is ignored.
 export function sanitizeZipEntryName(entryName: string): { folder: 'photos' | 'projector'; basename: string } | null {
-    const m = /^(photos|projector)\/([^/\\]+)$/.exec(entryName);
-    if (!m) return null;
-    const basename = m[2];
-    if (basename === '.' || basename === '..') return null;
-    return { folder: m[1] as 'photos' | 'projector', basename };
+    const [, folder, basename] = /^(photos|projector)\/([^/\\]+)$/.exec(entryName) ?? [];
+    if (!basename || basename === '.' || basename === '..') return null;
+    return { folder: folder as 'photos' | 'projector', basename };
 }
 
 // ---------------------------------------------------------------------------

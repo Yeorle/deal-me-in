@@ -24,7 +24,7 @@ npm run test:smoke   # plays a short tournament in the built app (run the check 
 
 CI also packages the app and runs the smoke test on Linux, Windows and macOS.
 
-If you change the tournament engine (`electron/tournament.ts`), please add or
+If you change the tournament engine (`electron/tournament/`), please add or
 extend a test in `tests/` — that file decides real tournaments' results and
 money, so regressions there are the expensive kind.
 

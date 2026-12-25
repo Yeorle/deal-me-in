@@ -47,12 +47,13 @@ export const backupHandlers = {
                 filters: [{ name: 'Deal me in backup', extensions: ['dmibak', 'zip'] }],
                 properties: ['openFile'],
             });
-            if (canceled || filePaths.length === 0) return { ok: true, canceled: true };
+            const [source] = filePaths;
+            if (canceled || !source) return { ok: true, canceled: true };
             // Stop the clock first: a tick after the import would save the old tournament
             // over imported rows.
             wasRunning = !tournamentManager.getState().isPaused;
             tournamentManager.pauseTimer();
-            const { safetyBackupPath } = importAllData(filePaths[0]);
+            const { safetyBackupPath } = importAllData(source);
             showImportedData();
             return { ok: true, backupPath: safetyBackupPath };
         } catch (e) {

@@ -14,7 +14,7 @@ gotchas, see [CLAUDE.md](../CLAUDE.md).
 2. [Repository layout](#repository-layout)
 3. [Process model](#process-model)
 4. [Main process](#main-process)
-   - [The tournament engine (`tournament.ts`)](#the-tournament-engine-tournamentts)
+   - [The tournament engine (`tournament/`)](#the-tournament-engine-tournament)
    - [The database layer (`db/`)](#the-database-layer-db)
    - [The bridge between the processes (`shared/ipc.ts`)](#the-bridge-between-the-processes-sharedipcts)
 5. [Renderer](#renderer)
@@ -56,7 +56,7 @@ electron/            Main process (Node context)
   windows.ts         The three windows, the menu, sending events to the pages
   ipc/               Request handlers by topic
   preload.ts         Builds window.api from shared/ipc.ts
-  tournament.ts      TournamentManager singleton — all live tournament logic
+  tournament/        The live tournament: rules (clock, seating, standings), snapshot, manager
   db/                SQLite: connection, migrations, and the queries by topic
   backup.ts          Full-data backup export/import (.dmibak zip, path rewriting)
   media.ts           Player photo and projector image files, media:// protocol
@@ -105,60 +105,65 @@ renderers are disposable views*.
 Key consequences:
 
 - **Renderers never mirror tournament state.** They fetch it once on mount (`window.api.getTournamentState()`) and then re-render from each `onTournamentState` broadcast, which carries the *entire* `TournamentState` snapshot.
-- **Every mutation broadcasts and persists.** `broadcastState()` calls `save()` (write the state JSON to SQLite) and then pushes the snapshot to every registered window. `addWindow()` also sends one snapshot right away, but a new page is not listening yet, so the fetch on mount is what makes a new window render.
+- **Every mutation broadcasts and persists.** The manager writes the state to SQLite and then pushes the snapshot to every registered window. `addWindow()` also sends one snapshot right away, but a new page is not listening yet, so the fetch on mount is what makes a new window render.
 - **Windows must be registered.** `tournamentManager.addWindow(win)` subscribes a window to broadcasts and auto-unsubscribes on `closed`. The main and projector windows are registered; the structure editor is intentionally not (it only edits DB rows and never shows live state).
 - **`HashRouter` is mandatory** because production loads the bundle via `file://`, where path-based routing cannot work.
 
 ## Main process
 
-### The tournament engine (`tournament.ts`)
+### The tournament engine (`tournament/`)
 
-`TournamentManager` is instantiated once at the bottom of the file
-(`tournamentManager` in `electron/tournament.ts`) and holds the entire live
-tournament in private fields: `levels`, `tables` (each a list of `Seat`s with
-`player: Player | null`), `unassignedPlayers`, `bustedPlayers`, `prizes`, timer
-bookkeeping, and the `bustElapsed` map.
+The tournament is one plain object (`Tournament` in `state.ts`). Around it are modules with
+the rules, which know nothing of Electron, the database or windows, and one manager with
+all the side effects:
+
+| File | Contains |
+| --- | --- |
+| `state.ts` | the `Tournament` object and how a new one starts |
+| `clock.ts` | real time into tournament time: levels, late ticks, sleep |
+| `seating.ts` | draws, merging, balancing, the final table |
+| `standings.ts` | eliminations, places and prizes |
+| `snapshot.ts` | writing and reading the `state` column |
+| `manager.ts` | `TournamentManager`: applies one action, saves once, tells the windows once |
+
+`index.ts` creates the one instance the app uses.
 
 **Player location model.** A player is in exactly one of three places:
 
 1. seated — referenced by some `seat.player`;
 2. `unassignedPlayers[]` — in the tournament but not seated (freshly created tournament, or just un-busted);
-3. `bustedPlayers[]` — eliminated. Seats have no "busted" flag; an empty seat is just empty, and "is this player out?" means "are they in `bustedPlayers`?". The *append order* of `bustedPlayers` is the finishing order (first out = last place).
+3. `bustedPlayers[]` — eliminated. Seats have no "busted" flag; an empty seat is just empty, and "is this player out?" means "are they in `bustedPlayers`?". The order of `bustedPlayers` is the finishing order (first out = last place).
 
-**Timer engine.** The clock measures elapsed time, it does not count ticks
-(`startTimer`/`pauseTimer`/`tick` in `electron/tournament.ts`):
+**Clock.** It measures elapsed time, it does not count ticks:
 
-- It runs on `performance.now()`, which only moves forward. Correcting the system clock does not affect the tournament. Tests pass their own time source to the constructor.
-- `startTimer()` records when the segment started plus the `timeLeftInLevel`/`elapsedTime` at that instant, then runs a 250 ms `setInterval`. The control panel does not offer Play while anyone is waiting for a seat; the engine does not check, because a dialog that paused a running clock must be able to resume it.
-- Each `tick()` recomputes both values from that anchor, so a late tick never loses time.
+- It runs on `performance.now()`, which only moves forward. Correcting the system clock does not affect the tournament. Tests pass their own time source to the `TournamentManager` constructor.
+- Starting it records when the segment started plus the `timeLeftInLevel`/`elapsedTime` at that instant, then runs a 250 ms `setInterval`. The control panel does not offer Play while anyone is waiting for a seat; the engine does not check, because a dialog that paused a running clock must be able to resume it.
+- Each tick recomputes both values from that anchor, so a late tick never loses time.
 - When the computer goes to sleep, `pauseForSleep()` pauses the clock at that moment (`powerMonitor` in `main.ts`). As a fallback, a tick that comes more than a minute after the previous one means the computer slept unannounced, and the clock is paused as of the previous tick.
 - Broadcasts (and therefore SQLite writes) are gated on the whole-second value changing, keeping writes at ~1/sec.
 - Level rollover is a loop, so one late tick can cross several levels. Each new segment is anchored exactly where the previous level ended. The end of the final level pauses the timer.
-- Sound cues are emitted at level/break start, at the ≤5 s warning crossing, and on elimination — to a single designated `primaryWindow` (the main control window) so multiple open windows never double-play audio.
+- Sound cues are emitted at level/break start, at the ≤5 s warning crossing, and on elimination — to the control panel only.
 
 Manual playhead controls (`setTimeLeftInLevel`, `goToNextLevel`, `goToPreviousLevel`)
 re-anchor the timer if it is running. `goToPreviousLevel` has "media-player" semantics:
 more than 10 s into a level restarts the level; otherwise it jumps to the previous one.
 
-**Seating and table health.** `checkTableHealth()` runs after every bust, and when the last waiting player has been seated. It
-applies, in priority order (`checkTableHealth()` in `electron/tournament.ts`):
+**Seating.** `tidyTables()` runs after every bust, and when the last waiting player has been
+seated, but not after the first draw: the operator gets the number of tables they asked for.
+It applies, in this order:
 
 1. **Final-table shuffle** (if `shuffleFinalTable` and >1 table and all remaining players fit one table): gather all seated *and unassigned* players, shuffle, reseat everyone on table 1.
 2. **Auto-merge** (if `autoMerge`): if the field fits into N−1 tables, remove the last table and distribute its players into empty seats elsewhere, then recursively re-check.
 3. **Auto-balance** (if `autoBalance`): while `max − min ≥ 2` players across tables, move one player at a time, drawn at random, from the fullest to the emptiest table.
 
-All capacity checks count `unassignedPlayers` as active, so a merge or collapse never
-removes seats a pending player still needs; `unbustPlayer()` additionally calls
-`ensureSeatCapacity()`, opening a new table when the room is full (un-busting after a
-merge must never strand a player), and `bustPlayer()` also works on unassigned players
-so an accidental un-bust is reversible. Seat draws use the exported Fisher–Yates
-`shuffle()` helper.
+People waiting for a seat count as playing, so a merge never takes away seats they need.
+`unbustPlayer()` opens a new table when the room is full, which closes again by itself if it
+turns out not to be needed. Nobody else moves until the player sits down.
 
-Every algorithm emits a `SeatMove[]` describing who moved where and why
-(`'random' | 'manual' | 'merge' | 'balance' | 'final-table'`), broadcast on
-`onSeatMoves` and rendered by `SeatMovePopup` in the control window (which
-queues batches, since a merge can immediately trigger a balance). All three
-algorithms pause the clock before moving players.
+Every function returns the `SeatMove[]` that happened (`'random' | 'manual' | 'merge' |
+'balance' | 'final-table'`). The manager sends them with `onSeatMoves`, and `SeatMovePopup`
+in the control panel shows them. If players had to move because of a merge, a balance or the
+final table, the clock pauses.
 
 **Standings and finalize.** See [Tournament lifecycle](#tournament-lifecycle).
 
@@ -173,7 +178,7 @@ that have run. An existing database is copied to `backups/` before it is changed
 missing migrations run in one transaction, so an update either succeeds completely or
 changes nothing. The first one, `baseline`, accepts databases from before versions were
 counted, in any earlier shape. Changes to the `state` JSON *content* are not migrated here;
-`applySavedState()` handles them with defaults (see the `/edit-tournament-state` skill).
+`readSnapshot()` handles them with defaults (see the `/edit-tournament-state` skill).
 
 All query functions are thin, synchronous prepared statements. Multi-statement writes
 (`finalizeTournament`, `replaceAllData`) run inside `db.transaction()`.
@@ -246,9 +251,9 @@ Design rules that everything else depends on:
 - **`TournamentResults` is the canonical reporting source.** History and profile pages query it (via `getTournamentResults` / `getPlayerProfile` with their aggregate SQL); nothing re-derives results from the `state` JSON.
 - **Earnings are never stored.** `earnings = prize − entry_fee` is computed on read: per row in the renderer, totals per currency in `getPlayerProfile()`.
 - **Soft delete.** `deletePlayer()` sets `is_deleted = 1`, blanks `name` (legacy `NOT NULL`), nulls the PII columns, deletes the photo file, and scrubs the player from every tournament's `state` JSON snapshot. `getPlayers()` filters deleted rows and `getPlayerProfile()` returns `null` for them; result joins keep them, rendered as `???` (`common.deletedPlayer`).
-- **State snapshots are PII-sanitized.** `getStateForSave()` persists only `id`/`name`/`nickname`/`photo_path` per player — never `email`.
+- **State snapshots are PII-sanitized.** `toPlayer()` keeps only `id`/`name`/`nickname`/`photo_path` of each player — never `email`.
 - **Units gotcha.** `Structures.data` stores level `duration` in **minutes**; the `createTournament` handler multiplies by 60 once, and everything downstream (engine, timer, state JSON) is in **seconds**.
-- **`state` JSON round-trip.** `getStateForSave()` / `applySavedState()` define exactly which engine fields persist (including `entryFee` and `bustElapsed`, so finalize survives an app restart). `applySavedState` checks the type of every field and falls back to a default, for rows written by older versions or damaged ones.
+- **`state` JSON round-trip.** `toSnapshot()` stores the whole `Tournament` object and `readSnapshot()` rebuilds it (including `entryFee` and `bustElapsed`, so finalize survives an app restart). `readSnapshot()` checks the type of every field and falls back to a default, for rows written by older versions or damaged ones.
 
 ## Tournament lifecycle
 
@@ -263,7 +268,7 @@ TournamentCreator ──createTournament──►   initialize()
         ▼
  running: start/pause · level moves · bustPlayer ⇄ unbustPlayer
         │                │
-        │                └── every bust/unbust → checkTableHealth()
+        │                └── every bust → tidyTables()        
         │                    (final-table shuffle ▸ merge ▸ balance)
         ▼
    ┌────────────────────────────┐
@@ -279,14 +284,14 @@ TournamentCreator ──createTournament──►   initialize()
           └────┬─────┘
                ▼
         archiveTournament()  →  status='archived', end_date set
-        clearInMemory()      →  singleton empty, broadcastState()
+        close()              →  no tournament loaded, all windows told
 ```
 
 Details worth knowing:
 
 - **Places and playtime.** `bustPlayer()` records the elapsed time and an elimination number for the player; both are kept after an un-bust until the player is seated again, so an un-bust by mistake is undone exactly by busting them again. `rankPlayers()` lists survivors first, then eliminated players from last out to first out, and assigns places and prizes in that order. Survivors get the full `elapsedTime` as playtime.
 - **`finalize(survivorIds, eliminatedIds)`** takes the order the operator confirmed for both groups. Unknown ids are ignored and players left out keep their order after the others, so nobody is dropped from the results.
-- **`reset()` vs `finalize()`** both archive and both call the shared `clearInMemory()`; archiving is the caller's responsibility (never double-archive).
+- **`reset()` vs `finalize()`** both archive the tournament and unload it; only `finalize()` stores results.
 - **Multiple running tournaments.** Creating a tournament while another runs first saves the old one; both stay `status='running'`. The ControlPanel lists "other running tournaments" and `switchTournament(id)` re-hydrates the singleton from any running row (always paused after a switch). On app startup, `load()` resumes the running tournament that was last in use, paused.
 
 ## Settings and i18n

@@ -10,7 +10,6 @@ import {
     getTournamentResults,
 } from '../db';
 import { MAX_PLAYERS_PER_TABLE, tournamentManager } from '../tournament';
-import { getControlPanel } from '../windows';
 
 // Wrong numbers here would end up in the results or make the seating loop forever, so
 // refuse them whatever the form allowed.
@@ -56,29 +55,24 @@ export const tournamentHandlers = {
         checkConfig(config);
         const structure = getStructure(config.structureId);
         if (!structure) throw new Error('Structure not found');
-        const window = getControlPanel();
-        if (!window) throw new Error('No control panel');
         tournamentManager.initialize(
-            window,
-            toLevels(structure),
-            getPlayers()
-                .filter((p) => config.playerIds.includes(p.id))
-                .map(toPlayer),
-            config.maxPlayersPerTable,
-            config.name,
-            config.autoBalance,
-            config.autoMerge,
-            config.shuffleFinalTable,
-            structure.starting_chips,
-            config.prizes,
             {
-                // Copies: history must not change when settings or structures do.
+                name: config.name,
+                levels: toLevels(structure),
+                players: getPlayers()
+                    .filter((p) => config.playerIds.includes(p.id))
+                    .map(toPlayer),
+                playersPerTable: config.maxPlayersPerTable,
+                tableCount: config.tableCount,
+                autoBalance: config.autoBalance,
+                autoMerge: config.autoMerge,
+                shuffleFinalTable: config.shuffleFinalTable,
+                startingChips: structure.starting_chips,
+                prizes: config.prizes,
                 entryFee: config.entryFee,
                 currency: getSettings().currency || 'EUR',
-                structureId: structure.id,
-                structureName: structure.name,
             },
-            config.tableCount,
+            structure,
         );
     },
 
