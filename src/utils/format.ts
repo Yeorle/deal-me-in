@@ -1,4 +1,6 @@
-export const formatEuropeanDateTime = (input: string | number | Date): string => {
+// Old or imported tournaments can lack a date.
+export const formatEuropeanDateTime = (input: string | number | Date | null): string => {
+    if (input === null) return '—';
     const d = new Date(input);
     if (isNaN(d.getTime())) return '';
     const dd = String(d.getDate()).padStart(2, '0');
@@ -7,15 +9,6 @@ export const formatEuropeanDateTime = (input: string | number | Date): string =>
     const hh = String(d.getHours()).padStart(2, '0');
     const min = String(d.getMinutes()).padStart(2, '0');
     return `${dd}.${mm}.${yyyy} ${hh}:${min}`;
-};
-
-export const formatEuropeanDate = (input: string | number | Date): string => {
-    const d = new Date(input);
-    if (isNaN(d.getTime())) return '';
-    const dd = String(d.getDate()).padStart(2, '0');
-    const mm = String(d.getMonth() + 1).padStart(2, '0');
-    const yyyy = d.getFullYear();
-    return `${dd}.${mm}.${yyyy}`;
 };
 
 export const formatEuropeanTime = (input: string | number | Date): string => {

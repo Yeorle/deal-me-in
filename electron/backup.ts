@@ -259,7 +259,7 @@ function isJsonObject(json: string | null): boolean {
 }
 
 // Shape-check data.json and normalize every row: rows from older exports may
-// miss columns added later — fill them with the same defaults migrateSchema()
+// miss columns added later — fill them with the same defaults the migrations
 // would (and never let `undefined` reach better-sqlite3, which rejects it).
 export function validateDump(json: unknown): DataDumpRows {
     const d = json as Record<string, unknown> | null;

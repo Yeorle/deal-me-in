@@ -15,7 +15,7 @@ gotchas, see [CLAUDE.md](../CLAUDE.md).
 3. [Process model](#process-model)
 4. [Main process](#main-process)
    - [The tournament engine (`tournament.ts`)](#the-tournament-engine-tournamentts)
-   - [The database layer (`db.ts`)](#the-database-layer-dbts)
+   - [The database layer (`db/`)](#the-database-layer-db)
    - [The IPC surface (`main.ts` + `preload.ts`)](#the-ipc-surface-maints--preloadts)
 5. [Renderer](#renderer)
 6. [Data model](#data-model)
@@ -55,7 +55,7 @@ electron/            Main process (Node context)
   main.ts            App entry: windows, IPC handlers, media:// protocol
   preload.ts         contextBridge: window.api + window.ipcRenderer
   tournament.ts      TournamentManager singleton — all live tournament logic
-  db.ts              SQLite open/schema/migrations + every query
+  db/                SQLite: connection, migrations, and the queries by topic
   backup.ts          Full-data backup export/import (.dmibak zip, path rewriting)
   media.ts           Player photo and projector image files
   display.ts         Which screen the projector opens on
@@ -158,18 +158,18 @@ algorithms pause the clock before moving players.
 
 **Standings and finalize.** See [Tournament lifecycle](#tournament-lifecycle).
 
-### The database layer (`db.ts`)
+### The database layer (`db/`)
 
 `initDB()` opens `userData/poker_manager.db` with WAL mode and `foreign_keys = ON`,
-creates all tables idempotently, runs `migrateSchema()`, and seeds 10 demo players and
+runs the migrations, and seeds 10 demo players and
 2 demo structures on first run.
 
-**Migrations** are additive-only: `migrateSchema()` checks `PRAGMA table_info` for each
-known column and `ALTER TABLE … ADD COLUMN` if missing. SQLite cannot alter existing
-column constraints, so the `CREATE TABLE` bodies only describe *fresh* databases — any
-column added after first release must also appear in `migrateSchema()`. Changes to the
-`state` JSON *content* are not migrated here; they are handled by defaulting in
-`applySavedState()` (the `/edit-tournament-state` skill walks through this).
+**Migrations** are numbered functions in `migrations.ts`. SQLite's `user_version` counts those
+that have run. An existing database is copied to `backups/` before it is changed, and all
+missing migrations run in one transaction, so an update either succeeds completely or
+changes nothing. The first one, `baseline`, accepts databases from before versions were
+counted, in any earlier shape. Changes to the `state` JSON *content* are not migrated here;
+`applySavedState()` handles them with defaults (see the `/edit-tournament-state` skill).
 
 All query functions are thin, synchronous prepared statements. Multi-statement writes
 (`finalizeTournament`, `replaceAllData`) run inside `db.transaction()`.
@@ -184,7 +184,7 @@ All query functions are thin, synchronous prepared statements. Multi-statement w
 All handlers live in one `app.whenReady()` block in `main.ts`. The complete
 channel-by-channel table is maintained in [CLAUDE.md](../CLAUDE.md#ipc-channel-quick-reference);
 the `/add-ipc-channel` skill documents the five files a new channel must touch
-(`db.ts`/`tournament.ts` → `main.ts` → `preload.ts` → `window.d.ts` → caller).
+(`db/`/`tournament.ts` → `main.ts` → `preload.ts` → `window.d.ts` → caller).
 
 Broadcast channels (main → all windows):
 
@@ -233,7 +233,7 @@ payloads to cached `Audio` elements).
 
 ## Data model
 
-Five tables (see [db.ts:21-76](../electron/db.ts#L21-L76)):
+Five tables (see [migrations.ts](../electron/db/migrations.ts)):
 
 ```
 Players            id · name · nickname · email · photo_path · is_deleted

@@ -24,7 +24,7 @@ import {
     getPlayerProfile,
 } from './db';
 import { tournamentManager, MAX_PLAYERS_PER_TABLE } from './tournament';
-import type { Player } from '../shared/types';
+import type { Player, PlayerForm } from '../shared/types';
 import { exportAllData, importAllData, MediaExtractionError } from './backup';
 import { chooseProjectorDisplay } from './display';
 import { MEDIA_FOLDERS, deleteMedia } from './media';
@@ -357,53 +357,29 @@ app.whenReady()
             return getPlayers();
         });
 
-        ipcMain.handle('db:add-player', (_event, player) => {
-            let importedPhotoPath: string | null = null;
-            if (player.photoPath) {
-                player.photo_path = importFileToUserData(player.photoPath, 'photos');
-                importedPhotoPath = player.photo_path;
-            }
+        ipcMain.handle('db:add-player', (_event, form: PlayerForm) => {
+            const photo_path = form.photoPath ? importFileToUserData(form.photoPath, 'photos') : undefined;
             try {
-                return addPlayer(player);
+                addPlayer({ ...form, photo_path });
             } catch (e) {
-                // The insert never landed — don't orphan the just-imported file
-                // (db:update-player below does the same cleanup).
-                deleteMedia(importedPhotoPath);
+                // Nothing refers to the copy that was just made.
+                deleteMedia(photo_path);
                 throw e;
             }
         });
 
-        ipcMain.handle('db:update-player', (_event, player) => {
-            let importedPhotoPath: string | null = null;
-            if (player.photoPath) {
-                player.photo_path = importFileToUserData(player.photoPath, 'photos');
-                importedPhotoPath = player.photo_path;
-            }
-            let result;
+        ipcMain.handle('db:update-player', (_event, id: number, form: PlayerForm) => {
+            const photo_path = form.photoPath ? importFileToUserData(form.photoPath, 'photos') : undefined;
+            let updated = false;
             try {
-                result = updatePlayer(player);
-            } catch (e) {
-                // The write never landed — don't orphan the just-imported file.
-                deleteMedia(importedPhotoPath);
-                throw e;
+                updated = updatePlayer(id, { ...form, photo_path });
+            } finally {
+                // Failed, or the player was deleted meanwhile: nothing refers to the copy.
+                if (!updated) deleteMedia(photo_path);
             }
-            // If the write didn't land (e.g. the player was soft-deleted elsewhere),
-            // the just-imported file would otherwise be orphaned.
-            if (importedPhotoPath && result.changes === 0) {
-                deleteMedia(importedPhotoPath);
-                return result;
-            }
-            // The live tournament holds its own copies of player data; without this
-            // the broadcasts would keep re-saving the old name/photo path (a replaced
-            // photo file is unlinked by updatePlayer, so the old path now dangles).
-            if (result.changes > 0) {
-                tournamentManager.updatePlayerInfo(player.id, {
-                    name: player.name,
-                    nickname: player.nickname ?? null,
-                    photo_path: player.photo_path ?? null,
-                });
-            }
-            return result;
+            if (!updated) throw new Error('This player no longer exists');
+            // The tournament that is loaded holds its own copy of the player.
+            tournamentManager.updatePlayerInfo(id, { name: form.name, nickname: form.nickname || null, photo_path });
         });
 
         ipcMain.handle('db:delete-player', (_event, id) => {
@@ -670,8 +646,7 @@ app.whenReady()
                                   p.amount >= 0,
                           )
                     : [];
-                const structure = getStructure(structureId) as
-                    { name: string; data: string; starting_chips: number } | undefined;
+                const structure = getStructure(structureId);
                 if (!structure) throw new Error('Structure not found');
 
                 // Parse levels from structure data
@@ -692,8 +667,14 @@ app.whenReady()
                 }));
 
                 // Get all players and filter
-                const allPlayers = getPlayers() as Player[];
-                const selectedPlayers = allPlayers.filter((p) => p.id != null && playerIds.includes(p.id));
+                const selectedPlayers = getPlayers()
+                    .filter((p) => playerIds.includes(p.id))
+                    .map((p): Player => ({
+                        id: p.id,
+                        name: p.name,
+                        nickname: p.nickname ?? undefined,
+                        photo_path: p.photo_path ?? undefined,
+                    }));
 
                 const senderWin = BrowserWindow.fromWebContents(_event.sender);
                 // Throw rather than silently return undefined — the renderer must not

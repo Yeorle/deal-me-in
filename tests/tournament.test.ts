@@ -13,7 +13,7 @@ vi.mock('electron', () => ({
 vi.mock('../electron/db', () => ({
     getRunningTournament: vi.fn(() => undefined),
     getTournamentById: vi.fn(() => undefined),
-    createTournament: vi.fn(() => ({ lastInsertRowid: 1 })),
+    createTournament: vi.fn(() => 1),
     updateTournamentState: vi.fn(),
     archiveTournament: vi.fn(),
     setActiveTournament: vi.fn(),
@@ -21,6 +21,7 @@ vi.mock('../electron/db', () => ({
 }));
 
 import { TournamentManager, shuffle } from '../electron/tournament';
+import type { TournamentRow } from '../electron/db';
 import type { Player, Prize } from '../shared/types';
 import {
     archiveTournament,
@@ -40,6 +41,20 @@ function fakeWindow(): BrowserWindow {
         isDestroyed: () => false,
         webContents: { send: vi.fn() },
     } as unknown as BrowserWindow;
+}
+
+function savedRow(row: Partial<TournamentRow>): TournamentRow {
+    return {
+        id: 1,
+        name: 'Saved',
+        status: 'running',
+        state: null,
+        entry_fee: 0,
+        currency: 'EUR',
+        structure_id: null,
+        structure_name: null,
+        ...row,
+    };
 }
 
 // Email is deliberately present: every broadcast/snapshot must sanitize it
@@ -287,7 +302,7 @@ describe('auto-balance', () => {
             // Bust two players from the same table to force a 3/5 imbalance.
             const state = manager.getState();
             const firstTable = state.tables[0];
-            const ids = firstTable.seats.filter((s) => s.player).map((s) => s.player!.id!);
+            const ids = firstTable.seats.filter((s) => s.player).map((s) => s.player!.id);
             manager.bustPlayer(ids[0]);
             manager.bustPlayer(ids[1]);
 
@@ -331,7 +346,7 @@ describe('final table', () => {
         expect(state.tables).toHaveLength(1);
         expect(state.unassignedPlayers).toHaveLength(0);
         expect(seatedCount(manager)).toBe(5);
-        const seatedIds = state.tables[0].seats.filter((s) => s.player).map((s) => s.player!.id!);
+        const seatedIds = state.tables[0].seats.filter((s) => s.player).map((s) => s.player!.id);
         expect(seatedIds).toContain(1);
     });
 });
@@ -659,11 +674,13 @@ describe('state hydration hardening', () => {
     it('applies sane defaults to a snapshot missing core fields', () => {
         // A legacy/hand-edited row without currentLevelIndex/timeLeft/etc.
         // must not hydrate into undefined/NaN fields.
-        vi.mocked(getRunningTournament).mockImplementationOnce(() => ({
-            id: 7,
-            name: 'Legacy',
-            state: JSON.stringify({ levels: [{ smallBlind: 100, bigBlind: 200, duration: 900 }] }),
-        }));
+        vi.mocked(getRunningTournament).mockImplementationOnce(() =>
+            savedRow({
+                id: 7,
+                name: 'Legacy',
+                state: JSON.stringify({ levels: [{ smallBlind: 100, bigBlind: 200, duration: 900 }] }),
+            }),
+        );
         const manager = newManager();
         manager.load();
         const state = manager.getState();
@@ -682,12 +699,14 @@ describe('state hydration hardening', () => {
         const savedState = vi.mocked(updateTournamentState).mock.calls.at(-1)![1];
         const corrupt = JSON.parse(JSON.stringify(savedState));
         corrupt.playersPerTable = 0;
-        vi.mocked(getTournamentById).mockImplementationOnce(() => ({
-            id: 1,
-            name: 'Test Tournament',
-            status: 'running',
-            state: JSON.stringify(corrupt),
-        }));
+        vi.mocked(getTournamentById).mockImplementationOnce(() =>
+            savedRow({
+                id: 1,
+                name: 'Test Tournament',
+                status: 'running',
+                state: JSON.stringify(corrupt),
+            }),
+        );
         // A FRESH manager so switchTournament actually rehydrates — on the live
         // manager the matching id short-circuits and applySavedRow never runs.
         const restored = newManager();
@@ -917,12 +936,14 @@ describe('round-5 hardening', () => {
     });
 
     it('rejects a null/non-object saved state without half-hydrating the singleton', () => {
-        vi.mocked(getTournamentById).mockImplementationOnce(() => ({
-            id: 99,
-            name: 'Corrupt',
-            status: 'running',
-            state: 'null',
-        }));
+        vi.mocked(getTournamentById).mockImplementationOnce(() =>
+            savedRow({
+                id: 99,
+                name: 'Corrupt',
+                status: 'running',
+                state: 'null',
+            }),
+        );
         const manager = newManager();
         vi.spyOn(console, 'error').mockImplementationOnce(() => {});
         expect(() => manager.switchTournament(99)).toThrow('cannot be read');
@@ -937,12 +958,14 @@ describe('round-5 hardening', () => {
         vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
         try {
             vi.setSystemTime(0);
-            vi.mocked(getTournamentById).mockImplementationOnce(() => ({
-                id: 5,
-                name: 'Empty',
-                status: 'running',
-                state: JSON.stringify({ levels: [] }),
-            }));
+            vi.mocked(getTournamentById).mockImplementationOnce(() =>
+                savedRow({
+                    id: 5,
+                    name: 'Empty',
+                    status: 'running',
+                    state: JSON.stringify({ levels: [] }),
+                }),
+            );
             const manager = newManager();
             manager.switchTournament(5);
             manager.startTimer();
@@ -957,13 +980,15 @@ describe('round-5 hardening', () => {
     });
 
     it('falls back to the Tournaments row entry_fee when the snapshot predates it', () => {
-        vi.mocked(getTournamentById).mockImplementationOnce(() => ({
-            id: 6,
-            name: 'Legacy',
-            status: 'running',
-            entry_fee: 75,
-            state: JSON.stringify({ levels: [{ smallBlind: 1, bigBlind: 2, duration: 60 }] }),
-        }));
+        vi.mocked(getTournamentById).mockImplementationOnce(() =>
+            savedRow({
+                id: 6,
+                name: 'Legacy',
+                status: 'running',
+                entry_fee: 75,
+                state: JSON.stringify({ levels: [{ smallBlind: 1, bigBlind: 2, duration: 60 }] }),
+            }),
+        );
         const manager = newManager();
         manager.switchTournament(6);
         expect(manager.getState().entryFee).toBe(75);
@@ -1016,18 +1041,20 @@ describe('round-5 hardening', () => {
 
 describe('round-6 hardening', () => {
     it('coerces wrong-typed snapshot containers instead of wedging the engine', () => {
-        vi.mocked(getTournamentById).mockImplementationOnce(() => ({
-            id: 11,
-            name: 'Corrupt',
-            status: 'running',
-            state: JSON.stringify({
-                levels: [{ smallBlind: 100, bigBlind: 200, duration: 900 }],
-                tables: {}, // was accepted by `state.tables || []`
-                unassignedPlayers: 'nope',
-                bustedPlayers: 3,
-                prizes: {},
+        vi.mocked(getTournamentById).mockImplementationOnce(() =>
+            savedRow({
+                id: 11,
+                name: 'Corrupt',
+                status: 'running',
+                state: JSON.stringify({
+                    levels: [{ smallBlind: 100, bigBlind: 200, duration: 900 }],
+                    tables: {}, // was accepted by `state.tables || []`
+                    unassignedPlayers: 'nope',
+                    bustedPlayers: 3,
+                    prizes: {},
+                }),
             }),
-        }));
+        );
         const manager = newManager();
         manager.switchTournament(11);
 
@@ -1096,17 +1123,19 @@ describe('round-6 hardening', () => {
 
     it('broadcasts the restored state so already-registered windows update', () => {
         const win = fakeWindow();
-        vi.mocked(getRunningTournament).mockReturnValueOnce({
-            id: 21,
-            name: 'Resumed',
-            status: 'running',
-            state: JSON.stringify({
-                levels: [{ smallBlind: 1, bigBlind: 2, duration: 60 }],
-                tables: [],
-                unassignedPlayers: [],
-                bustedPlayers: [],
+        vi.mocked(getRunningTournament).mockReturnValueOnce(
+            savedRow({
+                id: 21,
+                name: 'Resumed',
+                status: 'running',
+                state: JSON.stringify({
+                    levels: [{ smallBlind: 1, bigBlind: 2, duration: 60 }],
+                    tables: [],
+                    unassignedPlayers: [],
+                    bustedPlayers: [],
+                }),
             }),
-        });
+        );
         const manager = newManager();
         manager.addWindow(win); // sends an immediate (empty) snapshot first
         vi.mocked(win.webContents.send).mockClear();
@@ -1168,7 +1197,7 @@ describe('rules the operator relies on', () => {
 
     const savedState = () => JSON.parse(JSON.stringify(vi.mocked(updateTournamentState).mock.calls.at(-1)![1]));
     const seatedAt = (manager: TournamentManager, table: number) =>
-        manager.getState().tables[table].seats.flatMap((s) => (s.player ? [s.player.id!] : []));
+        manager.getState().tables[table].seats.flatMap((s) => (s.player ? [s.player.id] : []));
 
     beforeEach(() => {
         vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'], now: START });
@@ -1295,12 +1324,14 @@ describe('rules the operator relies on', () => {
         manager.unbustPlayer(1);
         expect(manager.getState().unassignedPlayers.map((p) => p.id)).toEqual([1]);
 
-        vi.mocked(getRunningTournament).mockReturnValueOnce({
-            id: 1,
-            name: 'Rules',
-            status: 'running',
-            state: JSON.stringify(savedState()),
-        });
+        vi.mocked(getRunningTournament).mockReturnValueOnce(
+            savedRow({
+                id: 1,
+                name: 'Rules',
+                status: 'running',
+                state: JSON.stringify(savedState()),
+            }),
+        );
         const restored = newManager();
         restored.load();
         expect(restored.getState()).toMatchObject({
@@ -1346,12 +1377,14 @@ describe('rules the operator relies on', () => {
             for (const id of [5, 4, 3]) manager.bustPlayer(id);
             const before = manager.getStandings();
             manager.unbustPlayer(5);
-            vi.mocked(getRunningTournament).mockReturnValueOnce({
-                id: 1,
-                name: 'Rules',
-                status: 'running',
-                state: JSON.stringify(savedState()),
-            });
+            vi.mocked(getRunningTournament).mockReturnValueOnce(
+                savedRow({
+                    id: 1,
+                    name: 'Rules',
+                    status: 'running',
+                    state: JSON.stringify(savedState()),
+                }),
+            );
             const restored = newManager();
             restored.load();
             restored.bustPlayer(5);
@@ -1443,12 +1476,14 @@ describe('rules the operator relies on', () => {
             for (const id of [5, 4]) manager.bustPlayer(id);
             const { bustNumber, ...old } = savedState();
             expect(bustNumber).toEqual({ 5: 1, 4: 2 });
-            vi.mocked(getRunningTournament).mockReturnValueOnce({
-                id: 1,
-                name: 'Rules',
-                status: 'running',
-                state: JSON.stringify(old),
-            });
+            vi.mocked(getRunningTournament).mockReturnValueOnce(
+                savedRow({
+                    id: 1,
+                    name: 'Rules',
+                    status: 'running',
+                    state: JSON.stringify(old),
+                }),
+            );
             const restored = newManager();
             restored.load();
             restored.bustPlayer(3);
@@ -1490,12 +1525,14 @@ describe('rules the operator relies on', () => {
         expect(seated(create(3, 9, 8))).toEqual([1, 1, 1]); // never an empty table
 
         create(10, 9, 4);
-        vi.mocked(getRunningTournament).mockReturnValueOnce({
-            id: 1,
-            name: 'Tables',
-            status: 'running',
-            state: JSON.stringify(savedState()),
-        });
+        vi.mocked(getRunningTournament).mockReturnValueOnce(
+            savedRow({
+                id: 1,
+                name: 'Tables',
+                status: 'running',
+                state: JSON.stringify(savedState()),
+            }),
+        );
         const restored = newManager();
         restored.load();
         expect(seated(restored)).toEqual([3, 3, 2, 2]);
@@ -1599,7 +1636,7 @@ describe('rules the operator relies on', () => {
         manager.startTimer();
         vi.setSystemTime(START + 7_000); // no tick ran, so only a final save can record this
         vi.mocked(updateTournamentState).mockClear();
-        vi.mocked(createTournament).mockReturnValueOnce({ lastInsertRowid: 2, changes: 1 });
+        vi.mocked(createTournament).mockReturnValueOnce(2);
         manager.initialize(main.window, LEVELS, makePlayers(2), 9, 'Second', true, true, false, 5000, [], {
             entryFee: 0,
             currency: 'EUR',
@@ -1653,7 +1690,7 @@ describe('rules the operator relies on', () => {
 
         it('refuses to replace the current tournament, which only exists in memory', () => {
             const { manager, main } = start(4);
-            const other = { id: 2, name: 'Other', status: 'running', state: JSON.stringify(savedState()) };
+            const other = savedRow({ id: 2, name: 'Other', status: 'running', state: JSON.stringify(savedState()) });
             vi.mocked(createTournament).mockClear();
             failSaves();
             manager.bustPlayer(1);

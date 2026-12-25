@@ -1,5 +1,5 @@
 import { ipcRenderer, contextBridge, IpcRendererEvent, webUtils } from 'electron';
-import type { CreateTournamentConfig, SoundCue } from '../shared/types';
+import type { CreateTournamentConfig, PlayerForm, SoundCue } from '../shared/types';
 
 // --------- Expose some API to the Renderer process ---------
 
@@ -30,8 +30,8 @@ contextBridge.exposeInMainWorld('ipcRenderer', {
 
 contextBridge.exposeInMainWorld('api', {
     getPlayers: () => ipcRenderer.invoke('db:get-players'),
-    addPlayer: (player: unknown) => ipcRenderer.invoke('db:add-player', player),
-    updatePlayer: (player: unknown) => ipcRenderer.invoke('db:update-player', player),
+    addPlayer: (form: PlayerForm) => ipcRenderer.invoke('db:add-player', form),
+    updatePlayer: (id: number, form: PlayerForm) => ipcRenderer.invoke('db:update-player', id, form),
     deletePlayer: (id: number) => ipcRenderer.invoke('db:delete-player', id),
     saveStructure: (structure: unknown) => ipcRenderer.invoke('db:save-structure', structure),
     getStructure: (id: number) => ipcRenderer.invoke('db:get-structure', id),

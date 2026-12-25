@@ -33,8 +33,9 @@ export default defineConfig(
         },
     },
     {
-        // IPC arguments and database rows are still untyped. Turn these on once they are.
-        files: ['electron/**'],
+        // IPC arguments and the saved tournament state are still untyped. Turn these on
+        // once they are.
+        files: ['electron/main.ts', 'electron/tournament.ts'],
         rules: unsafeRulesOff,
     },
     {

@@ -211,7 +211,7 @@ const ManagePlayersPanel: React.FC<ManagePlayersPanelProps> = ({
                                 <div
                                     key={p.id}
                                     draggable
-                                    onDragStart={(e) => handleDragStart(e, p.id!)}
+                                    onDragStart={(e) => handleDragStart(e, p.id)}
                                     onDragEnd={handleDragEnd}
                                     className={`px-3 py-2 rounded border bg-surface border-line cursor-grab active:cursor-grabbing transition-colors hover:border-line-strong ${draggingPlayerId === p.id ? 'opacity-40' : ''}`}
                                 >

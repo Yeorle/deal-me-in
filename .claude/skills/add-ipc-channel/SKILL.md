@@ -9,7 +9,7 @@ The renderer can only reach the main process through the bridge in `electron/pre
 
 ## 1. Implement the work in the main process
 
-- Database access: a new exported function in `electron/db.ts`, with a test in `tests/db.test.ts`. For a new column or table, follow `/change-db-schema`.
+- Database access: a new exported function in the matching file of `electron/db/`, with a test in `tests/db.test.ts`. For a new column or table, follow `/change-db-schema`.
 - Tournament action: a new method on `TournamentManager` in `electron/tournament.ts`, with a test. If it changes state, end with `this.broadcastState()`, which also saves. If it moves players, also call `this.broadcastMoves(moves)`.
 - New window: create it in the handler in `main.ts`, call `hardenWindow(win)`, and register it with `tournamentManager.addWindow(win)` if it shows tournament state.
 

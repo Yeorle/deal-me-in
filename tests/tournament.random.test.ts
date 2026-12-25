@@ -48,7 +48,7 @@ vi.mock('../electron/db', () => ({
             entry_fee: meta.entryFee,
             currency: meta.currency,
         };
-        return { lastInsertRowid: 1 };
+        return 1;
     },
     updateTournamentState: (_id: number, state: object) => {
         store.row!.state = JSON.stringify(state);
@@ -133,7 +133,7 @@ function randomOperation(random: () => number, players: number): Operation {
 }
 
 const seatedIds = (s: TournamentState) =>
-    s.tables.flatMap((t) => t.seats.flatMap((seat) => (seat.player ? [seat.player.id!] : [])));
+    s.tables.flatMap((t) => t.seats.flatMap((seat) => (seat.player ? [seat.player.id] : [])));
 const freeSeats = (s: TournamentState) =>
     s.tables.flatMap((t) =>
         t.seats.filter((seat) => !seat.player).map((seat) => ({ table: t.tableNumber, seat: seat.seatNumber })),
@@ -190,7 +190,7 @@ function play(seed: number, setup: Setup, operations: Operation[]) {
         const before = manager.getState();
         const wasPlaying =
             'id' in operation &&
-            [...seatedIds(before), ...before.unassignedPlayers.map((p) => p.id!)].includes(operation.id);
+            [...seatedIds(before), ...before.unassignedPlayers.map((p) => p.id)].includes(operation.id);
         sent = [];
 
         switch (operation.do) {
@@ -252,13 +252,13 @@ function play(seed: number, setup: Setup, operations: Operation[]) {
 
         const after = manager.getState();
         const seated = seatedIds(after);
-        const waiting = after.unassignedPlayers.map((p) => p.id!);
+        const waiting = after.unassignedPlayers.map((p) => p.id);
         const playing = [...seated, ...waiting];
         for (const id of seated) exits.delete(id);
 
         // Players: everyone who entered is in exactly one place.
         expect(
-            [...playing, ...after.bustedPlayers.map((p) => p.id!)].sort((a, b) => a - b),
+            [...playing, ...after.bustedPlayers.map((p) => p.id)].sort((a, b) => a - b),
             'each player in one place',
         ).toEqual(entered);
         expect(after.playersRemaining, 'players remaining').toBe(playing.length);
