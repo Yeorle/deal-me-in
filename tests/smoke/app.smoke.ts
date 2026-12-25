@@ -94,11 +94,15 @@ test('a tournament can be created, played, resumed after a crash and saved', asy
     // Create: all 10 demo players are preselected.
     await button(page, 'New Tournament').click();
     await page.getByPlaceholder('e.g. Friday Night Poker').fill('Smoke Night');
-    const numbers = page.locator('input[type=number]'); // tables, seats, fee, first prize
-    await numbers.nth(0).fill('2');
-    await numbers.nth(1).fill('5'); // full tables, so one bust moves nobody
-    await numbers.nth(2).fill('20');
-    await numbers.nth(3).fill('200');
+    await page.getByLabel('Number of Tables').fill('2');
+    await page.getByLabel('Max Players / Table').fill('5'); // full tables, so one bust moves nobody
+    // Typed, not filled in: a comma used to get lost on an English system.
+    await page.getByLabel('Entry Fee').click();
+    await page.keyboard.type('7,50');
+    await page.getByLabel('Prize: 1st').fill('1,000'); // one, or a thousand?
+    await page.getByText('Enter amounts like 20 or 7.50.').waitFor();
+    expect(await button(page, 'Create Tournament').isDisabled()).toBe(true);
+    await page.getByLabel('Prize: 1st').fill('75');
     await button(page, 'Create Tournament').click();
 
     // Seat everyone and start the clock.
@@ -172,10 +176,10 @@ test('a tournament can be created, played, resumed after a crash and saved', asy
     await page.getByText('RANKINGS', { exact: false }).waitFor();
 
     const [saved] = await page.evaluate(() => window.api.getArchivedTournaments());
-    expect(saved).toMatchObject({ name: 'Smoke Night', player_count: 10, prize_pool: 200, entry_fee: 20 });
+    expect(saved).toMatchObject({ name: 'Smoke Night', player_count: 10, prize_pool: 75, entry_fee: 7.5 });
     const results = await page.evaluate((id) => window.api.getTournamentResults(id), saved.id);
     expect(results!.results.map((r) => r.place)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
-    expect(results!.results[0].prize).toBe(200);
+    expect(results!.results[0].prize).toBe(75);
     expect(results!.results[9].player_id).toBe(beforeCrash.bustedPlayers[0].id);
 
     expect(problems).toEqual([]);
@@ -186,17 +190,16 @@ test('several tournaments can be open, and ending one leads back to the others',
     const create = async (name: string, tables: string) => {
         await button(page, 'New Tournament').click();
         await page.getByPlaceholder('e.g. Friday Night Poker').fill(name);
-        await page.locator('input[type=number]').nth(0).fill(tables);
+        const count = page.getByLabel('Number of Tables');
+        await count.fill(tables);
         // Scrolling with the pointer over a focused field must not change it. Small steps,
         // as from a trackpad: Chromium ignores large ones here.
-        const fee = page.locator('input[type=number]').nth(2);
-        await fee.fill('20');
-        await fee.hover();
+        await count.hover();
         for (let i = 0; i < 20; i++) {
             await page.mouse.wheel(0, 4);
             await page.waitForTimeout(20);
         }
-        expect(await fee.inputValue()).toBe('20');
+        expect(await count.inputValue()).toBe(tables);
         await button(page, 'Create Tournament').click();
         await expect.poll(async () => (await state(page)).name).toBe(name);
     };
@@ -367,9 +370,24 @@ test('the structure editor never loses or overwrites work', async () => {
     // The new structure is added; it used to replace the one that was open before.
     await name.fill('Brand New');
     await button(editor, 'Add Level').click();
+    await button(editor, 'Add Break').click();
+    // A cleared field is not a 0, and must be filled in before saving.
+    const duration = editor.getByLabel('Break Time: Duration');
+    await duration.fill('');
+    await button(editor, 'Save').click();
+    await editor.getByText('Every break must last at least 1 minute', { exact: false }).waitFor();
+    await duration.pressSequentially('5');
+    expect(await duration.inputValue()).toBe('5');
+    // The break goes first, without a mouse.
+    await editor.getByRole('button', { name: 'Move up: Break Time' }).press('Enter');
     await button(editor, 'Save').click();
     await editor.getByText('Structure saved successfully!').waitFor();
     expect(await names()).toEqual(['Standard Turbo', 'Deep Stack', 'Brand New']);
+    const saved = await page.evaluate(async () => (await window.api.getStructures())[2].data);
+    expect(JSON.parse(saved)).toMatchObject([
+        { isBreak: true, duration: 5 },
+        { smallBlind: 25, bigBlind: 50 },
+    ]);
 
     // Deleted meanwhile: saving says so, and saving again keeps it.
     await page.evaluate(async () => window.api.deleteStructure((await window.api.getStructures())[2].id));

@@ -1,7 +1,7 @@
 import { Level } from '../../shared/types';
 
 // The number players know a level by. Breaks do not count: "Level 2, break, Level 3".
-export function levelNumber(levels: Level[], index: number): number {
+export function levelNumber(levels: { duration: unknown; isBreak?: boolean }[], index: number): number {
     return levels.slice(0, index + 1).filter((l) => !l.isBreak).length;
 }
 

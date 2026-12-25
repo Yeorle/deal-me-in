@@ -1,13 +1,13 @@
 import React, { useEffect, useState } from 'react';
-import type { Level, Structure } from '../../shared/types';
-import { useAction } from '../hooks/useAction';
-import { useLoad } from '../hooks/useLoad';
-import { useSettings } from '../i18n/useSettings';
-import Button from '../ui/Button';
-import ConfirmationModal from '../ui/ConfirmationModal';
-import ErrorBanner from '../ui/ErrorBanner';
-import LoadError from '../ui/LoadError';
-import Page from '../ui/Page';
+import type { Level, Structure } from '../../../shared/types';
+import { useAction } from '../../hooks/useAction';
+import { useLoad } from '../../hooks/useLoad';
+import { useSettings } from '../../i18n/useSettings';
+import Button from '../../ui/Button';
+import ConfirmationModal from '../../ui/ConfirmationModal';
+import ErrorBanner from '../../ui/ErrorBanner';
+import LoadError from '../../ui/LoadError';
+import Page from '../../ui/Page';
 
 const loadStructures = () => window.api.getStructures();
 

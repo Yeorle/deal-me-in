@@ -5,7 +5,7 @@ import Button from '../../ui/Button';
 import ErrorBanner from '../../ui/ErrorBanner';
 import LoadError from '../../ui/LoadError';
 import Page from '../../ui/Page';
-import TournamentCreator from '../TournamentCreator';
+import TournamentCreator from '../creator/TournamentCreator';
 import LiveTournament from './LiveTournament';
 import OtherTournaments from './OtherTournaments';
 
@@ -43,8 +43,8 @@ const ControlPanel: React.FC = () => {
             )}
             {isCreatorOpen && (
                 <TournamentCreator
+                    currentName={state?.isActive ? state.name : undefined}
                     onClose={() => setIsCreatorOpen(false)}
-                    onSave={(config) => window.api.createTournament(config)}
                 />
             )}
         </Page>

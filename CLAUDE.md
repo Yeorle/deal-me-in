@@ -10,7 +10,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `npm run test:smoke` — launches the built app (`npx vite build` first) and plays a short tournament through the UI, including a forced kill and restart (`tests/smoke/app.smoke.ts`, Playwright + Vitest). Run it after touching `main.ts`, `preload.ts`, IPC, packaging or dependencies: a missing native module passes every other check. `SMOKE_APP=<executable>` tests a packaged build instead, which CI does on Linux, Windows and macOS.
 - `npm run build` — type-check → `vite build` → `electron-builder` packaging (DMG/NSIS/AppImage configured in `electron-builder.json5`).
 - `npm run lint` — ESLint over the repo with zero warnings allowed (`eslint.config.js`). The TypeScript rules use type information, so a promise nobody waits for is an error: handle it, or write `void` if the function deals with its own errors.
-- `npm run test` — Vitest unit tests (`tests/`, configured by `vitest.config.ts` — deliberately standalone so the electron Vite plugins don't load). Covers the tournament engine (`tests/tournament.test.ts`, plus `tests/tournament.random.test.ts`, which plays random operation sequences and checks the rules that must always hold; a failure prints the seed and the shortest failing sequence, and `RANDOM_PLAYS=5000` runs more of them) and the backup path/JSON layer (`tests/backup.test.ts`), both with `electron` and `electron/db` mocked, and the database layer (`tests/db.test.ts`) against real SQLite in a temporary folder. Everything runs under plain Node.
+- `npm run test` — Vitest unit tests (`tests/`, configured by `vitest.config.ts` — deliberately standalone so the electron Vite plugins don't load). Covers the tournament engine (`tests/tournament.test.ts`, plus `tests/tournament.random.test.ts`, which plays random operation sequences and checks the rules that must always hold; a failure prints the seed and the shortest failing sequence, and `RANDOM_PLAYS=5000` runs more of them) and the backup path/JSON layer (`tests/backup.test.ts`), both with `electron` and `electron/db` mocked, the rules of the forms (`tests/forms.test.ts`), and the database layer (`tests/db.test.ts`) against real SQLite in a temporary folder. Everything runs under plain Node.
 
 ## Architecture
 
@@ -125,6 +125,7 @@ The creator sends `tableCount`. The first draw (`seatEveryone()`) opens that man
 
 - `Modal` is the browser's own modal dialog, so the keyboard cannot reach what is behind it. Render it only while it is open (`{isOpen && <Modal … />}`); then its state starts fresh every time.
 - A clickable table row is a `RowLink` in one cell of a `relative` row, not an `onClick` on the row, which the keyboard cannot reach.
+- Use `MoneyInput` for money and `NumberInput` for whole numbers. Both tell an empty field (`null`) from 0. A plain number field ignores a comma on an English system, which turned 7,50 into 750.
 - `accent`, `ink-muted` and the darker text colours are readable on every background. `ink-faint` is only for hints on white and for separators.
 
 ### Failures must be visible
