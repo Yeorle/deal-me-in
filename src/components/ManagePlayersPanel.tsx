@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { Table, Player } from '../../shared/types';
-import ConfirmationModal from './ConfirmationModal';
-import ErrorBanner from './ErrorBanner';
+import ConfirmationModal from '../ui/ConfirmationModal';
+import ErrorBanner from '../ui/ErrorBanner';
 import { useAction } from '../hooks/useAction';
 import { useSettings } from '../i18n/useSettings';
 
@@ -273,31 +273,33 @@ const ManagePlayersPanel: React.FC<ManagePlayersPanelProps> = ({
                     )}
             </div>
 
-            <ConfirmationModal
-                isOpen={bustTarget !== null}
-                onClose={() => {
-                    setBustTarget(null);
-                    clearError();
-                }}
-                error={error}
-                onConfirm={confirmBust}
-                title={t('manage.bustTitle')}
-                message={bustTarget ? t('manage.bustMessage', { name: bustTarget.name }) : ''}
-                confirmButtonText={t('manage.bustConfirm')}
-                isDestructive={true}
-            />
-            <ConfirmationModal
-                isOpen={unbustTarget !== null}
-                onClose={() => {
-                    setUnbustTarget(null);
-                    clearError();
-                }}
-                error={error}
-                onConfirm={confirmUnbust}
-                title={t('manage.unbustTitle')}
-                message={unbustTarget ? t('manage.unbustMessage', { name: unbustTarget.name }) : ''}
-                confirmButtonText={t('manage.unbust')}
-            />
+            {bustTarget && (
+                <ConfirmationModal
+                    onClose={() => {
+                        setBustTarget(null);
+                        clearError();
+                    }}
+                    error={error}
+                    onConfirm={confirmBust}
+                    title={t('manage.bustTitle')}
+                    message={t('manage.bustMessage', { name: bustTarget.name })}
+                    confirmButtonText={t('manage.bustConfirm')}
+                    isDestructive
+                />
+            )}
+            {unbustTarget && (
+                <ConfirmationModal
+                    onClose={() => {
+                        setUnbustTarget(null);
+                        clearError();
+                    }}
+                    error={error}
+                    onConfirm={confirmUnbust}
+                    title={t('manage.unbustTitle')}
+                    message={t('manage.unbustMessage', { name: unbustTarget.name })}
+                    confirmButtonText={t('manage.unbust')}
+                />
+            )}
         </div>
     );
 };

@@ -1,0 +1,68 @@
+import React, { useState } from 'react';
+import { useSettings } from '../i18n/useSettings';
+import Button from './Button';
+import ErrorBanner from './ErrorBanner';
+import Modal from './Modal';
+
+interface ConfirmationModalProps {
+    onClose: () => void;
+    onConfirm: () => void;
+    title: string;
+    message: string;
+    // Must be ticked first: for what deletes data.
+    checkboxLabel?: string;
+    confirmButtonText: string;
+    isDestructive?: boolean;
+    // Why the confirmed action failed. The dialog stays open to try again.
+    error?: string | null;
+}
+
+// Render it only while it is open, so it always starts with an empty checkbox.
+const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
+    onClose,
+    onConfirm,
+    title,
+    message,
+    checkboxLabel,
+    confirmButtonText,
+    isDestructive = false,
+    error = null,
+}) => {
+    const { t } = useSettings();
+    const [hasConfirmed, setHasConfirmed] = useState(false);
+
+    return (
+        <Modal
+            title={title}
+            onClose={onClose}
+            footer={
+                <>
+                    <Button onClick={onClose}>{t('common.cancel')}</Button>
+                    <Button
+                        variant={isDestructive ? 'danger' : 'primary'}
+                        onClick={onConfirm}
+                        disabled={!!checkboxLabel && !hasConfirmed}
+                    >
+                        {confirmButtonText}
+                    </Button>
+                </>
+            }
+        >
+            <ErrorBanner message={error} />
+            <p className="text-sm text-ink-soft">{message}</p>
+            {checkboxLabel && (
+                <label className="mt-5 flex cursor-pointer select-none items-center gap-2 text-sm text-ink-soft">
+                    <input
+                        type="checkbox"
+                        checked={hasConfirmed}
+                        onChange={(e) => setHasConfirmed(e.target.checked)}
+                        className="h-4 w-4 accent-accent"
+                    />
+                    {checkboxLabel}
+                </label>
+            )}
+        </Modal>
+    );
+};
+
+export default ConfirmationModal;

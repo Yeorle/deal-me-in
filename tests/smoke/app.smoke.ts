@@ -124,7 +124,10 @@ test('a tournament can be created, played, resumed after a crash and saved', asy
 
     // Someone who is playing cannot be deleted from the roster.
     await page.getByRole('link', { name: 'Players' }).click();
-    await button(page, 'Delete').first().click();
+    await page
+        .getByRole('button', { name: /^Delete:/ })
+        .first()
+        .click();
     await page.getByRole('dialog').getByRole('checkbox').check();
     await page.getByRole('dialog').getByRole('button', { name: 'Confirm Delete' }).click();
     await page.getByText('This player is in a running tournament (Smoke Night).', { exact: false }).waitFor();
@@ -194,7 +197,10 @@ test('several tournaments can be open, and ending one leads back to the others',
     await create('Side Event', '2');
     await button(page, 'TERMINATE').click();
     await button(page, 'Archive without results').click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Archive without results' }).click();
+    await page
+        .getByRole('dialog', { name: 'Archive without results?' })
+        .getByRole('button', { name: 'Archive without results' })
+        .click();
     await page.getByText('No tournament currently running.').waitFor();
 
     await button(page, 'Switch to').click();
@@ -262,6 +268,55 @@ test('failures are shown, and a broken window recovers', async () => {
             { timeout: 10_000 },
         )
         .toContain('Bad Luck');
+});
+
+test('the roster works with the keyboard alone, and says when it cannot be loaded', async () => {
+    const page = await launch();
+
+    // A dialog takes the keyboard, closes with Escape and gives the focus back.
+    const newTournament = button(page, 'New Tournament');
+    await page.getByRole('link', { name: 'Players' }).click();
+    const deleteButton = page.getByRole('button', { name: 'Delete: Daniel Negreanu' });
+    await deleteButton.focus();
+    await page.keyboard.press('Enter');
+    const dialog = page.getByRole('dialog', { name: 'Delete Daniel Negreanu?' });
+    await dialog.waitFor();
+    for (let i = 0; i < 6; i++) {
+        await page.keyboard.press('Tab');
+        expect(await dialog.evaluate((d) => d.contains(document.activeElement))).toBe(true);
+    }
+    await page.keyboard.press('Escape');
+    await dialog.waitFor({ state: 'detached' });
+    expect(await deleteButton.evaluate((b) => b === document.activeElement)).toBe(true);
+
+    // A player opens from the keyboard, and changes are saved.
+    await page.getByRole('link', { name: 'Daniel Negreanu' }).press('Enter');
+    await page.getByRole('heading', { name: 'Player Info' }).waitFor(); // the roster has the same fields
+    await page.getByLabel('Nickname').fill('Kid Poker II');
+    await page.getByLabel('Nickname').press('Enter');
+    await page.getByText('Saved', { exact: true }).waitFor();
+    await page.getByRole('link', { name: 'Back to players' }).press('Enter');
+    await page.getByText('Kid Poker II').waitFor();
+
+    // An empty name is refused and explained; a complete one is added.
+    await button(page, 'Add Player').click();
+    await page.getByText('A name is required.').waitFor();
+    await page.getByLabel('Name', { exact: false }).first().fill('New Face');
+    await button(page, 'Add Player').click();
+    await page.getByRole('link', { name: 'New Face' }).waitFor();
+    expect(problems).toEqual([]);
+
+    // A roster that cannot be read is not an empty roster.
+    const db = new Database(path.join(dataDir, 'poker_manager.db'));
+    db.exec('ALTER TABLE Players RENAME TO Hidden');
+    await page.getByRole('link', { name: 'Control Panel' }).click();
+    await newTournament.waitFor();
+    await page.getByRole('link', { name: 'Players' }).click();
+    await page.getByText('This could not be loaded.').waitFor();
+    db.exec('ALTER TABLE Hidden RENAME TO Players');
+    db.close();
+    await button(page, 'Try again').click();
+    await page.getByRole('link', { name: 'New Face' }).waitFor();
 });
 
 test('the structure editor never loses or overwrites work', async () => {

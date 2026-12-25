@@ -1,173 +1,108 @@
 import React, { useEffect, useState } from 'react';
-import { Level, Structure } from '../../shared/types';
+import type { Level, Structure } from '../../shared/types';
+import { useAction } from '../hooks/useAction';
+import { useLoad } from '../hooks/useLoad';
 import { useSettings } from '../i18n/useSettings';
+import Button from '../ui/Button';
+import ConfirmationModal from '../ui/ConfirmationModal';
+import ErrorBanner from '../ui/ErrorBanner';
+import LoadError from '../ui/LoadError';
+import Page from '../ui/Page';
+
+const loadStructures = () => window.api.getStructures();
+
+function countLevels(structure: Structure): number | string {
+    try {
+        return (JSON.parse(structure.data) as Level[]).filter((level) => !level.isBreak).length;
+    } catch {
+        return '–';
+    }
+}
 
 const StructureList: React.FC = () => {
     const { t, language } = useSettings();
-    const [structures, setStructures] = useState<Structure[]>([]);
+    const structures = useLoad(loadStructures);
+    const [structureToDelete, setStructureToDelete] = useState<Structure | null>(null);
+    const { error, run, clearError } = useAction();
 
-    const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
-    const [structureToDelete, setStructureToDelete] = useState<number | null>(null);
-    const [hasConfirmedDelete, setHasConfirmedDelete] = useState(false);
-    const [deleteError, setDeleteError] = useState(false);
+    // The editor saves in its own window, and every change is announced.
+    const { reload } = structures;
+    useEffect(() => window.api.onStructuresUpdate(reload), [reload]);
 
-    const fetchStructures = async () => {
-        try {
-            const result = await window.api.getStructures();
-            setStructures(result);
-        } catch (error) {
-            console.error('Failed to fetch structures:', error);
-        }
-    };
-
-    useEffect(() => {
-        void fetchStructures();
-        // The main process broadcasts after every structure mutation (saves
-        // happen in the separate editor window), so no polling is needed.
-        const removeListener = window.api.onStructuresUpdate(() => void fetchStructures());
-        return () => removeListener();
-    }, []);
-
-    const handleCreateNew = () => {
-        window.api.openStructureEditor().catch((e) => console.error('Failed to open structure editor', e));
-    };
-
-    const handleEdit = (id: number) => {
-        window.api.openStructureEditor(id).catch((e) => console.error('Failed to open structure editor', e));
-    };
-
-    const confirmDelete = (id: number) => {
-        setStructureToDelete(id);
-        setHasConfirmedDelete(false);
-        setDeleteError(false);
-        setIsDeleteModalOpen(true);
-    };
-
-    const handleDelete = async () => {
-        if (structureToDelete !== null) {
-            try {
-                await window.api.deleteStructure(structureToDelete);
-                setIsDeleteModalOpen(false);
-                setStructureToDelete(null);
-                void fetchStructures();
-            } catch (error) {
-                console.error('Failed to delete structure:', error);
-                // The modal must not just sit there looking hung — say why
-                // nothing happened and leave it open for a retry.
-                setDeleteError(true);
-            }
-        }
+    const handleDelete = async (id: number) => {
+        if (await run(() => window.api.deleteStructure(id))) setStructureToDelete(null);
     };
 
     return (
-        <div className="px-10 py-10 max-w-6xl">
-            <div className="flex justify-between items-center mb-8">
-                <h2 className="text-xl font-semibold tracking-tight">{t('structureList.title')}</h2>
-                <button
-                    onClick={handleCreateNew}
-                    className="bg-accent text-white px-4 py-2 rounded text-sm font-medium hover:bg-accent-600 transition-colors"
-                >
+        <Page
+            title={t('structureList.title')}
+            actions={
+                <Button variant="primary" onClick={() => run(() => window.api.openStructureEditor())}>
                     {t('structureList.createNew')}
-                </button>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {structures.map((struct) => (
-                    <div
-                        key={struct.id}
-                        className="bg-surface border border-line rounded p-5 flex flex-col hover:border-line-strong transition-colors"
-                    >
-                        <h3 className="text-base font-semibold mb-3 text-ink">{struct.name}</h3>
-                        <div className="space-y-1 mb-5 text-sm flex-grow">
-                            <div className="flex justify-between">
-                                <span className="text-ink-muted">{t('structureList.startingChips')}</span>
-                                <span className="text-ink tabular">
-                                    {struct.starting_chips.toLocaleString(language === 'fr' ? 'fr-FR' : 'en-US')}
-                                </span>
-                            </div>
-                            <div className="flex justify-between">
-                                <span className="text-ink-muted">{t('structureList.levels')}</span>
-                                <span className="text-ink tabular">
-                                    {(() => {
-                                        try {
-                                            return (JSON.parse(struct.data || '[]') as Level[]).length;
-                                        } catch {
-                                            return '–';
-                                        }
-                                    })()}
-                                </span>
-                            </div>
-                        </div>
-
-                        <div className="flex gap-2 mt-auto pt-4 border-t border-line">
-                            <button
-                                onClick={() => handleEdit(struct.id)}
-                                className="flex-1 bg-surface border border-line text-ink py-1.5 rounded text-xs font-medium hover:bg-surface-sunken transition-colors"
-                            >
-                                {t('common.edit')}
-                            </button>
-                            <button
-                                onClick={() => confirmDelete(struct.id)}
-                                className="flex-1 bg-surface border border-line text-ink-muted py-1.5 rounded text-xs font-medium hover:bg-danger-soft hover:text-danger transition-colors"
-                            >
-                                {t('common.delete')}
-                            </button>
-                        </div>
-                    </div>
-                ))}
-
-                {structures.length === 0 && (
-                    <div className="col-span-full text-center py-16 border border-line rounded bg-surface text-ink-muted text-sm">
-                        {t('structureList.none')}
-                    </div>
-                )}
-            </div>
-
-            {isDeleteModalOpen && (
-                <div className="fixed inset-0 bg-ink/30 flex items-center justify-center p-4 z-50">
-                    <div className="bg-surface rounded p-6 max-w-sm w-full border border-line">
-                        <h3 className="text-base font-semibold mb-3 text-ink">{t('common.confirmDeletion')}</h3>
-                        <p className="text-sm text-ink-soft mb-5">{t('structureList.confirmDeletionMessage')}</p>
-
-                        <label
-                            htmlFor="confirmDeleteStruct"
-                            className="flex items-center gap-2 mb-5 text-sm text-ink-soft select-none cursor-pointer"
-                        >
-                            <input
-                                type="checkbox"
-                                id="confirmDeleteStruct"
-                                checked={hasConfirmedDelete}
-                                onChange={(e) => setHasConfirmedDelete(e.target.checked)}
-                                className="w-4 h-4 accent-accent"
-                            />
-                            {t('structureList.confirmDeletionCheckbox')}
-                        </label>
-
-                        {deleteError && <p className="text-xs text-danger mb-4">{t('common.error')}</p>}
-
-                        <div className="flex justify-end gap-2">
-                            <button
-                                onClick={() => setIsDeleteModalOpen(false)}
-                                className="px-4 py-2 rounded border border-line bg-surface text-ink text-sm font-medium hover:bg-surface-sunken transition-colors"
-                            >
-                                {t('common.cancel')}
-                            </button>
-                            <button
-                                onClick={handleDelete}
-                                disabled={!hasConfirmedDelete}
-                                className={`px-4 py-2 rounded text-sm font-medium transition-colors ${
-                                    hasConfirmedDelete
-                                        ? 'bg-accent text-white hover:bg-accent-600'
-                                        : 'bg-line text-ink-faint cursor-not-allowed'
-                                }`}
-                            >
-                                {t('common.confirmDelete')}
-                            </button>
-                        </div>
-                    </div>
-                </div>
+                </Button>
+            }
+        >
+            {!structureToDelete && <ErrorBanner message={error} onDismiss={clearError} />}
+            {structures.status === 'failed' && <LoadError onRetry={reload} />}
+            {structures.status === 'ready' && structures.data.length === 0 && (
+                <p className="rounded border border-line bg-surface py-16 text-center text-sm text-ink-muted">
+                    {t('structureList.none')}
+                </p>
             )}
-        </div>
+            {structures.status === 'ready' && (
+                <ul className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+                    {structures.data.map((structure) => (
+                        <li key={structure.id} className="flex flex-col rounded border border-line bg-surface p-5">
+                            <h3 className="mb-3 break-words text-base font-semibold text-ink">{structure.name}</h3>
+                            <dl className="mb-5 grid grid-cols-[1fr_auto] gap-1 text-sm">
+                                <dt className="text-ink-muted">{t('structureList.startingChips')}</dt>
+                                <dd className="text-right tabular">
+                                    {structure.starting_chips.toLocaleString(language === 'fr' ? 'fr-FR' : 'en-US')}
+                                </dd>
+                                <dt className="text-ink-muted">{t('structureList.levels')}</dt>
+                                <dd className="text-right tabular">{countLevels(structure)}</dd>
+                            </dl>
+                            <div className="mt-auto flex gap-2 border-t border-line pt-4">
+                                <Button
+                                    size="sm"
+                                    className="flex-1"
+                                    onClick={() => run(() => window.api.openStructureEditor(structure.id))}
+                                >
+                                    {t('common.edit')}
+                                </Button>
+                                <Button
+                                    size="sm"
+                                    variant="danger"
+                                    className="flex-1"
+                                    onClick={() => {
+                                        clearError();
+                                        setStructureToDelete(structure);
+                                    }}
+                                >
+                                    {t('common.delete')}
+                                </Button>
+                            </div>
+                        </li>
+                    ))}
+                </ul>
+            )}
+
+            {structureToDelete && (
+                <ConfirmationModal
+                    onClose={() => {
+                        setStructureToDelete(null);
+                        clearError();
+                    }}
+                    onConfirm={() => handleDelete(structureToDelete.id)}
+                    title={t('structureList.confirmDeletionTitle', { name: structureToDelete.name })}
+                    message={t('structureList.confirmDeletionMessage')}
+                    checkboxLabel={t('structureList.confirmDeletionCheckbox')}
+                    confirmButtonText={t('common.confirmDelete')}
+                    isDestructive
+                    error={error}
+                />
+            )}
+        </Page>
     );
 };
 

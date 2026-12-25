@@ -2,11 +2,10 @@ import React, { useEffect, useState } from 'react';
 import { TournamentState, Level, Prize } from '../../shared/types';
 import { formatEuropeanTime, formatHMS, formatCurrencyWith } from '../utils/format';
 import { placeLabel } from '../utils/place';
-import { mediaUrl } from '../utils/media';
+import { DEFAULT_LOGO, mediaUrl } from '../utils/media';
 import { levelNumber, nextBlinds } from '../utils/levels';
 import { contrastRatio } from '../utils/contrast';
 import { accentPalettes } from '../i18n/accents';
-import logo from '../assets/logo.png';
 import { useSettings } from '../i18n/useSettings';
 
 interface TimerState {
@@ -190,7 +189,7 @@ const ProjectorView: React.FC = () => {
                         style={{ width: 'calc(var(--u) * 16)' }}
                     >
                         <img
-                            src={projector.logoPath ? mediaUrl(projector.logoPath) : logo}
+                            src={projector.logoPath ? mediaUrl(projector.logoPath) : DEFAULT_LOGO}
                             alt="Logo"
                             className="w-full h-full object-contain"
                         />

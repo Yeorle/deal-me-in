@@ -10,15 +10,6 @@
 @tailwind components;
 @tailwind utilities;
 
-:root {
-    --color-accent-50: #f3f5ec;
-    --color-accent-100: #e6ead4;
-    --color-accent-200: #cdd4a9;
-    --color-accent-500: #7e8c54;
-    --color-accent-600: #6e7c47;
-    --color-accent-700: #5a6539;
-}
-
 html,
 body,
 #root {

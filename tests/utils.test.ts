@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { chooseProjectorDisplay } from '../electron/display';
+import { accentPalettes } from '../src/i18n/accents';
 import { contrastRatio } from '../src/utils/contrast';
 import { levelNumber, nextBlinds } from '../src/utils/levels';
 
@@ -24,6 +25,15 @@ describe('contrastRatio', () => {
         expect(contrastRatio('#000000', '#ffffff')).toBeCloseTo(21);
         expect(contrastRatio('#777777', '#ffffff')).toBeCloseTo(4.48, 2);
         expect(contrastRatio('#7e8c54', '#7e8c54')).toBe(1);
+    });
+});
+
+describe('accent colours', () => {
+    // 4.5 is what WCAG AA asks for normal text.
+    it.each(Object.entries(accentPalettes))('%s can be read', (_name, palette) => {
+        expect(contrastRatio('#ffffff', palette[500])).toBeGreaterThanOrEqual(4.5); // buttons
+        expect(contrastRatio('#ffffff', palette[600])).toBeGreaterThanOrEqual(4.5); // under the mouse
+        expect(contrastRatio(palette[500], '#f5f5f5')).toBeGreaterThanOrEqual(4.5); // text on the page
     });
 });
 

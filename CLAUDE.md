@@ -119,9 +119,17 @@ When a player busts, their seat is cleared (`seat.player = null`) and the `Playe
 
 The creator sends `tableCount`. The first draw (`seatEveryone()`) opens that many tables, but never too few to seat everyone and never more than there are players. After that, auto-merge closes tables whenever everyone fits on fewer, so a generous table count does not survive the first bust with auto-merge on.
 
+### Build screens from `src/ui/`
+
+`src/ui/` has the parts every screen is made of: `Page`, `Card`, `Table`, `Button`, `Field`, `Choice`, `Toggle`, `Modal`, `ConfirmationModal`, `ErrorBanner`. Use them instead of writing the classes again. They carry the accessibility: labels, focus, contrast.
+
+- `Modal` is the browser's own modal dialog, so the keyboard cannot reach what is behind it. Render it only while it is open (`{isOpen && <Modal … />}`); then its state starts fresh every time.
+- A clickable table row is a `RowLink` in one cell of a `relative` row, not an `onClick` on the row, which the keyboard cannot reach.
+- `accent`, `ink-muted` and the darker text colours are readable on every background. `ink-faint` is only for hints on white and for separators.
+
 ### Failures must be visible
 
-The packaged app has no console. When something the operator asked for fails, show it: wrap the call in `useAction()` (`src/hooks/useAction.ts`) and render `ErrorBanner`, or pass the error to `ConfirmationModal`, which stays open. In the engine, throw instead of returning silently. A failed save never throws, because play must go on: it sets `saveFailed` in `TournamentState`, the control panel shows a permanent warning, and every later save retries. While it is set, switching or creating a tournament is refused, since the current one only exists in memory. `ErrorBoundary` and `reloadAfterCrash()` in `electron/windows.ts` recover a window that breaks.
+The packaged app has no console. When something the operator asked for fails, show it: wrap the call in `useAction()` (`src/hooks/useAction.ts`) and render `ErrorBanner`, or pass the error to `ConfirmationModal`, which stays open. Load what a page shows with `useLoad()` (`src/hooks/useLoad.ts`) and render `LoadError` when it failed: a list that could not be loaded must not look like an empty list. In the engine, throw instead of returning silently. A failed save never throws, because play must go on: it sets `saveFailed` in `TournamentState`, the control panel shows a permanent warning, and every later save retries. While it is set, switching or creating a tournament is refused, since the current one only exists in memory. `ErrorBoundary` and `reloadAfterCrash()` in `electron/windows.ts` recover a window that breaks.
 
 ## Project-specific skills
 

@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import type { Level } from '../../shared/types';
 import { useSettings } from '../i18n/useSettings';
 import { blurOnWheel } from '../utils/blurOnWheel';
-import ConfirmationModal from './ConfirmationModal';
+import ConfirmationModal from '../ui/ConfirmationModal';
 
 // Loaded levels always have an ante, so the number input stays controlled.
 type BlindLevel = Level & { ante: number };
@@ -531,17 +531,16 @@ const StructureEditor: React.FC = () => {
                 </button>
             </div>
 
-            <ConfirmationModal
-                isOpen={pendingLeave !== null}
-                onClose={() => setPendingLeave(null)}
-                onConfirm={() => {
-                    if (pendingLeave) leave(pendingLeave);
-                }}
-                title={t('editor.discardTitle')}
-                message={t('editor.discardMessage', { name: structureName || t('editor.newTitle') })}
-                confirmButtonText={t('editor.discard')}
-                isDestructive={true}
-            />
+            {pendingLeave && (
+                <ConfirmationModal
+                    onClose={() => setPendingLeave(null)}
+                    onConfirm={() => leave(pendingLeave)}
+                    title={t('editor.discardTitle')}
+                    message={t('editor.discardMessage', { name: structureName || t('editor.newTitle') })}
+                    confirmButtonText={t('editor.discard')}
+                    isDestructive
+                />
+            )}
         </div>
     );
 };

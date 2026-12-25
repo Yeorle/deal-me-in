@@ -16,12 +16,14 @@ export default {
                     DEFAULT: '#1a1a1a',
                     soft: '#3d3d3d',
                     muted: '#6b6b6b',
-                    faint: '#9a9a9a',
+                    // Hints and separators only. Too light for text on the page background.
+                    faint: '#757575',
                 },
                 line: {
                     DEFAULT: '#ebebeb',
                     soft: '#f0f0f0',
                     strong: '#dcdcdc',
+                    field: '#8a8a8a', // the edge of what you can fill in or switch
                 },
                 surface: {
                     DEFAULT: '#ffffff',
@@ -29,6 +31,7 @@ export default {
                     raised: '#fafafa',
                     muted: '#ebebeb',
                 },
+                success: '#4d7034',
                 danger: {
                     DEFAULT: '#a04545',
                     soft: '#f4e7e7',
