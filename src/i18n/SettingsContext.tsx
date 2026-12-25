@@ -8,7 +8,7 @@ const DEFAULT_PROJECTOR_THEME: ProjectorTheme = {
     backgroundType: 'color',
     backgroundColor: '#f5f5f5', // matches bg-surface-sunken
     backgroundImage: null,
-    textColor: '#1a1a1a',       // matches text-ink
+    textColor: '#1a1a1a', // matches text-ink
     logoPath: null,
     textShadow: false,
     textShadowColor: '#000000',
@@ -75,9 +75,15 @@ function parseProjectorTheme(raw: string | undefined): ProjectorTheme {
 }
 
 function parseSettings(raw: Record<string, string>): AppSettings {
-    const language = ALLOWED_LANGUAGES.includes(raw.language as Language) ? (raw.language as Language) : DEFAULTS.language;
-    const accentColor = ALLOWED_ACCENTS.includes(raw.accentColor as AccentName) ? (raw.accentColor as AccentName) : DEFAULTS.accentColor;
-    const currency = ALLOWED_CURRENCIES.includes(raw.currency as CurrencyCode) ? (raw.currency as CurrencyCode) : DEFAULTS.currency;
+    const language = ALLOWED_LANGUAGES.includes(raw.language as Language)
+        ? (raw.language as Language)
+        : DEFAULTS.language;
+    const accentColor = ALLOWED_ACCENTS.includes(raw.accentColor as AccentName)
+        ? (raw.accentColor as AccentName)
+        : DEFAULTS.accentColor;
+    const currency = ALLOWED_CURRENCIES.includes(raw.currency as CurrencyCode)
+        ? (raw.currency as CurrencyCode)
+        : DEFAULTS.currency;
     const projector = parseProjectorTheme(raw.projectorTheme);
     return { language, accentColor, currency, projector };
 }
@@ -103,19 +109,22 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         // A settings-update broadcast (e.g. from a backup import) can arrive
         // before the initial fetch resolves; the newer broadcast must win.
         let receivedBroadcast = false;
-        window.api.getSettings().then(raw => {
-            if (cancelled || receivedBroadcast) return;
-            const next = parseSettings(raw);
-            setSettings(next);
-            applyAccent(next.accentColor);
-            document.documentElement.lang = next.language;
-        }).catch(e => {
-            // Stay on defaults rather than leaving an unhandled rejection (the
-            // accent would never be applied either).
-            console.error('Failed to load settings', e);
-        });
+        window.api
+            .getSettings()
+            .then((raw) => {
+                if (cancelled || receivedBroadcast) return;
+                const next = parseSettings(raw);
+                setSettings(next);
+                applyAccent(next.accentColor);
+                document.documentElement.lang = next.language;
+            })
+            .catch((e) => {
+                // Stay on defaults rather than leaving an unhandled rejection (the
+                // accent would never be applied either).
+                console.error('Failed to load settings', e);
+            });
 
-        const unsub = window.api.onSettingsUpdate(raw => {
+        const unsub = window.api.onSettingsUpdate((raw) => {
             receivedBroadcast = true;
             const next = parseSettings(raw);
             setSettings(next);
@@ -150,7 +159,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
                 // interactions, and without this the second interaction would
                 // spread a stale `projector` object and silently revert the
                 // first change (e.g. toggle shadow, then quickly outline).
-                setSettings(prev => ({ ...prev, projector: theme }));
+                setSettings((prev) => ({ ...prev, projector: theme }));
                 await window.api.setSetting('projectorTheme', JSON.stringify(theme));
             },
         };

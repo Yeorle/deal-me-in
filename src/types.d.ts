@@ -116,9 +116,7 @@ export interface PlayerProfileData {
     earnings_by_currency: { currency: string; total: number }[];
 }
 
-export type SeatLocation =
-    | { kind: 'unassigned' }
-    | { kind: 'seat'; tableNumber: number; seatNumber: number };
+export type SeatLocation = { kind: 'unassigned' } | { kind: 'seat'; tableNumber: number; seatNumber: number };
 
 export type SeatMoveReason = 'random' | 'manual' | 'merge' | 'balance' | 'final-table';
 
@@ -135,16 +133,16 @@ export type CurrencyCode = 'EUR' | 'USD' | 'GBP' | 'CHF';
 
 export interface ProjectorTheme {
     backgroundType: 'color' | 'image';
-    backgroundColor: string;          // hex, e.g. '#f5f5f5'
-    backgroundImage: string | null;   // absolute file path, or null
-    textColor: string;                // hex, e.g. '#1a1a1a'
-    logoPath: string | null;          // absolute file path; null = bundled default logo
-    textShadow: boolean;              // soft halo behind text for legibility
-    textShadowColor: string;          // hex
-    textShadowBlur: number;           // px blur radius (strength)
-    textOutline: boolean;             // stroke around each glyph
-    textOutlineColor: string;         // hex
-    textOutlineWidth: number;         // px stroke width
+    backgroundColor: string; // hex, e.g. '#f5f5f5'
+    backgroundImage: string | null; // absolute file path, or null
+    textColor: string; // hex, e.g. '#1a1a1a'
+    logoPath: string | null; // absolute file path; null = bundled default logo
+    textShadow: boolean; // soft halo behind text for legibility
+    textShadowColor: string; // hex
+    textShadowBlur: number; // px blur radius (strength)
+    textOutline: boolean; // stroke around each glyph
+    textOutlineColor: string; // hex
+    textOutlineWidth: number; // px stroke width
 }
 
 // Result of the backup export/import IPC calls. `canceled` means the user
@@ -210,8 +208,12 @@ declare global {
         };
         api: {
             getPlayers: () => Promise<Player[]>;
-            addPlayer: (player: Player & { photoPath?: string }) => Promise<{ changes: number; lastInsertRowid: number | bigint }>;
-            updatePlayer: (player: Player & { photoPath?: string }) => Promise<{ changes: number; lastInsertRowid: number | bigint }>;
+            addPlayer: (
+                player: Player & { photoPath?: string },
+            ) => Promise<{ changes: number; lastInsertRowid: number | bigint }>;
+            updatePlayer: (
+                player: Player & { photoPath?: string },
+            ) => Promise<{ changes: number; lastInsertRowid: number | bigint }>;
             // Refused while the player is in a running tournament (names returned).
             deletePlayer: (id: number) => Promise<{ deleted: boolean; runningTournaments: string[] }>;
             saveStructure: (structure: Structure) => Promise<{ lastInsertRowid: number | bigint }>;
@@ -232,7 +234,18 @@ declare global {
             // Sent to an editor window that is already open; null means a new structure.
             onOpenStructure: (callback: (id: number | null) => void) => () => void;
             setEditorHasUnsavedChanges: (hasChanges: boolean) => void;
-            createTournament: (config: { structureId: number; playerIds: number[]; tableCount: number; maxPlayersPerTable: number; name: string; autoBalance: boolean; autoMerge: boolean; shuffleFinalTable: boolean; prizes: Prize[]; entryFee: number }) => Promise<{ success: boolean }>;
+            createTournament: (config: {
+                structureId: number;
+                playerIds: number[];
+                tableCount: number;
+                maxPlayersPerTable: number;
+                name: string;
+                autoBalance: boolean;
+                autoMerge: boolean;
+                shuffleFinalTable: boolean;
+                prizes: Prize[];
+                entryFee: number;
+            }) => Promise<{ success: boolean }>;
             getTournamentState: () => Promise<TournamentState>;
             getStandings: () => Promise<StandingRow[]>;
             // Both lists best place first.
@@ -256,6 +269,6 @@ declare global {
             getPathForFile: (file: File) => string;
             onSettingsUpdate: (callback: (settings: Record<string, string>) => void) => () => void;
             onSoundCue: (callback: (cue: string) => void) => () => void;
-        }
+        };
     }
 }

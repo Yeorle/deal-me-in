@@ -23,9 +23,7 @@ export interface Player {
     photo_path?: string;
 }
 
-export type SeatLocation =
-    | { kind: 'unassigned' }
-    | { kind: 'seat'; tableNumber: number; seatNumber: number };
+export type SeatLocation = { kind: 'unassigned' } | { kind: 'seat'; tableNumber: number; seatNumber: number };
 
 export type SeatMoveReason = 'random' | 'manual' | 'merge' | 'balance' | 'final-table';
 
@@ -93,7 +91,16 @@ export interface TournamentState {
     saveFailed: boolean;
 }
 
-import { setActiveTournament, getRunningTournament, getTournamentById, createTournament, updateTournamentState, archiveTournament, finalizeTournament, TournamentMeta } from './db';
+import {
+    setActiveTournament,
+    getRunningTournament,
+    getTournamentById,
+    createTournament,
+    updateTournamentState,
+    archiveTournament,
+    finalizeTournament,
+    TournamentMeta,
+} from './db';
 
 // Unbiased Fisher–Yates shuffle (returns a new array). Used for every seat
 // draw — `sort(() => Math.random() - 0.5)` is measurably non-uniform. `rng` is
@@ -164,10 +171,10 @@ export class TournamentManager {
 
     // Anchor for the currently running segment, on the clock passed to the
     // constructor. Null while paused.
-    private segmentStartMs: number | null = null;    // when the segment started
-    private lastTickMs: number = 0;                  // when tick() last ran
-    private timeLeftAtSegmentStart: number = 0;      // timeLeftInLevel at that moment
-    private elapsedAtSegmentStart: number = 0;       // elapsedTime at that moment
+    private segmentStartMs: number | null = null; // when the segment started
+    private lastTickMs: number = 0; // when tick() last ran
+    private timeLeftAtSegmentStart: number = 0; // timeLeftInLevel at that moment
+    private elapsedAtSegmentStart: number = 0; // elapsedTime at that moment
 
     // Keep the display awake only while a tournament clock is actually running.
     private powerSaveBlockerId: number | null = null;
@@ -177,9 +184,22 @@ export class TournamentManager {
 
     // `now` returns milliseconds that only move forward. Date.now() would not do: when
     // the system clock is corrected, the tournament would jump with it.
-    constructor(private readonly now: () => number = () => performance.now()) { }
+    constructor(private readonly now: () => number = () => performance.now()) {}
 
-    public initialize(mainWindow: BrowserWindow, levels: Level[], players: Player[], playersPerTable: number, name: string, autoBalance: boolean, autoMerge: boolean, shuffleFinalTable: boolean, startingChips: number, prizes: Prize[], meta: TournamentMeta, tableCount: number = 0) {
+    public initialize(
+        mainWindow: BrowserWindow,
+        levels: Level[],
+        players: Player[],
+        playersPerTable: number,
+        name: string,
+        autoBalance: boolean,
+        autoMerge: boolean,
+        shuffleFinalTable: boolean,
+        startingChips: number,
+        prizes: Prize[],
+        meta: TournamentMeta,
+        tableCount: number = 0,
+    ) {
         // If another tournament is already loaded in the singleton, persist its
         // latest state before we overwrite the in-memory fields. Otherwise any
         // ticks/mutations since the last save would be lost.
@@ -243,15 +263,15 @@ export class TournamentManager {
             playersRemaining: this.playersRemaining,
             totalEntries: this.totalEntries,
             levels: this.levels,
-            tables: this.tables.map(t => ({
+            tables: this.tables.map((t) => ({
                 tableNumber: t.tableNumber,
-                seats: t.seats.map(s => ({
+                seats: t.seats.map((s) => ({
                     seatNumber: s.seatNumber,
-                    player: s.player ? this.sanitizePlayer(s.player) : null
-                }))
+                    player: s.player ? this.sanitizePlayer(s.player) : null,
+                })),
             })),
-            unassignedPlayers: this.unassignedPlayers.map(p => this.sanitizePlayer(p)),
-            bustedPlayers: this.bustedPlayers.map(p => this.sanitizePlayer(p)),
+            unassignedPlayers: this.unassignedPlayers.map((p) => this.sanitizePlayer(p)),
+            bustedPlayers: this.bustedPlayers.map((p) => this.sanitizePlayer(p)),
             autoBalance: this.autoBalance,
             autoMerge: this.autoMerge,
             shuffleFinalTable: this.shuffleFinalTable,
@@ -263,7 +283,7 @@ export class TournamentManager {
             entryFee: this.entryFee,
             bustElapsed: this.bustElapsed,
             bustNumber: this.bustNumber,
-            currency: this.currency
+            currency: this.currency,
         };
     }
 
@@ -332,7 +352,8 @@ export class TournamentManager {
         try {
             const parsed: unknown = JSON.parse(saved.state);
             // JSON.parse('null') succeeds, and arrays and numbers parse too.
-            if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) return parsed as Record<string, unknown>;
+            if (parsed && typeof parsed === 'object' && !Array.isArray(parsed))
+                return parsed as Record<string, unknown>;
             console.error('Saved tournament state is not an object');
         } catch (e) {
             console.error('Failed to parse saved tournament state', e);
@@ -346,21 +367,20 @@ export class TournamentManager {
     // `.map`, wedging every window and the timer for the rest of the session.
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     private applySavedState(saved: any, state: Record<string, unknown>) {
-        const num = (v: unknown, dflt: number): number =>
-            typeof v === 'number' && Number.isFinite(v) ? v : dflt;
-        const bool = (v: unknown, dflt: boolean): boolean =>
-            typeof v === 'boolean' ? v : dflt;
+        const num = (v: unknown, dflt: number): number => (typeof v === 'number' && Number.isFinite(v) ? v : dflt);
+        const bool = (v: unknown, dflt: boolean): boolean => (typeof v === 'boolean' ? v : dflt);
         const asArray = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
-        const isObj = (v: unknown): v is Record<string, unknown> =>
-            !!v && typeof v === 'object' && !Array.isArray(v);
+        const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 
-        const levels: Level[] = asArray(state.levels).filter(isObj).map(l => ({
-            smallBlind: num(l.smallBlind, 0),
-            bigBlind: num(l.bigBlind, 0),
-            ante: typeof l.ante === 'number' ? l.ante : undefined,
-            duration: num(l.duration, 0),
-            isBreak: !!l.isBreak,
-        }));
+        const levels: Level[] = asArray(state.levels)
+            .filter(isObj)
+            .map((l) => ({
+                smallBlind: num(l.smallBlind, 0),
+                bigBlind: num(l.bigBlind, 0),
+                ante: typeof l.ante === 'number' ? l.ante : undefined,
+                duration: num(l.duration, 0),
+                isBreak: !!l.isBreak,
+            }));
         const asPlayer = (p: unknown): Player | null => {
             if (!isObj(p) || typeof p.name !== 'string') return null;
             return {
@@ -371,18 +391,24 @@ export class TournamentManager {
             };
         };
         const asPlayerPool = (v: unknown): Player[] =>
-            asArray(v).map(asPlayer).filter((p): p is Player => p !== null);
-        const tables: Table[] = asArray(state.tables).filter(isObj).map((t, ti) => ({
-            tableNumber: num(t.tableNumber, ti + 1),
-            seats: asArray(t.seats).filter(isObj).map((s, si) => ({
-                seatNumber: num(s.seatNumber, si + 1),
-                player: asPlayer(s.player),
-            })),
-        }));
+            asArray(v)
+                .map(asPlayer)
+                .filter((p): p is Player => p !== null);
+        const tables: Table[] = asArray(state.tables)
+            .filter(isObj)
+            .map((t, ti) => ({
+                tableNumber: num(t.tableNumber, ti + 1),
+                seats: asArray(t.seats)
+                    .filter(isObj)
+                    .map((s, si) => ({
+                        seatNumber: num(s.seatNumber, si + 1),
+                        player: asPlayer(s.player),
+                    })),
+            }));
         const prizes: Prize[] = asArray(state.prizes)
             .filter(isObj)
-            .map(p => ({ place: num(p.place, 0), amount: num(p.amount, 0) }))
-            .filter(p => p.place > 0);
+            .map((p) => ({ place: num(p.place, 0), amount: num(p.amount, 0) }))
+            .filter((p) => p.place > 0);
         const asNumberById = (v: unknown): Record<number, number> => {
             const result: Record<number, number> = {};
             if (!isObj(v)) return result;
@@ -397,7 +423,7 @@ export class TournamentManager {
         const bustedPlayers = asPlayerPool(state.bustedPlayers);
         let bustNumber = asNumberById(state.bustNumber);
         // Rows saved before the numbers existed: the list is in elimination order.
-        if (bustedPlayers.some(p => p.id != null && !(p.id in bustNumber))) {
+        if (bustedPlayers.some((p) => p.id != null && !(p.id in bustNumber))) {
             bustNumber = Object.fromEntries(bustedPlayers.map((p, i) => [p.id, i + 1]));
         }
 
@@ -444,9 +470,12 @@ export class TournamentManager {
         this.bustNumber = bustNumber;
         // Newer snapshots carry the currency; older ones don't, but the
         // Tournaments row has had a currency column since it was introduced.
-        this.currency = typeof state.currency === 'string'
-            ? state.currency
-            : (typeof saved.currency === 'string' ? saved.currency : '');
+        this.currency =
+            typeof state.currency === 'string'
+                ? state.currency
+                : typeof saved.currency === 'string'
+                  ? saved.currency
+                  : '';
     }
 
     public addWindow(window: BrowserWindow) {
@@ -469,9 +498,10 @@ export class TournamentManager {
     private emitSoundCue(cue: 'level-warning' | 'level-start' | 'break-start' | 'eliminate') {
         // Prefer the designated primary window; fall back to any live window so
         // a cue is never silently dropped if the main window was re-created.
-        const target = this.primaryWindow && !this.primaryWindow.isDestroyed()
-            ? this.primaryWindow
-            : [...this.windows].find(w => !w.isDestroyed()) ?? null;
+        const target =
+            this.primaryWindow && !this.primaryWindow.isDestroyed()
+                ? this.primaryWindow
+                : ([...this.windows].find((w) => !w.isDestroyed()) ?? null);
         target?.webContents.send('sound-cue', cue);
     }
 
@@ -502,9 +532,7 @@ export class TournamentManager {
         // out-of-range playhead) would otherwise anchor the clock and let the
         // first tick reconcile wall-clock time into elapsedTime, inflating
         // survivors' recorded playtime while the display looks frozen.
-        if (this.levels.length === 0 ||
-            this.currentLevelIndex < 0 ||
-            this.currentLevelIndex >= this.levels.length) {
+        if (this.levels.length === 0 || this.currentLevelIndex < 0 || this.currentLevelIndex >= this.levels.length) {
             return;
         }
         // Same for a finished tournament (final level exhausted): every tick
@@ -607,7 +635,7 @@ export class TournamentManager {
             rolledOver = true;
         }
         if (newTimeLeft <= 0) {
-            this.pauseTimer();   // final level finished
+            this.pauseTimer(); // final level finished
             return;
         }
         if (rolledOver) {
@@ -665,9 +693,9 @@ export class TournamentManager {
         if (!cur) return;
         const elapsedInLevel = cur.duration - this.timeLeftInLevel;
         if (elapsedInLevel > 10 || this.currentLevelIndex === 0) {
-            this.timeLeftInLevel = cur.duration;                 // restart current
+            this.timeLeftInLevel = cur.duration; // restart current
         } else {
-            this.currentLevelIndex--;                            // start of previous
+            this.currentLevelIndex--; // start of previous
             this.timeLeftInLevel = this.levels[this.currentLevelIndex].duration;
         }
         if (!this.isPaused) {
@@ -698,10 +726,12 @@ export class TournamentManager {
         // size than the one the math assumes. IPC input is not trusted — a
         // non-integer value would make doSeatPlayers bail after unassigned
         // players were already cleared, stranding them outside every list.
-        if (playersPerTable !== undefined &&
+        if (
+            playersPerTable !== undefined &&
             Number.isInteger(playersPerTable) &&
             playersPerTable > 0 &&
-            playersPerTable <= MAX_PLAYERS_PER_TABLE) {
+            playersPerTable <= MAX_PLAYERS_PER_TABLE
+        ) {
             this.playersPerTable = playersPerTable;
         }
         const ppt = this.playersPerTable;
@@ -718,12 +748,12 @@ export class TournamentManager {
 
             for (const player of playersToSeat) {
                 const candidates = this.tables
-                    .map(t => ({
+                    .map((t) => ({
                         table: t,
-                        count: t.seats.filter(s => s.player).length,
-                        emptySeat: t.seats.find(s => s.player === null)
+                        count: t.seats.filter((s) => s.player).length,
+                        emptySeat: t.seats.find((s) => s.player === null),
                     }))
-                    .filter(c => c.emptySeat)
+                    .filter((c) => c.emptySeat)
                     .sort((a, b) => a.count - b.count);
 
                 if (candidates.length === 0) {
@@ -737,8 +767,12 @@ export class TournamentManager {
                 moves.push({
                     playerName: player.name,
                     from: { kind: 'unassigned' },
-                    to: { kind: 'seat', tableNumber: target.table.tableNumber, seatNumber: target.emptySeat!.seatNumber },
-                    reason: 'random'
+                    to: {
+                        kind: 'seat',
+                        tableNumber: target.table.tableNumber,
+                        seatNumber: target.emptySeat!.seatNumber,
+                    },
+                    reason: 'random',
                 });
             }
 
@@ -754,25 +788,27 @@ export class TournamentManager {
     }
 
     public seatPlayer(playerId: number, tableNumber: number, seatNumber: number) {
-        const playerIdx = this.unassignedPlayers.findIndex(p => p.id === playerId);
+        const playerIdx = this.unassignedPlayers.findIndex((p) => p.id === playerId);
         if (playerIdx === -1) return;
 
-        const table = this.tables.find(t => t.tableNumber === tableNumber);
+        const table = this.tables.find((t) => t.tableNumber === tableNumber);
         if (!table) return;
 
-        const seat = table.seats.find(s => s.seatNumber === seatNumber);
+        const seat = table.seats.find((s) => s.seatNumber === seatNumber);
         if (!seat || seat.player !== null) return;
 
         const [player] = this.unassignedPlayers.splice(playerIdx, 1);
         seat.player = player;
         this.forgetElimination(player);
 
-        this.broadcastMoves([{
-            playerName: player.name,
-            from: { kind: 'unassigned' },
-            to: { kind: 'seat', tableNumber, seatNumber },
-            reason: 'manual'
-        }]);
+        this.broadcastMoves([
+            {
+                playerName: player.name,
+                from: { kind: 'unassigned' },
+                to: { kind: 'seat', tableNumber, seatNumber },
+                reason: 'manual',
+            },
+        ]);
         if (this.unassignedPlayers.length === 0) this.checkTableHealth();
         this.broadcastState();
     }
@@ -793,12 +829,13 @@ export class TournamentManager {
             return;
         }
         const shuffledPlayers = shuffle(players);
-        shuffledPlayers.forEach(p => this.forgetElimination(p));
+        shuffledPlayers.forEach((p) => this.forgetElimination(p));
 
         // At least enough tables for everyone, and never more tables than players.
         const numTables = Math.min(
             Math.max(Math.ceil(shuffledPlayers.length / playersPerTable), Math.trunc(this.tableCount)),
-            shuffledPlayers.length);
+            shuffledPlayers.length,
+        );
         this.tables = [];
 
         // Balanced distribution calculation
@@ -820,24 +857,24 @@ export class TournamentManager {
                     const player = shuffledPlayers[currentPlayerIdx++];
                     tableSeats.push({
                         seatNumber: j + 1,
-                        player: player
+                        player: player,
                     });
                     moves.push({
                         playerName: player.name,
                         from: { kind: 'unassigned' },
                         to: { kind: 'seat', tableNumber: i + 1, seatNumber: j + 1 },
-                        reason: 'random'
+                        reason: 'random',
                     });
                 } else {
                     tableSeats.push({
                         seatNumber: j + 1,
-                        player: null
+                        player: null,
                     });
                 }
             }
             this.tables.push({
                 tableNumber: i + 1,
-                seats: tableSeats
+                seats: tableSeats,
             });
         }
 
@@ -856,7 +893,7 @@ export class TournamentManager {
 
     public bustPlayer(playerId: number) {
         let bustedPlayer: Player | null = null;
-        const emptyTables = this.tables.filter(t => t.seats.every(s => s.player === null));
+        const emptyTables = this.tables.filter((t) => t.seats.every((s) => s.player === null));
 
         for (const table of this.tables) {
             for (const seat of table.seats) {
@@ -872,7 +909,7 @@ export class TournamentManager {
         // Unassigned players can bust too — most importantly this makes an
         // accidental un-bust reversible even when no seat is available.
         if (!bustedPlayer) {
-            const idx = this.unassignedPlayers.findIndex(p => p.id === playerId);
+            const idx = this.unassignedPlayers.findIndex((p) => p.id === playerId);
             if (idx !== -1) {
                 [bustedPlayer] = this.unassignedPlayers.splice(idx, 1);
             }
@@ -888,7 +925,7 @@ export class TournamentManager {
                 this.bustNumber[playerId] = Math.max(0, ...Object.values(this.bustNumber)) + 1;
                 this.bustElapsed[playerId] = this.elapsedTime;
             }
-            const later = this.bustedPlayers.findIndex(p => this.bustNumber[p.id!] > this.bustNumber[playerId]);
+            const later = this.bustedPlayers.findIndex((p) => this.bustNumber[p.id!] > this.bustNumber[playerId]);
             this.bustedPlayers.splice(later === -1 ? this.bustedPlayers.length : later, 0, bustedPlayer);
             devLog(`Player ${bustedPlayer.name} busted and removed from seat.`);
             this.emitSoundCue('eliminate');
@@ -898,7 +935,7 @@ export class TournamentManager {
     }
 
     public unbustPlayer(playerId: number) {
-        const playerIndex = this.bustedPlayers.findIndex(p => p.id === playerId);
+        const playerIndex = this.bustedPlayers.findIndex((p) => p.id === playerId);
         if (playerIndex !== -1) {
             const player = this.bustedPlayers[playerIndex];
             this.bustedPlayers.splice(playerIndex, 1);
@@ -923,8 +960,8 @@ export class TournamentManager {
     // away again once there is another seat for them, or they are out after all.
     private closeIfUnneeded(emptyTables: Table[]) {
         for (const table of [...emptyTables].reverse()) {
-            const others = this.tables.filter(t => t !== table);
-            const freeSeats = others.reduce((n, t) => n + t.seats.filter(s => !s.player).length, 0);
+            const others = this.tables.filter((t) => t !== table);
+            const freeSeats = others.reduce((n, t) => n + t.seats.filter((s) => !s.player).length, 0);
             if (others.length > 0 && freeSeats >= this.unassignedPlayers.length) this.tables = others;
         }
     }
@@ -933,7 +970,10 @@ export class TournamentManager {
     // The singleton holds its own copies in seats/unassigned/busted — without
     // this, broadcasts keep re-saving stale values, and a replaced photo file
     // (unlinked by updatePlayer) leaves a dangling path behind live references.
-    public updatePlayerInfo(playerId: number, patch: { name?: string; nickname?: string | null; photo_path?: string | null }) {
+    public updatePlayerInfo(
+        playerId: number,
+        patch: { name?: string; nickname?: string | null; photo_path?: string | null },
+    ) {
         let touched = false;
         const apply = (p: Player) => {
             if (p.id !== playerId) return;
@@ -953,7 +993,7 @@ export class TournamentManager {
         if (touched) this.broadcastState();
     }
 
-// Add empty tables until every unassigned player has a seat available.
+    // Add empty tables until every unassigned player has a seat available.
     private ensureSeatCapacity() {
         if (this.tables.length === 0) return;
         // A degenerate playersPerTable would add 0-seat tables forever here
@@ -963,9 +1003,9 @@ export class TournamentManager {
             console.error('ensureSeatCapacity: invalid playersPerTable', this.playersPerTable);
             return;
         }
-        let emptySeats = this.tables.reduce((n, t) => n + t.seats.filter(s => !s.player).length, 0);
+        let emptySeats = this.tables.reduce((n, t) => n + t.seats.filter((s) => !s.player).length, 0);
         while (emptySeats < this.unassignedPlayers.length) {
-            const tableNumber = Math.max(...this.tables.map(t => t.tableNumber)) + 1;
+            const tableNumber = Math.max(...this.tables.map((t) => t.tableNumber)) + 1;
             const seats: Seat[] = [];
             for (let j = 0; j < this.playersPerTable; j++) {
                 seats.push({ seatNumber: j + 1, player: null });
@@ -980,9 +1020,7 @@ export class TournamentManager {
         if (!this.tables || this.tables.length === 0) return;
 
         // active players per table
-        const tableCounts = this.tables.map(t =>
-            t.seats.filter(s => s.player).length
-        );
+        const tableCounts = this.tables.map((t) => t.seats.filter((s) => s.player).length);
 
         // Unassigned players count toward capacity: a merge or final-table
         // collapse must never remove seats that pending players still need.
@@ -993,8 +1031,12 @@ export class TournamentManager {
         // table 1 (once). Takes precedence over merge/balance since it
         // collapses the field entirely. Requires >1 table so a tournament that
         // started on a single table isn't reshuffled on its first bust.
-        if (this.shuffleFinalTable && this.tables.length > 1 &&
-            totalActive > 0 && totalActive <= this.playersPerTable) {
+        if (
+            this.shuffleFinalTable &&
+            this.tables.length > 1 &&
+            totalActive > 0 &&
+            totalActive <= this.playersPerTable
+        ) {
             this.collapseToFinalTable();
             return;
         }
@@ -1006,9 +1048,7 @@ export class TournamentManager {
             // come from those tables' actual seat counts — assuming
             // playersPerTable breaks when tables were built at a different
             // size (e.g. randomizeSeating adopted a new size mid-tournament).
-            const possibleCapacity = this.tables
-                .slice(0, -1)
-                .reduce((n, t) => n + t.seats.length, 0);
+            const possibleCapacity = this.tables.slice(0, -1).reduce((n, t) => n + t.seats.length, 0);
             if (totalActive <= possibleCapacity) {
                 this.mergeTables();
                 return; // Merging effectively rebalances, so return
@@ -1040,8 +1080,8 @@ export class TournamentManager {
         const moves: SeatMove[] = [];
 
         const playersToMove = tableToRemove.seats
-            .filter(s => s.player)
-            .map(s => ({ player: s.player!, fromSeat: s.seatNumber }));
+            .filter((s) => s.player)
+            .map((s) => ({ player: s.player!, fromSeat: s.seatNumber }));
 
         // Remove the table
         this.tables.splice(tableToRemoveIndex, 1);
@@ -1051,13 +1091,13 @@ export class TournamentManager {
             let seated = false;
             for (const table of this.tables) {
                 // Find empty spot
-                const emptySeat = table.seats.find(s => s.player === null);
+                const emptySeat = table.seats.find((s) => s.player === null);
                 if (emptySeat) {
                     moves.push({
                         playerName: player.name,
                         from: { kind: 'seat', tableNumber: tableToRemove.tableNumber, seatNumber: fromSeat },
                         to: { kind: 'seat', tableNumber: table.tableNumber, seatNumber: emptySeat.seatNumber },
-                        reason: 'merge'
+                        reason: 'merge',
                     });
 
                     emptySeat.player = player;
@@ -1092,7 +1132,7 @@ export class TournamentManager {
                 if (seat.player) {
                     active.push({
                         player: seat.player,
-                        from: { kind: 'seat', tableNumber: table.tableNumber, seatNumber: seat.seatNumber }
+                        from: { kind: 'seat', tableNumber: table.tableNumber, seatNumber: seat.seatNumber },
                     });
                 }
             }
@@ -1117,7 +1157,7 @@ export class TournamentManager {
             playerName: entry.player.name,
             from: entry.from,
             to: { kind: 'seat', tableNumber: 1, seatNumber: j + 1 },
-            reason: 'final-table'
+            reason: 'final-table',
         }));
         this.broadcastMoves(moves);
     }
@@ -1132,11 +1172,11 @@ export class TournamentManager {
         // mid-tournament) the min-count table can be physically full and no
         // other table may have a free seat — pausing here would stop a live
         // clock for a no-op rebalance the operator can't even see.
-        const counts = this.tables.map(t => t.seats.filter(s => s.player).length);
+        const counts = this.tables.map((t) => t.seats.filter((s) => s.player).length);
         const maxCount = Math.max(...counts);
-        const canMove = this.tables.some(t =>
-            t.seats.filter(s => s.player).length < maxCount &&
-            t.seats.some(s => s.player === null));
+        const canMove = this.tables.some(
+            (t) => t.seats.filter((s) => s.player).length < maxCount && t.seats.some((s) => s.player === null),
+        );
         if (!canMove) return;
 
         // Like merge and final-table, players are never moved with the blinds
@@ -1146,11 +1186,12 @@ export class TournamentManager {
         let loops = 0;
         const moves: SeatMove[] = [];
 
-        while (loops < 100) { // Safety break
-            const tableCounts = this.tables.map(t => ({
+        while (loops < 100) {
+            // Safety break
+            const tableCounts = this.tables.map((t) => ({
                 id: t.tableNumber,
-                count: t.seats.filter(s => s.player).length,
-                table: t
+                count: t.seats.filter((s) => s.player).length,
+                table: t,
             }));
 
             tableCounts.sort((a, b) => a.count - b.count); // Ascending
@@ -1164,15 +1205,13 @@ export class TournamentManager {
             // new playersPerTable mid-tournament) the min-count table can be
             // physically full — fall back to the next-smallest table with an
             // empty seat instead of giving up and leaving the clock paused.
-            const target = tableCounts.find(tc =>
-                tc !== maxTable &&
-                tc.count < maxTable.count &&
-                tc.table.seats.some(s => s.player === null)
+            const target = tableCounts.find(
+                (tc) => tc !== maxTable && tc.count < maxTable.count && tc.table.seats.some((s) => s.player === null),
             );
             // Draw who has to move: always taking the lowest seat would pick on
             // the same people all night.
-            const [playerToMoveSeat] = shuffle(maxTable.table.seats.filter(s => s.player));
-            const targetSeat = target?.table.seats.find(s => s.player === null);
+            const [playerToMoveSeat] = shuffle(maxTable.table.seats.filter((s) => s.player));
+            const targetSeat = target?.table.seats.find((s) => s.player === null);
 
             if (target && playerToMoveSeat && playerToMoveSeat.player && targetSeat) {
                 devLog(`Moving ${playerToMoveSeat.player.name} from Table ${maxTable.id} to Table ${target.id}`);
@@ -1181,7 +1220,7 @@ export class TournamentManager {
                     playerName: playerToMoveSeat.player.name,
                     from: { kind: 'seat', tableNumber: maxTable.id, seatNumber: playerToMoveSeat.seatNumber },
                     to: { kind: 'seat', tableNumber: target.id, seatNumber: targetSeat.seatNumber },
-                    reason: 'balance'
+                    reason: 'balance',
                 });
 
                 targetSeat.player = playerToMoveSeat.player;
@@ -1253,15 +1292,15 @@ export class TournamentManager {
             nextLevel: this.levels[this.currentLevelIndex + 1],
             currentLevel: this.levels[this.currentLevelIndex],
             levels: this.levels,
-            tables: this.tables.map(t => ({
+            tables: this.tables.map((t) => ({
                 tableNumber: t.tableNumber,
-                seats: t.seats.map(s => ({
+                seats: t.seats.map((s) => ({
                     seatNumber: s.seatNumber,
-                    player: s.player ? this.sanitizePlayer(s.player) : null
-                }))
+                    player: s.player ? this.sanitizePlayer(s.player) : null,
+                })),
             })),
-            unassignedPlayers: this.unassignedPlayers.map(p => this.sanitizePlayer(p)),
-            bustedPlayers: this.bustedPlayers.map(p => this.sanitizePlayer(p)),
+            unassignedPlayers: this.unassignedPlayers.map((p) => this.sanitizePlayer(p)),
+            bustedPlayers: this.bustedPlayers.map((p) => this.sanitizePlayer(p)),
             isActive: !!this.tournamentId,
             name: this.name,
             autoBalance: this.autoBalance,
@@ -1273,18 +1312,18 @@ export class TournamentManager {
             prizes: this.prizes,
             entryFee: this.entryFee,
             currency: this.currency,
-            saveFailed: this.saveFailed
+            saveFailed: this.saveFailed,
         };
     }
 
     private prizeForPlace(place: number): number {
-        return this.prizes.find(p => p.place === place)?.amount ?? 0;
+        return this.prizes.find((p) => p.place === place)?.amount ?? 0;
     }
 
     // Players still in the tournament (seated or waiting to be seated). They take
     // the top places; their relative order is decided by the operator at finalize.
     private getSurvivors(): Player[] {
-        const seated = this.tables.flatMap(t => t.seats.map(s => s.player).filter((p): p is Player => p !== null));
+        const seated = this.tables.flatMap((t) => t.seats.map((s) => s.player).filter((p): p is Player => p !== null));
         return [...seated, ...this.unassignedPlayers];
     }
 
@@ -1330,8 +1369,8 @@ export class TournamentManager {
         this.pauseTimer();
 
         const results = this.rankPlayers(survivorIds, eliminatedIds)
-            .filter(r => r.playerId != null)
-            .map(r => ({
+            .filter((r) => r.playerId != null)
+            .map((r) => ({
                 player_id: r.playerId,
                 place: r.place,
                 playtime_sec: r.playtimeSec,

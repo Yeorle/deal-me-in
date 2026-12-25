@@ -7,7 +7,18 @@ import { currencySymbol } from '../utils/format';
 
 interface TournamentCreatorProps {
     onClose: () => void;
-    onSave: (config: { structureId: number; playerIds: number[]; tableCount: number; maxPlayersPerTable: number; name: string; autoBalance: boolean; autoMerge: boolean; shuffleFinalTable: boolean; prizes: Prize[]; entryFee: number }) => Promise<void>;
+    onSave: (config: {
+        structureId: number;
+        playerIds: number[];
+        tableCount: number;
+        maxPlayersPerTable: number;
+        name: string;
+        autoBalance: boolean;
+        autoMerge: boolean;
+        shuffleFinalTable: boolean;
+        prizes: Prize[];
+        entryFee: number;
+    }) => Promise<void>;
 }
 
 const TournamentCreator: React.FC<TournamentCreatorProps> = ({ onClose, onSave }) => {
@@ -33,17 +44,14 @@ const TournamentCreator: React.FC<TournamentCreatorProps> = ({ onClose, onSave }
 
     useEffect(() => {
         const loadData = async () => {
-            const [s, p] = await Promise.all([
-                window.api.getStructures(),
-                window.api.getPlayers()
-            ]);
+            const [s, p] = await Promise.all([window.api.getStructures(), window.api.getPlayers()]);
             setStructures(s);
             setPlayers(p);
 
             if (s.length > 0) setSelectedStructureId(s[0].id!);
-            if (p.length > 0) setSelectedPlayerIds(p.map(x => x.id!));
+            if (p.length > 0) setSelectedPlayerIds(p.map((x) => x.id!));
         };
-        loadData().catch(e => {
+        loadData().catch((e) => {
             console.error('Failed to load creator data', e);
             setLoadError(t('common.error'));
         });
@@ -51,7 +59,8 @@ const TournamentCreator: React.FC<TournamentCreatorProps> = ({ onClose, onSave }
     }, []);
 
     const isInvalidSize = !Number.isInteger(maxPlayersPerTable) || maxPlayersPerTable < 2 || maxPlayersPerTable > 10;
-    const numTables = chosenTables ?? Math.max(1, isInvalidSize ? 1 : Math.ceil(selectedPlayerIds.length / maxPlayersPerTable));
+    const numTables =
+        chosenTables ?? Math.max(1, isInvalidSize ? 1 : Math.ceil(selectedPlayerIds.length / maxPlayersPerTable));
     const isInvalidTables = !Number.isInteger(numTables) || numTables < 1;
     const totalSeats = isInvalidSize || isInvalidTables ? 0 : numTables * maxPlayersPerTable;
     const isCapacityError = selectedPlayerIds.length > totalSeats;
@@ -68,7 +77,7 @@ const TournamentCreator: React.FC<TournamentCreatorProps> = ({ onClose, onSave }
             // 2nd=200).
             const cleanedPrizes = prizes
                 .map((p, i) => ({ place: i + 1, amount: p.amount || 0 }))
-                .filter(p => p.amount > 0);
+                .filter((p) => p.amount > 0);
             await onSave({
                 structureId: selectedStructureId,
                 playerIds: selectedPlayerIds,
@@ -79,7 +88,7 @@ const TournamentCreator: React.FC<TournamentCreatorProps> = ({ onClose, onSave }
                 autoMerge,
                 shuffleFinalTable,
                 prizes: cleanedPrizes,
-                entryFee
+                entryFee,
             });
             onClose();
         } catch (error) {
@@ -92,7 +101,7 @@ const TournamentCreator: React.FC<TournamentCreatorProps> = ({ onClose, onSave }
 
     const togglePlayer = (id: number) => {
         if (selectedPlayerIds.includes(id)) {
-            setSelectedPlayerIds(selectedPlayerIds.filter(pid => pid !== id));
+            setSelectedPlayerIds(selectedPlayerIds.filter((pid) => pid !== id));
         } else {
             setSelectedPlayerIds([...selectedPlayerIds, id]);
         }
@@ -107,14 +116,15 @@ const TournamentCreator: React.FC<TournamentCreatorProps> = ({ onClose, onSave }
     };
 
     const updatePrizeAmount = (index: number, amount: number) => {
-        setPrizes(prizes.map((p, i) => i === index ? { ...p, amount } : p));
+        setPrizes(prizes.map((p, i) => (i === index ? { ...p, amount } : p)));
     };
 
     const symbol = currencySymbol(currency, language);
 
     const totalPrizePool = prizes.reduce((sum, p) => sum + (p.amount || 0), 0);
 
-    const inputClass = "w-full bg-surface border border-line rounded px-3 py-2 text-sm text-ink placeholder:text-ink-faint focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-colors";
+    const inputClass =
+        'w-full bg-surface border border-line rounded px-3 py-2 text-sm text-ink placeholder:text-ink-faint focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-colors';
 
     return (
         <div className="fixed inset-0 bg-ink/30 flex items-center justify-center z-50 p-4">
@@ -138,21 +148,27 @@ const TournamentCreator: React.FC<TournamentCreatorProps> = ({ onClose, onSave }
                     </div>
 
                     <div>
-                        <label className="block text-micro uppercase text-ink-muted mb-1.5">{t('creator.structure')}</label>
+                        <label className="block text-micro uppercase text-ink-muted mb-1.5">
+                            {t('creator.structure')}
+                        </label>
                         <select
                             className={inputClass}
                             value={selectedStructureId || ''}
                             onChange={(e) => setSelectedStructureId(Number(e.target.value))}
                         >
-                            {structures.map(s => (
-                                <option key={s.id} value={s.id}>{s.name}</option>
+                            {structures.map((s) => (
+                                <option key={s.id} value={s.id}>
+                                    {s.name}
+                                </option>
                             ))}
                         </select>
                     </div>
 
                     <div className="grid grid-cols-2 gap-4">
                         <div>
-                            <label className="block text-micro uppercase text-ink-muted mb-1.5">{t('creator.numTables')}</label>
+                            <label className="block text-micro uppercase text-ink-muted mb-1.5">
+                                {t('creator.numTables')}
+                            </label>
                             <input
                                 type="number"
                                 onWheel={blurOnWheel}
@@ -163,7 +179,9 @@ const TournamentCreator: React.FC<TournamentCreatorProps> = ({ onClose, onSave }
                             />
                         </div>
                         <div>
-                            <label className="block text-micro uppercase text-ink-muted mb-1.5">{t('creator.maxPlayersPerTable')}</label>
+                            <label className="block text-micro uppercase text-ink-muted mb-1.5">
+                                {t('creator.maxPlayersPerTable')}
+                            </label>
                             <input
                                 type="number"
                                 onWheel={blurOnWheel}
@@ -179,18 +197,20 @@ const TournamentCreator: React.FC<TournamentCreatorProps> = ({ onClose, onSave }
                     <div className="bg-surface-raised border border-line rounded p-4 text-sm">
                         <div className="flex justify-between mb-1">
                             <span className="text-ink-muted">{t('creator.totalCapacity')}</span>
-                            <span className="text-ink font-medium tabular">{t(totalSeats === 1 ? 'creator.seat' : 'creator.seats', { n: totalSeats })}</span>
+                            <span className="text-ink font-medium tabular">
+                                {t(totalSeats === 1 ? 'creator.seat' : 'creator.seats', { n: totalSeats })}
+                            </span>
                         </div>
                         <div className="flex justify-between">
                             <span className="text-ink-muted">{t('creator.selectedPlayers')}</span>
                             <span className={`font-medium tabular ${isCapacityError ? 'text-danger' : 'text-ink'}`}>
-                                {t(selectedPlayerIds.length === 1 ? 'creator.player' : 'creator.players', { n: selectedPlayerIds.length })}
+                                {t(selectedPlayerIds.length === 1 ? 'creator.player' : 'creator.players', {
+                                    n: selectedPlayerIds.length,
+                                })}
                             </span>
                         </div>
                         {isCapacityError && (
-                            <div className="text-danger mt-2 text-xs">
-                                {t('creator.notEnoughSeats')}
-                            </div>
+                            <div className="text-danger mt-2 text-xs">{t('creator.notEnoughSeats')}</div>
                         )}
                     </div>
 
@@ -212,7 +232,9 @@ const TournamentCreator: React.FC<TournamentCreatorProps> = ({ onClose, onSave }
                         <div className="flex items-center justify-between p-4">
                             <div className="flex flex-col">
                                 <span className="text-ink text-sm font-medium">{t('creator.shuffleFinalTable')}</span>
-                                <span className="text-xs text-ink-muted mt-0.5">{t('creator.shuffleFinalTableDesc')}</span>
+                                <span className="text-xs text-ink-muted mt-0.5">
+                                    {t('creator.shuffleFinalTableDesc')}
+                                </span>
                             </div>
                             <Toggle checked={shuffleFinalTable} onChange={setShuffleFinalTable} />
                         </div>
@@ -222,7 +244,10 @@ const TournamentCreator: React.FC<TournamentCreatorProps> = ({ onClose, onSave }
                         <div className="flex justify-between items-center mb-2">
                             <label className="text-micro uppercase text-ink-muted">{t('creator.entryFee')}</label>
                             <div className="text-xs text-ink-muted tabular">
-                                {t('creator.buyInsTotal')}: <span className="text-ink font-medium">{formatCurrency(selectedPlayerIds.length * entryFee)}</span>
+                                {t('creator.buyInsTotal')}:{' '}
+                                <span className="text-ink font-medium">
+                                    {formatCurrency(selectedPlayerIds.length * entryFee)}
+                                </span>
                             </div>
                         </div>
                         <div className="relative">
@@ -236,21 +261,28 @@ const TournamentCreator: React.FC<TournamentCreatorProps> = ({ onClose, onSave }
                                 value={entryFee === 0 ? '' : entryFee}
                                 onChange={(e) => setEntryFee(Math.max(0, Number(e.target.value) || 0))}
                             />
-                            <span className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-ink-muted pointer-events-none">{symbol}</span>
+                            <span className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-ink-muted pointer-events-none">
+                                {symbol}
+                            </span>
                         </div>
                     </div>
 
                     <div>
                         <div className="flex justify-between items-center mb-2">
-                            <label className="text-micro uppercase text-ink-muted">{t('creator.prizeDistribution')}</label>
+                            <label className="text-micro uppercase text-ink-muted">
+                                {t('creator.prizeDistribution')}
+                            </label>
                             <div className="text-xs text-ink-muted tabular">
-                                {t('creator.total')}: <span className="text-ink font-medium">{formatCurrency(totalPrizePool)}</span>
+                                {t('creator.total')}:{' '}
+                                <span className="text-ink font-medium">{formatCurrency(totalPrizePool)}</span>
                             </div>
                         </div>
                         <div className="bg-surface-raised border border-line rounded divide-y divide-line">
                             {prizes.map((prize, index) => (
                                 <div key={index} className="flex items-center gap-3 p-3">
-                                    <span className="text-sm text-ink-muted w-10 tabular">{placeLabel(index + 1, t)}</span>
+                                    <span className="text-sm text-ink-muted w-10 tabular">
+                                        {placeLabel(index + 1, t)}
+                                    </span>
                                     <div className="relative flex-1">
                                         <input
                                             type="number"
@@ -260,9 +292,13 @@ const TournamentCreator: React.FC<TournamentCreatorProps> = ({ onClose, onSave }
                                             className={`${inputClass} pr-8 tabular`}
                                             placeholder="0"
                                             value={prize.amount === 0 ? '' : prize.amount}
-                                            onChange={(e) => updatePrizeAmount(index, Math.max(0, Number(e.target.value) || 0))}
+                                            onChange={(e) =>
+                                                updatePrizeAmount(index, Math.max(0, Number(e.target.value) || 0))
+                                            }
                                         />
-                                        <span className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-ink-muted pointer-events-none">{symbol}</span>
+                                        <span className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-ink-muted pointer-events-none">
+                                            {symbol}
+                                        </span>
                                     </div>
                                     <button
                                         type="button"
@@ -294,13 +330,25 @@ const TournamentCreator: React.FC<TournamentCreatorProps> = ({ onClose, onSave }
                         <div className="flex justify-between items-center mb-2">
                             <label className="text-micro uppercase text-ink-muted">{t('creator.selectPlayers')}</label>
                             <div className="text-xs">
-                                <button type="button" className="text-ink-muted hover:text-ink transition-colors" onClick={() => setSelectedPlayerIds(players.map(p => p.id!))}>{t('creator.selectAll')}</button>
+                                <button
+                                    type="button"
+                                    className="text-ink-muted hover:text-ink transition-colors"
+                                    onClick={() => setSelectedPlayerIds(players.map((p) => p.id!))}
+                                >
+                                    {t('creator.selectAll')}
+                                </button>
                                 <span className="mx-2 text-ink-faint">·</span>
-                                <button type="button" className="text-ink-muted hover:text-ink transition-colors" onClick={() => setSelectedPlayerIds([])}>{t('creator.deselectAll')}</button>
+                                <button
+                                    type="button"
+                                    className="text-ink-muted hover:text-ink transition-colors"
+                                    onClick={() => setSelectedPlayerIds([])}
+                                >
+                                    {t('creator.deselectAll')}
+                                </button>
                             </div>
                         </div>
                         <div className="bg-surface border border-line rounded p-3 max-h-60 overflow-y-auto grid grid-cols-2 gap-2">
-                            {players.map(p => {
+                            {players.map((p) => {
                                 const selected = selectedPlayerIds.includes(p.id!);
                                 return (
                                     <button
@@ -323,9 +371,15 @@ const TournamentCreator: React.FC<TournamentCreatorProps> = ({ onClose, onSave }
                 </div>
 
                 <div className="px-6 py-4 border-t border-line flex justify-end items-center gap-3">
-                    {(saveError || loadError) && <span className="text-danger text-xs mr-auto">{saveError ?? loadError}</span>}
-                    {!saveError && !loadError && isNoPlayers && <span className="text-danger text-xs mr-auto">{t('creator.pleaseSelectPlayers')}</span>}
-                    {!saveError && !loadError && !isNoPlayers && !selectedStructureId && <span className="text-danger text-xs mr-auto">{t('creator.pleaseSelectStructure')}</span>}
+                    {(saveError || loadError) && (
+                        <span className="text-danger text-xs mr-auto">{saveError ?? loadError}</span>
+                    )}
+                    {!saveError && !loadError && isNoPlayers && (
+                        <span className="text-danger text-xs mr-auto">{t('creator.pleaseSelectPlayers')}</span>
+                    )}
+                    {!saveError && !loadError && !isNoPlayers && !selectedStructureId && (
+                        <span className="text-danger text-xs mr-auto">{t('creator.pleaseSelectStructure')}</span>
+                    )}
                     <button
                         onClick={onClose}
                         className="px-4 py-2 rounded text-sm font-medium text-ink-muted hover:text-ink transition-colors"
@@ -334,9 +388,19 @@ const TournamentCreator: React.FC<TournamentCreatorProps> = ({ onClose, onSave }
                     </button>
                     <button
                         onClick={handleSave}
-                        disabled={isLoading || !selectedStructureId || !tournamentName.trim() || isCapacityError || isNoPlayers}
+                        disabled={
+                            isLoading ||
+                            !selectedStructureId ||
+                            !tournamentName.trim() ||
+                            isCapacityError ||
+                            isNoPlayers
+                        }
                         className={`px-5 py-2 rounded text-sm font-medium transition-colors ${
-                            isLoading || !selectedStructureId || !tournamentName.trim() || isCapacityError || isNoPlayers
+                            isLoading ||
+                            !selectedStructureId ||
+                            !tournamentName.trim() ||
+                            isCapacityError ||
+                            isNoPlayers
                                 ? 'bg-line text-ink-faint cursor-not-allowed'
                                 : 'bg-accent text-white hover:bg-accent-600'
                         }`}

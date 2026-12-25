@@ -18,11 +18,7 @@ import { useSettings } from './i18n/useSettings';
 import './App.css';
 
 const navLinkClass = (active: boolean) =>
-    `px-3 py-2 rounded text-sm transition-colors ${
-        active
-            ? 'bg-accent text-white'
-            : 'text-ink hover:bg-line-soft'
-    }`;
+    `px-3 py-2 rounded text-sm transition-colors ${active ? 'bg-accent text-white' : 'text-ink hover:bg-line-soft'}`;
 
 const AppContent: React.FC = () => {
     const location = useLocation();
@@ -54,7 +50,10 @@ const AppContent: React.FC = () => {
                         <Link to="/settings" className={navLinkClass(location.pathname === '/settings')}>
                             {t('nav.settings')}
                         </Link>
-                        <Link to="/projector-designer" className={navLinkClass(location.pathname === '/projector-designer')}>
+                        <Link
+                            to="/projector-designer"
+                            className={navLinkClass(location.pathname === '/projector-designer')}
+                        >
                             {t('nav.projectorDesigner')}
                         </Link>
                     </div>

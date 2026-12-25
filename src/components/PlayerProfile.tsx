@@ -7,7 +7,6 @@ import { placeLabel } from '../utils/place';
 import { mediaUrl } from '../utils/media';
 import { defaultAvatar } from '../utils/avatar';
 
-
 const PlayerProfile: React.FC = () => {
     const { t, formatCurrency, language } = useSettings();
     const { id } = useParams<{ id: string }>();
@@ -52,10 +51,13 @@ const PlayerProfile: React.FC = () => {
 
     // Unmount-only cleanup — keyed on nothing, so picking a photo or a reload
     // must never clear the "Saved" chip timer.
-    useEffect(() => () => {
-        if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
-        if (savedTimerRef.current) clearTimeout(savedTimerRef.current);
-    }, []);
+    useEffect(
+        () => () => {
+            if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
+            if (savedTimerRef.current) clearTimeout(savedTimerRef.current);
+        },
+        [],
+    );
 
     const load = async (opts?: { resetData?: boolean }) => {
         if (!id) return;
@@ -145,10 +147,10 @@ const PlayerProfile: React.FC = () => {
     if (!data) return null;
 
     const { stats, history } = data;
-    const previewSrc = previewUrl
-        ?? (existingPhotoPath ? mediaUrl(existingPhotoPath) : defaultAvatar);
+    const previewSrc = previewUrl ?? (existingPhotoPath ? mediaUrl(existingPhotoPath) : defaultAvatar);
 
-    const inputClass = "w-full bg-surface border border-line rounded px-3 py-2 text-sm text-ink placeholder:text-ink-faint focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-colors";
+    const inputClass =
+        'w-full bg-surface border border-line rounded px-3 py-2 text-sm text-ink placeholder:text-ink-faint focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-colors';
 
     return (
         <div className="px-10 py-10 max-w-5xl">
@@ -161,26 +163,54 @@ const PlayerProfile: React.FC = () => {
                     <div className="flex justify-center mb-5">
                         <img
                             src={previewSrc}
-                            onError={(e) => { (e.target as HTMLImageElement).src = defaultAvatar; }}
+                            onError={(e) => {
+                                (e.target as HTMLImageElement).src = defaultAvatar;
+                            }}
                             alt={name}
                             className="w-24 h-24 rounded-full object-cover border border-line"
                         />
                     </div>
                     <div className="space-y-3">
                         <div>
-                            <label className="block text-micro uppercase text-ink-muted mb-1.5">{t('players.name')}</label>
-                            <input type="text" value={name} onChange={(e) => { setName(e.target.value); if (validationError) setValidationError(null); }} className={inputClass} />
+                            <label className="block text-micro uppercase text-ink-muted mb-1.5">
+                                {t('players.name')}
+                            </label>
+                            <input
+                                type="text"
+                                value={name}
+                                onChange={(e) => {
+                                    setName(e.target.value);
+                                    if (validationError) setValidationError(null);
+                                }}
+                                className={inputClass}
+                            />
                         </div>
                         <div>
-                            <label className="block text-micro uppercase text-ink-muted mb-1.5">{t('players.nickname')}</label>
-                            <input type="text" value={nickname} onChange={(e) => setNickname(e.target.value)} className={inputClass} />
+                            <label className="block text-micro uppercase text-ink-muted mb-1.5">
+                                {t('players.nickname')}
+                            </label>
+                            <input
+                                type="text"
+                                value={nickname}
+                                onChange={(e) => setNickname(e.target.value)}
+                                className={inputClass}
+                            />
                         </div>
                         <div>
-                            <label className="block text-micro uppercase text-ink-muted mb-1.5">{t('players.email')}</label>
-                            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className={inputClass} />
+                            <label className="block text-micro uppercase text-ink-muted mb-1.5">
+                                {t('players.email')}
+                            </label>
+                            <input
+                                type="email"
+                                value={email}
+                                onChange={(e) => setEmail(e.target.value)}
+                                className={inputClass}
+                            />
                         </div>
                         <div>
-                            <label className="block text-micro uppercase text-ink-muted mb-1.5">{t('players.updatePhoto')}</label>
+                            <label className="block text-micro uppercase text-ink-muted mb-1.5">
+                                {t('players.updatePhoto')}
+                            </label>
                             <input
                                 type="file"
                                 accept="image/*"
@@ -198,8 +228,12 @@ const PlayerProfile: React.FC = () => {
                     </div>
                     <div className="mt-5 flex justify-end items-center gap-3">
                         {validationError && <span className="text-xs text-danger">{validationError}</span>}
-                        {saveError && !validationError && <span className="text-xs text-danger">{t('common.error')}</span>}
-                        {justSaved && !saveError && !validationError && <span className="text-xs text-accent">{t('profile.saved')}</span>}
+                        {saveError && !validationError && (
+                            <span className="text-xs text-danger">{t('common.error')}</span>
+                        )}
+                        {justSaved && !saveError && !validationError && (
+                            <span className="text-xs text-accent">{t('profile.saved')}</span>
+                        )}
                         <button
                             type="submit"
                             disabled={isSaving}
@@ -222,22 +256,29 @@ const PlayerProfile: React.FC = () => {
                                 // Per-currency totals: tournaments snapshot their currency
                                 // at creation, so a single labeled sum would be wrong once
                                 // the settings currency changed between tournaments.
-                                value={(data.earnings_by_currency ?? []).length > 0
-                                    ? data.earnings_by_currency.map(e => formatCurrencyWith(e.total, e.currency, language)).join('  ·  ')
-                                    : formatCurrency(0)}
+                                value={
+                                    (data.earnings_by_currency ?? []).length > 0
+                                        ? data.earnings_by_currency
+                                              .map((e) => formatCurrencyWith(e.total, e.currency, language))
+                                              .join('  ·  ')
+                                        : formatCurrency(0)
+                                }
                                 valueClass={(() => {
                                     // Derive the sign per currency — summing across
                                     // currencies (stats.total_earnings) is meaningless
                                     // and would colour a mixed +100 EUR / -100 USD
                                     // total as neutral next to the per-currency text.
-                                    const totals = (data.earnings_by_currency ?? []).map(e => e.total);
+                                    const totals = (data.earnings_by_currency ?? []).map((e) => e.total);
                                     if (totals.length === 0) return 'text-ink';
-                                    if (totals.every(v => v > 0)) return 'text-accent';
-                                    if (totals.every(v => v < 0)) return 'text-danger';
+                                    if (totals.every((v) => v > 0)) return 'text-accent';
+                                    if (totals.every((v) => v < 0)) return 'text-danger';
                                     return 'text-ink';
                                 })()}
                             />
-                            <Stat label={t('profile.bestFinish')} value={stats.best_place ? placeLabel(stats.best_place, t) : '-'} />
+                            <Stat
+                                label={t('profile.bestFinish')}
+                                value={stats.best_place ? placeLabel(stats.best_place, t) : '-'}
+                            />
                             <Stat label={t('profile.wins')} value={String(stats.wins ?? 0)} />
                             <Stat label={t('profile.cashes')} value={String(stats.cashes ?? 0)} />
                         </div>
@@ -247,20 +288,28 @@ const PlayerProfile: React.FC = () => {
                         <h3 className="text-micro uppercase text-ink-muted mb-3">{t('profile.playHistory')}</h3>
                         <div className="bg-surface border border-line rounded overflow-hidden">
                             {history.length === 0 ? (
-                                <div className="px-6 py-12 text-center text-sm text-ink-muted">{t('profile.noHistory')}</div>
+                                <div className="px-6 py-12 text-center text-sm text-ink-muted">
+                                    {t('profile.noHistory')}
+                                </div>
                             ) : (
                                 <table className="min-w-full text-sm">
                                     <thead className="bg-surface-raised border-b border-line text-micro uppercase text-ink-muted">
                                         <tr>
                                             <th className="px-4 py-3 text-left font-medium">{t('profile.colDate')}</th>
-                                            <th className="px-4 py-3 text-left font-medium">{t('profile.colTournament')}</th>
+                                            <th className="px-4 py-3 text-left font-medium">
+                                                {t('profile.colTournament')}
+                                            </th>
                                             <th className="px-4 py-3 text-left font-medium">{t('profile.colPlace')}</th>
-                                            <th className="px-4 py-3 text-left font-medium">{t('profile.colPlaytime')}</th>
-                                            <th className="px-4 py-3 text-right font-medium">{t('profile.colEarnings')}</th>
+                                            <th className="px-4 py-3 text-left font-medium">
+                                                {t('profile.colPlaytime')}
+                                            </th>
+                                            <th className="px-4 py-3 text-right font-medium">
+                                                {t('profile.colEarnings')}
+                                            </th>
                                         </tr>
                                     </thead>
                                     <tbody className="divide-y divide-line">
-                                        {history.map(h => {
+                                        {history.map((h) => {
                                             const earnings = h.prize - h.entry_fee;
                                             return (
                                                 <tr
@@ -268,11 +317,19 @@ const PlayerProfile: React.FC = () => {
                                                     onClick={() => navigate(`/history/${h.tournament_id}`)}
                                                     className="hover:bg-surface-sunken transition-colors cursor-pointer"
                                                 >
-                                                    <td className="px-4 py-3 text-ink-soft tabular whitespace-nowrap">{formatEuropeanDateTime(h.start_date)}</td>
+                                                    <td className="px-4 py-3 text-ink-soft tabular whitespace-nowrap">
+                                                        {formatEuropeanDateTime(h.start_date)}
+                                                    </td>
                                                     <td className="px-4 py-3 text-ink font-medium">{h.name}</td>
-                                                    <td className="px-4 py-3 text-ink-soft tabular">{placeLabel(h.place, t)}</td>
-                                                    <td className="px-4 py-3 text-ink-soft tabular">{formatDuration(h.playtime_sec)}</td>
-                                                    <td className={`px-4 py-3 tabular text-right font-medium ${earnings > 0 ? 'text-accent' : earnings < 0 ? 'text-danger' : 'text-ink-muted'}`}>
+                                                    <td className="px-4 py-3 text-ink-soft tabular">
+                                                        {placeLabel(h.place, t)}
+                                                    </td>
+                                                    <td className="px-4 py-3 text-ink-soft tabular">
+                                                        {formatDuration(h.playtime_sec)}
+                                                    </td>
+                                                    <td
+                                                        className={`px-4 py-3 tabular text-right font-medium ${earnings > 0 ? 'text-accent' : earnings < 0 ? 'text-danger' : 'text-ink-muted'}`}
+                                                    >
                                                         {/* Row-level currency snapshot, not the current setting */}
                                                         {formatCurrencyWith(earnings, h.currency, language)}
                                                     </td>
@@ -290,7 +347,11 @@ const PlayerProfile: React.FC = () => {
     );
 };
 
-const Stat: React.FC<{ label: string; value: string; valueClass?: string }> = ({ label, value, valueClass = 'text-ink' }) => (
+const Stat: React.FC<{ label: string; value: string; valueClass?: string }> = ({
+    label,
+    value,
+    valueClass = 'text-ink',
+}) => (
     <div className="bg-surface border border-line rounded p-3">
         <div className="text-micro uppercase text-ink-muted mb-1">{label}</div>
         <div className={`text-sm font-medium tabular truncate ${valueClass}`}>{value}</div>

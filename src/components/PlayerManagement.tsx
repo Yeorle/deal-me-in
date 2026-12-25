@@ -21,7 +21,6 @@ const PlayerManagement: React.FC = () => {
     const [playerToDelete, setPlayerToDelete] = useState<number | null>(null);
     const [deleteError, setDeleteError] = useState<string | null>(null);
 
-
     const fetchPlayers = async () => {
         try {
             const result = await window.api.getPlayers();
@@ -83,7 +82,8 @@ const PlayerManagement: React.FC = () => {
         }
     };
 
-    const inputClass = "w-full bg-surface border border-line rounded px-3 py-2 text-sm text-ink placeholder:text-ink-faint focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-colors";
+    const inputClass =
+        'w-full bg-surface border border-line rounded px-3 py-2 text-sm text-ink placeholder:text-ink-faint focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-colors';
 
     return (
         <div className="px-10 py-10 max-w-6xl">
@@ -105,7 +105,9 @@ const PlayerManagement: React.FC = () => {
                         />
                     </div>
                     <div>
-                        <label className="block text-micro uppercase text-ink-muted mb-1.5">{t('players.nickname')}</label>
+                        <label className="block text-micro uppercase text-ink-muted mb-1.5">
+                            {t('players.nickname')}
+                        </label>
                         <input
                             type="text"
                             placeholder={t('players.nickname')}

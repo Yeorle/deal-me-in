@@ -17,7 +17,9 @@
     "typecheck": "tsc --noEmit && tsc -p tsconfig.node.json --noEmit",
     "test": "vitest run",
     "test:smoke": "vitest run --config vitest.smoke.config.ts",
-    "check": "npm run lint && npm run typecheck && npm run test && vite build",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "check": "npm run format:check && npm run lint && npm run typecheck && npm run test && vite build",
     "preview": "vite preview"
   },
   "dependencies": {
@@ -37,10 +39,12 @@
     "electron": "^43.1.0",
     "electron-builder": "^26.15.3",
     "eslint": "^8.57.0",
+    "eslint-config-prettier": "^9.1.2",
     "eslint-plugin-react-hooks": "^4.6.0",
     "eslint-plugin-react-refresh": "^0.4.5",
     "playwright-core": "^1.66.1",
     "postcss": "^8.5.6",
+    "prettier": "^3.10.3",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
     "react-router-dom": "^7.11.0",

@@ -1,0 +1,7 @@
+dist
+dist-electron
+release
+package-lock.json
+
+# Prose and tables are laid out by hand.
+*.md

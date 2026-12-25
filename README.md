@@ -103,7 +103,7 @@ Node.js 22.12 or later is required.
 ## Quality checks
 
 ```bash
-npm run check        # lint, type-check, unit tests and production build
+npm run check        # formatting, lint, type-check, unit tests and production build
 npm run test:smoke   # plays a short tournament in the built app (run the check first)
 ```
 

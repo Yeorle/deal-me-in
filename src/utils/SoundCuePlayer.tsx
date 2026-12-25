@@ -10,7 +10,7 @@ const CUE_SOURCES: Record<string, string> = {
     'level-warning': levelWarning,
     'level-start': levelStart,
     'break-start': breakStart,
-    'eliminate': eliminate,
+    eliminate: eliminate,
 };
 
 /**
@@ -35,7 +35,9 @@ const SoundCuePlayer: React.FC = () => {
             audio.currentTime = 0;
             // Autoplay can reject (e.g. empty placeholder file, or before any
             // user gesture); swallow it so a missing sound never breaks the app.
-            audio.play().catch(() => { /* no-op */ });
+            audio.play().catch(() => {
+                /* no-op */
+            });
         });
 
         return unsubscribe;

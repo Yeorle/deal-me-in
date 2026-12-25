@@ -21,12 +21,19 @@ const problems: string[] = [];
 
 // Without a display, windows can start too small to click in. A new window has no
 // address until its page starts loading, so wait for it.
-const resize = (urlPart: string) => expect.poll(() => app!.evaluate(({ BrowserWindow }, part) => {
-    const window = BrowserWindow.getAllWindows().find(w => w.webContents.getURL().includes(part));
-    window?.setFullScreen(false);
-    window?.setContentSize(1280, 900);
-    return !!window;
-}, urlPart), { timeout: 10_000 }).toBe(true);
+const resize = (urlPart: string) =>
+    expect
+        .poll(
+            () =>
+                app!.evaluate(({ BrowserWindow }, part) => {
+                    const window = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes(part));
+                    window?.setFullScreen(false);
+                    window?.setContentSize(1280, 900);
+                    return !!window;
+                }, urlPart),
+            { timeout: 10_000 },
+        )
+        .toBe(true);
 
 async function launch(): Promise<Page> {
     const args = process.env.SMOKE_APP ? [] : [root];
@@ -37,14 +44,16 @@ async function launch(): Promise<Page> {
     const env = { ...process.env, DEAL_ME_IN_DATA_DIR: dataDir } as Record<string, string>;
     delete env.ELECTRON_RUN_AS_NODE;
     app = await _electron.launch({
-        executablePath: process.env.SMOKE_APP ?? createRequire(import.meta.url)('electron') as string,
+        executablePath: process.env.SMOKE_APP ?? (createRequire(import.meta.url)('electron') as string),
         args,
         env,
     });
     const page = await app.firstWindow();
     page.setDefaultTimeout(10_000);
-    page.on('pageerror', e => problems.push(`page error: ${e.message}`));
-    page.on('console', m => { if (m.type() === 'error') problems.push(`console error: ${m.text()}`); });
+    page.on('pageerror', (e) => problems.push(`page error: ${e.message}`));
+    page.on('console', (m) => {
+        if (m.type() === 'error') problems.push(`console error: ${m.text()}`);
+    });
     await resize('index.html');
     await page.getByRole('heading', { name: 'Control Panel' }).waitFor();
     return page;
@@ -53,7 +62,7 @@ async function launch(): Promise<Page> {
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const state = (page: Page) => page.evaluate(() => window.api.getTournamentState());
 
-const seating = (s: TournamentState) => s.tables.map(t => t.seats.map(seat => seat.player?.id ?? null));
+const seating = (s: TournamentState) => s.tables.map((t) => t.seats.map((seat) => seat.player?.id ?? null));
 
 async function bustFirstSeatedPlayer(page: Page) {
     await button(page, 'Bust').first().click();
@@ -68,8 +77,8 @@ beforeEach(() => {
 afterEach(async () => {
     // Not app.close(): a window with unsaved changes would stay open and ask.
     if (app && app.process().exitCode === null) {
-        const exited = new Promise(resolve => app!.process().once('exit', resolve));
-        await app.evaluate(({ app }) => app.exit(0)).catch(() => { });
+        const exited = new Promise((resolve) => app!.process().once('exit', resolve));
+        await app.evaluate(({ app }) => app.exit(0)).catch(() => {});
         await exited;
     }
     fs.rmSync(dataDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
@@ -95,7 +104,9 @@ test('a tournament can be created, played, resumed after a crash and saved', asy
     await expect.poll(async () => (await state(page)).elapsedTime, { timeout: 10_000 }).toBeGreaterThanOrEqual(2);
 
     // Closing the laptop pauses the clock.
-    await app!.evaluate(({ powerMonitor }) => { powerMonitor.emit('suspend'); });
+    await app!.evaluate(({ powerMonitor }) => {
+        powerMonitor.emit('suspend');
+    });
     await button(page, 'PLAY').click();
 
     await bustFirstSeatedPlayer(page);
@@ -119,7 +130,7 @@ test('a tournament can be created, played, resumed after a crash and saved', asy
 
     // The app dies without warning. Nothing already done may be lost. Ask the app for
     // its process id: on Windows, app.process() is the shell Playwright starts it from.
-    const exited = new Promise(resolve => app!.process().once('exit', resolve));
+    const exited = new Promise((resolve) => app!.process().once('exit', resolve));
     process.kill(await app!.evaluate(() => process.pid), 'SIGKILL');
     await exited;
     page = await launch();
@@ -127,7 +138,7 @@ test('a tournament can be created, played, resumed after a crash and saved', asy
     const afterCrash = await state(page);
     expect(afterCrash).toMatchObject({ name: 'Smoke Night', playersRemaining: 9, isPaused: true });
     expect(seating(afterCrash)).toEqual(seating(beforeCrash));
-    expect(afterCrash.bustedPlayers.map(p => p.id)).toEqual(beforeCrash.bustedPlayers.map(p => p.id));
+    expect(afterCrash.bustedPlayers.map((p) => p.id)).toEqual(beforeCrash.bustedPlayers.map((p) => p.id));
 
     // The projector opens in its own window.
     const [projector] = await Promise.all([app!.waitForEvent('window'), button(page, 'PROJECTOR').click()]);
@@ -146,8 +157,8 @@ test('a tournament can be created, played, resumed after a crash and saved', asy
 
     const [saved] = await page.evaluate(() => window.api.getArchivedTournaments());
     expect(saved).toMatchObject({ name: 'Smoke Night', player_count: 10, prize_pool: 200, entry_fee: 20 });
-    const results = await page.evaluate(id => window.api.getTournamentResults(id), saved.id);
-    expect(results!.results.map(r => r.place)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    const results = await page.evaluate((id) => window.api.getTournamentResults(id), saved.id);
+    expect(results!.results.map((r) => r.place)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
     expect(results!.results[0].prize).toBe(200);
     expect(results!.results[9].player_id).toBe(beforeCrash.bustedPlayers[0].id);
 
@@ -219,26 +230,42 @@ test('failures are shown, and a broken window recovers', async () => {
     await warning.waitFor({ state: 'detached' });
 
     // A screen that cannot render says so and can be reloaded.
-    const inMain = (action: 'badState' | 'crash') => app!.evaluate(({ BrowserWindow }, what) => {
-        const contents = BrowserWindow.getAllWindows()[0].webContents;
-        if (what === 'crash') contents.forcefullyCrashRenderer();
-        else contents.send('timer-update', { isActive: true, levels: [], tables: 'not a list', unassignedPlayers: [], bustedPlayers: [] });
-    }, action);
+    const inMain = (action: 'badState' | 'crash') =>
+        app!.evaluate(({ BrowserWindow }, what) => {
+            const contents = BrowserWindow.getAllWindows()[0].webContents;
+            if (what === 'crash') contents.forcefullyCrashRenderer();
+            else
+                contents.send('timer-update', {
+                    isActive: true,
+                    levels: [],
+                    tables: 'not a list',
+                    unassignedPlayers: [],
+                    bustedPlayers: [],
+                });
+        }, action);
     await inMain('badState');
     await button(page, 'Reload').click();
     await page.getByText('Bad Luck').waitFor();
 
     // A page whose process dies is loaded again, and the tournament is still there.
     await inMain('crash');
-    await expect.poll(() => app!.evaluate(({ BrowserWindow }) => Promise.race([
-        BrowserWindow.getAllWindows()[0].webContents.executeJavaScript('document.body.innerText'),
-        new Promise(resolve => setTimeout(resolve, 500, 'no answer')), // a dead page never replies
-    ])), { timeout: 10_000 }).toContain('Bad Luck');
+    await expect
+        .poll(
+            () =>
+                app!.evaluate(({ BrowserWindow }) =>
+                    Promise.race([
+                        BrowserWindow.getAllWindows()[0].webContents.executeJavaScript('document.body.innerText'),
+                        new Promise((resolve) => setTimeout(resolve, 500, 'no answer')), // a dead page never replies
+                    ]),
+                ),
+            { timeout: 10_000 },
+        )
+        .toContain('Bad Luck');
 });
 
 test('the structure editor never loses or overwrites work', async () => {
     const page = await launch();
-    const names = () => page.evaluate(async () => (await window.api.getStructures()).map(s => s.name));
+    const names = () => page.evaluate(async () => (await window.api.getStructures()).map((s) => s.name));
     await page.getByRole('link', { name: 'Structure' }).click();
 
     const [editor] = await Promise.all([app!.waitForEvent('window'), button(page, 'Edit').first().click()]);
@@ -274,8 +301,12 @@ test('the structure editor never loses or overwrites work', async () => {
     expect(await names()).toEqual(['Standard Turbo', 'Deep Stack', 'Brand New 2']);
 
     // Closing the window with unsaved changes asks first.
-    const closeWindow = () => app!.evaluate(({ BrowserWindow }) =>
-        BrowserWindow.getAllWindows().find(w => w.webContents.getURL().includes('structure-editor'))?.close());
+    const closeWindow = () =>
+        app!.evaluate(({ BrowserWindow }) =>
+            BrowserWindow.getAllWindows()
+                .find((w) => w.webContents.getURL().includes('structure-editor'))
+                ?.close(),
+        );
     await name.fill('Half done');
     await closeWindow();
     await question.getByRole('button', { name: 'Cancel' }).click();

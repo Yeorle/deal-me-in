@@ -11,7 +11,10 @@ function reload() {
 const CrashedScreen: React.FC = () => {
     const { t } = useSettings();
     return (
-        <div role="alert" className="h-screen flex flex-col items-center justify-center gap-4 bg-surface p-8 text-center text-ink">
+        <div
+            role="alert"
+            className="h-screen flex flex-col items-center justify-center gap-4 bg-surface p-8 text-center text-ink"
+        >
             <h1 className="text-lg font-semibold">{t('crash.title')}</h1>
             <p className="max-w-md text-sm text-ink-soft">{t('crash.message')}</p>
             <button

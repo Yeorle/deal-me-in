@@ -5,7 +5,7 @@
   "asar": true,
   "productName": "Deal me in",
   "directories": {
-    "output": "release/${version}"
+    "output": "release/${version}",
   },
   "files": [
     "dist",
@@ -14,39 +14,33 @@
     // only needs the binary for the platform being packaged.
     "!node_modules/better-sqlite3/{deps,src,binding.gyp}",
     "!node_modules/better-sqlite3/prebuilds/!(${platform}-${arch}).node",
-    "!node_modules/node-addon-api"
+    "!node_modules/node-addon-api",
   ],
   // The bundled binaries use Node-API and work in Electron as they are.
   "npmRebuild": false,
   "mac": {
-    "target": [
-      "dmg"
-    ],
-    "artifactName": "${productName}-Mac-${version}-Installer.${ext}"
+    "target": ["dmg"],
+    "artifactName": "${productName}-Mac-${version}-Installer.${ext}",
   },
   "win": {
     "target": [
       {
         "target": "nsis",
-        "arch": [
-          "x64"
-        ]
-      }
+        "arch": ["x64"],
+      },
     ],
-    "artifactName": "${productName}-Windows-${version}-Setup.${ext}"
+    "artifactName": "${productName}-Windows-${version}-Setup.${ext}",
   },
   "nsis": {
     "oneClick": false,
     "perMachine": false,
     "allowToChangeInstallationDirectory": true,
-    "deleteAppDataOnUninstall": false
+    "deleteAppDataOnUninstall": false,
   },
   "linux": {
-    "target": [
-      "AppImage"
-    ],
+    "target": ["AppImage"],
     "artifactName": "${productName}-Linux-${version}.${ext}",
     "category": "Utility",
-    "syncDesktopName": true
-  }
+    "syncDesktopName": true,
+  },
 }

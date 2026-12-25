@@ -56,7 +56,14 @@ function makeRows(root = SRC): DataDumpRows {
     };
     return {
         players: [
-            { id: 1, name: 'Alice', nickname: 'A', email: 'a@example.com', photo_path: photoPath('111-aaa.jpg'), is_deleted: 0 },
+            {
+                id: 1,
+                name: 'Alice',
+                nickname: 'A',
+                email: 'a@example.com',
+                photo_path: photoPath('111-aaa.jpg'),
+                is_deleted: 0,
+            },
             { id: 2, name: 'Bob', nickname: null, email: null, photo_path: photoPath('222-bbb.png'), is_deleted: 0 },
             { id: 3, name: '', nickname: null, email: null, photo_path: null, is_deleted: 1 },
         ],
@@ -113,8 +120,14 @@ describe('relativizeDump', () => {
 
         // Files deduped: Alice's photo is referenced by her row AND the state.
         expect(files).toHaveLength(4);
-        expect(files).toContainEqual({ absPath: path.join(SRC, 'photos', '111-aaa.jpg'), zipPath: 'photos/111-aaa.jpg' });
-        expect(files).toContainEqual({ absPath: path.join(SRC, 'projector', '444-ddd.svg'), zipPath: 'projector/444-ddd.svg' });
+        expect(files).toContainEqual({
+            absPath: path.join(SRC, 'photos', '111-aaa.jpg'),
+            zipPath: 'photos/111-aaa.jpg',
+        });
+        expect(files).toContainEqual({
+            absPath: path.join(SRC, 'projector', '444-ddd.svg'),
+            zipPath: 'projector/444-ddd.svg',
+        });
     });
 
     it('does not mutate its input', () => {
@@ -131,7 +144,7 @@ describe('relativizeDump', () => {
         rows.tournaments = [];
         const { dump, files } = relativizeDump(rows);
         expect(dump.players[0].photo_path).not.toBe(dump.players[1].photo_path);
-        expect(new Set(files.map(f => f.zipPath)).size).toBe(files.length);
+        expect(new Set(files.map((f) => f.zipPath)).size).toBe(files.length);
     });
 
     it('keeps an unparseable state snapshot verbatim', () => {
@@ -159,7 +172,7 @@ describe('absolutizeDump', () => {
         expect(theme.logoPath).toBe(path.join(DST, 'projector', '444-ddd.svg'));
 
         // Everything that is not a media path survives untouched, ids included.
-        expect(restored.players.map(p => p.id)).toEqual([1, 2, 3]);
+        expect(restored.players.map((p) => p.id)).toEqual([1, 2, 3]);
         expect(restored.tournaments[0].id).toBe(7);
         expect(restored.tournamentResults).toEqual(makeRows().tournamentResults);
         expect(restored.settings[0]).toEqual({ key: 'currency', value: 'EUR' });
@@ -197,7 +210,9 @@ describe('manifest', () => {
     });
 
     it('rejects a newer formatVersion but accepts older ones', () => {
-        expect(() => validateManifest({ format: BACKUP_FORMAT, formatVersion: BACKUP_FORMAT_VERSION + 1 })).toThrow(/newer version/);
+        expect(() => validateManifest({ format: BACKUP_FORMAT, formatVersion: BACKUP_FORMAT_VERSION + 1 })).toThrow(
+            /newer version/,
+        );
         expect(() => validateManifest({ format: BACKUP_FORMAT, formatVersion: 1 })).not.toThrow();
     });
 });
@@ -225,7 +240,14 @@ describe('validateDump', () => {
             tournamentResults: [{ id: 1, tournament_id: 1, player_id: 1, place: 1 }],
             settings: [{ key: 'language' }],
         });
-        expect(dump.players[0]).toEqual({ id: 1, name: 'Old', nickname: null, email: null, photo_path: null, is_deleted: 0 });
+        expect(dump.players[0]).toEqual({
+            id: 1,
+            name: 'Old',
+            nickname: null,
+            email: null,
+            photo_path: null,
+            is_deleted: 0,
+        });
         expect(dump.structures[0].starting_chips).toBe(0);
         expect(dump.tournaments[0].entry_fee).toBe(0);
         expect(dump.tournaments[0].currency).toBe('EUR');
@@ -302,15 +324,18 @@ describe('validateReferentialIntegrity', () => {
         d3.tournamentResults.push({ ...d3.tournamentResults[0], id: 2 });
         expect(() => validateReferentialIntegrity(d3)).toThrow(/duplicate result rows/);
     });
-
 });
 
 describe('relativizeDump guard', () => {
     it('refuses to pack media outside the given userData root', () => {
         const rows = makeRows(SRC);
         rows.players.push({
-            id: 4, name: 'Eve', nickname: null, email: null,
-            photo_path: '/home/other/secrets.txt', is_deleted: 0,
+            id: 4,
+            name: 'Eve',
+            nickname: null,
+            email: null,
+            photo_path: '/home/other/secrets.txt',
+            is_deleted: 0,
         });
         const { dump, files } = relativizeDump(rows, SRC);
 
@@ -318,7 +343,7 @@ describe('relativizeDump guard', () => {
         // left untouched and never added to the archive manifest.
         expect(dump.players[0].photo_path).toBe('photos/111-aaa.jpg');
         expect(dump.players[3].photo_path).toBe('/home/other/secrets.txt');
-        expect(files.map(f => f.zipPath)).not.toContain('photos/secrets.txt');
+        expect(files.map((f) => f.zipPath)).not.toContain('photos/secrets.txt');
     });
 });
 
@@ -519,7 +544,7 @@ describe('exportAllData / importAllData round-trip', () => {
 
         // Each entry is allowed on its own, but together they exceed 1 GB.
         const zip = new AdmZip();
-        const names = ['a', 'b', 'c', 'd', 'e'].map(n => `photos/${n}.jpg`);
+        const names = ['a', 'b', 'c', 'd', 'e'].map((n) => `photos/${n}.jpg`);
         for (const name of names) zip.addFile(name, Buffer.from('x'));
         zip.writeZip(archivePath);
         for (const name of names) declareSize(archivePath, name, 250 * MB);

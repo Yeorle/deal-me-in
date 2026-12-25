@@ -20,10 +20,19 @@ interface EditorLevel extends BlindLevel {
 }
 
 // The levels as they are stored, without the client-side key.
-const serializeLevels = (levels: EditorLevel[]) => JSON.stringify(
-    levels.map(({ smallBlind, bigBlind, ante, duration, isBreak }) => ({ smallBlind, bigBlind, ante, duration, isBreak })));
+const serializeLevels = (levels: EditorLevel[]) =>
+    JSON.stringify(
+        levels.map(({ smallBlind, bigBlind, ante, duration, isBreak }) => ({
+            smallBlind,
+            bigBlind,
+            ante,
+            duration,
+            isBreak,
+        })),
+    );
 
-const snapshot = (name: string, chips: number, levels: EditorLevel[]) => JSON.stringify([name, chips, serializeLevels(levels)]);
+const snapshot = (name: string, chips: number, levels: EditorLevel[]) =>
+    JSON.stringify([name, chips, serializeLevels(levels)]);
 
 const DEFAULT_CHIPS = 1000;
 
@@ -63,7 +72,9 @@ const StructureEditor: React.FC = () => {
             return;
         }
         // `n` makes the address different every time, so "new" after "new" starts over.
-        navigate(`/structure-editor?${target.id === null ? '' : `id=${target.id}&`}window=1&n=${Date.now()}`, { replace: true });
+        navigate(`/structure-editor?${target.id === null ? '' : `id=${target.id}&`}window=1&n=${Date.now()}`, {
+            replace: true,
+        });
     };
 
     const requestLeave = (target: Leave) => {
@@ -73,7 +84,7 @@ const StructureEditor: React.FC = () => {
     };
 
     // Opening a structure from the list while this window is open.
-    useEffect(() => window.api.onOpenStructure(id => requestLeave({ to: 'structure', id })));
+    useEffect(() => window.api.onOpenStructure((id) => requestLeave({ to: 'structure', id })));
 
     // Quitting the app must ask as well, before it closes the other windows.
     useEffect(() => window.api.setEditorHasUnsavedChanges(isDirty), [isDirty]);
@@ -122,13 +133,13 @@ const StructureEditor: React.FC = () => {
                     // Normalize: older structures may lack `ante` (JSON.stringify drops the key
                     // when it was never set) — an undefined ante would render the
                     // number input uncontrolled.
-                    const parsedLevels = (JSON.parse(struct.data) as BlindLevel[]).map(lvl => ({
+                    const parsedLevels = (JSON.parse(struct.data) as BlindLevel[]).map((lvl) => ({
                         smallBlind: lvl.smallBlind ?? 0,
                         bigBlind: lvl.bigBlind ?? 0,
                         ante: lvl.ante ?? 0,
                         duration: lvl.duration ?? 0,
                         isBreak: !!lvl.isBreak,
-                        _key: newKey()
+                        _key: newKey(),
                     }));
                     setLevels(parsedLevels);
                     setSavedSnapshot(snapshot(struct.name, struct.starting_chips, parsedLevels));
@@ -140,7 +151,7 @@ const StructureEditor: React.FC = () => {
                     setNotice({ kind: 'error', text: t('editor.notFound') });
                 }
             } catch (error) {
-                console.error("Failed to load structure:", error);
+                console.error('Failed to load structure:', error);
                 // Same hazard as a stale id: an unreachable structure must not
                 // leave a stale editId that would make the next save overwrite
                 // the previously loaded structure.
@@ -169,25 +180,31 @@ const StructureEditor: React.FC = () => {
         const lastLevel = levels.length > 0 ? levels[levels.length - 1] : null;
         const newDuration = lastLevel ? lastLevel.duration : 15;
 
-        setLevels([...levels, {
-            smallBlind: newSb,
-            bigBlind: newBb,
-            ante: newAnte,
-            duration: newDuration,
-            isBreak: false,
-            _key: newKey()
-        }]);
+        setLevels([
+            ...levels,
+            {
+                smallBlind: newSb,
+                bigBlind: newBb,
+                ante: newAnte,
+                duration: newDuration,
+                isBreak: false,
+                _key: newKey(),
+            },
+        ]);
     };
 
     const handleAddBreak = () => {
-        setLevels([...levels, {
-            smallBlind: 0,
-            bigBlind: 0,
-            ante: 0,
-            duration: 15,
-            isBreak: true,
-            _key: newKey()
-        }]);
+        setLevels([
+            ...levels,
+            {
+                smallBlind: 0,
+                bigBlind: 0,
+                ante: 0,
+                duration: 15,
+                isBreak: true,
+                _key: newKey(),
+            },
+        ]);
     };
 
     const handleRemoveLevel = (index: number) => {
@@ -230,8 +247,12 @@ const StructureEditor: React.FC = () => {
 
     const validate = (): string | null => {
         if (!structureName.trim()) return t('editor.validationName');
-        if (!levels.some(l => !l.isBreak)) return t('editor.validationNoLevels');
-        if (![Number(startingChips), ...levels.flatMap(l => [l.smallBlind, l.bigBlind, l.ante, l.duration])].every(Number.isInteger)) {
+        if (!levels.some((l) => !l.isBreak)) return t('editor.validationNoLevels');
+        if (
+            ![Number(startingChips), ...levels.flatMap((l) => [l.smallBlind, l.bigBlind, l.ante, l.duration])].every(
+                Number.isInteger,
+            )
+        ) {
             return t('editor.validationWhole');
         }
         if (!Number.isFinite(Number(startingChips)) || Number(startingChips) <= 0) {
@@ -266,7 +287,7 @@ const StructureEditor: React.FC = () => {
             const structData = {
                 name: structureName,
                 starting_chips: Number(startingChips),
-                data: serializeLevels(levels)
+                data: serializeLevels(levels),
             };
 
             if (editId) {
@@ -302,18 +323,26 @@ const StructureEditor: React.FC = () => {
         if (await handleSave()) leave({ to: 'close' });
     };
 
-    const inputClass = "w-full bg-surface border border-line rounded px-3 py-2 text-sm text-ink focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-colors";
-    const cellInputClass = "w-full bg-surface border border-line rounded px-2 py-1.5 text-sm text-ink text-center tabular focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-colors";
+    const inputClass =
+        'w-full bg-surface border border-line rounded px-3 py-2 text-sm text-ink focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-colors';
+    const cellInputClass =
+        'w-full bg-surface border border-line rounded px-2 py-1.5 text-sm text-ink text-center tabular focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-colors';
 
     return (
         <div className="px-8 py-8 pb-24 min-h-screen bg-surface-sunken text-ink font-sans">
-            <h2 className="text-xl font-semibold mb-6 tracking-tight">{editId ? t('editor.editTitle') : t('editor.newTitle')}</h2>
+            <h2 className="text-xl font-semibold mb-6 tracking-tight">
+                {editId ? t('editor.editTitle') : t('editor.newTitle')}
+            </h2>
 
             <div className="bg-surface border border-line rounded p-5 mb-5">
-                <h3 className="text-micro uppercase font-medium text-ink-muted mb-4">{t('editor.tournamentDetails')}</h3>
+                <h3 className="text-micro uppercase font-medium text-ink-muted mb-4">
+                    {t('editor.tournamentDetails')}
+                </h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
-                        <label className="block text-micro uppercase text-ink-muted mb-1.5">{t('editor.structureName')}</label>
+                        <label className="block text-micro uppercase text-ink-muted mb-1.5">
+                            {t('editor.structureName')}
+                        </label>
                         <input
                             type="text"
                             value={structureName}
@@ -323,7 +352,9 @@ const StructureEditor: React.FC = () => {
                         />
                     </div>
                     <div>
-                        <label className="block text-micro uppercase text-ink-muted mb-1.5">{t('editor.startingChips')}</label>
+                        <label className="block text-micro uppercase text-ink-muted mb-1.5">
+                            {t('editor.startingChips')}
+                        </label>
                         <input
                             type="number"
                             onWheel={blurOnWheel}
@@ -364,15 +395,28 @@ const StructureEditor: React.FC = () => {
                                     onDragEnd={handleDragEnd}
                                 >
                                     <td className="px-3 py-2 text-center cursor-move text-ink-faint hover:text-ink-muted">
-                                        <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 inline" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
+                                        <svg
+                                            xmlns="http://www.w3.org/2000/svg"
+                                            className="h-4 w-4 inline"
+                                            fill="none"
+                                            viewBox="0 0 24 24"
+                                            stroke="currentColor"
+                                        >
+                                            <path
+                                                strokeLinecap="round"
+                                                strokeLinejoin="round"
+                                                strokeWidth={2}
+                                                d="M4 6h16M4 12h16M4 18h16"
+                                            />
                                         </svg>
                                     </td>
                                     <td className="px-3 py-2 text-center text-ink-muted tabular">{idx + 1}</td>
                                     <td className="px-3 py-2">
                                         {lvl.isBreak ? (
                                             <div className="flex items-center justify-center bg-surface border border-dashed border-line rounded py-1.5">
-                                                <span className="text-ink-muted text-xs uppercase tracking-wider">{t('editor.breakTime')}</span>
+                                                <span className="text-ink-muted text-xs uppercase tracking-wider">
+                                                    {t('editor.breakTime')}
+                                                </span>
                                             </div>
                                         ) : (
                                             <div className="flex items-center gap-2">
@@ -380,7 +424,9 @@ const StructureEditor: React.FC = () => {
                                                     type="number"
                                                     onWheel={blurOnWheel}
                                                     value={lvl.smallBlind}
-                                                    onChange={(e) => handleUpdateLevel(idx, 'smallBlind', Number(e.target.value))}
+                                                    onChange={(e) =>
+                                                        handleUpdateLevel(idx, 'smallBlind', Number(e.target.value))
+                                                    }
                                                     className={cellInputClass}
                                                 />
                                                 <span className="text-ink-faint">/</span>
@@ -388,7 +434,9 @@ const StructureEditor: React.FC = () => {
                                                     type="number"
                                                     onWheel={blurOnWheel}
                                                     value={lvl.bigBlind}
-                                                    onChange={(e) => handleUpdateLevel(idx, 'bigBlind', Number(e.target.value))}
+                                                    onChange={(e) =>
+                                                        handleUpdateLevel(idx, 'bigBlind', Number(e.target.value))
+                                                    }
                                                     className={cellInputClass}
                                                 />
                                             </div>
@@ -411,10 +459,14 @@ const StructureEditor: React.FC = () => {
                                                 type="number"
                                                 onWheel={blurOnWheel}
                                                 value={lvl.duration}
-                                                onChange={(e) => handleUpdateLevel(idx, 'duration', Number(e.target.value))}
+                                                onChange={(e) =>
+                                                    handleUpdateLevel(idx, 'duration', Number(e.target.value))
+                                                }
                                                 className={`${cellInputClass} pr-8`}
                                             />
-                                            <span className="absolute right-2 top-1/2 -translate-y-1/2 text-ink-faint text-xs">{t('editor.minutesShort')}</span>
+                                            <span className="absolute right-2 top-1/2 -translate-y-1/2 text-ink-faint text-xs">
+                                                {t('editor.minutesShort')}
+                                            </span>
                                         </div>
                                     </td>
                                     <td className="px-3 py-2 text-center">
@@ -484,7 +536,9 @@ const StructureEditor: React.FC = () => {
             <ConfirmationModal
                 isOpen={pendingLeave !== null}
                 onClose={() => setPendingLeave(null)}
-                onConfirm={() => { if (pendingLeave) leave(pendingLeave); }}
+                onConfirm={() => {
+                    if (pendingLeave) leave(pendingLeave);
+                }}
                 title={t('editor.discardTitle')}
                 message={t('editor.discardMessage', { name: structureName || t('editor.newTitle') })}
                 confirmButtonText={t('editor.discard')}

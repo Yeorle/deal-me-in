@@ -5,7 +5,7 @@ import type { BrowserWindow } from 'electron';
 // db layer (which opens SQLite inside Electron's userData). Both are mocked so
 // the pure tournament logic can run under plain Node.
 vi.mock('electron', () => ({
-    BrowserWindow: class { },
+    BrowserWindow: class {},
     powerSaveBlocker: { start: vi.fn(() => 1), stop: vi.fn() },
     app: { isPackaged: true }, // silences devLog output in test runs
 }));
@@ -21,7 +21,14 @@ vi.mock('../electron/db', () => ({
 }));
 
 import { TournamentManager, shuffle, Player, Prize } from '../electron/tournament';
-import { archiveTournament, createTournament, finalizeTournament, updateTournamentState, getTournamentById, getRunningTournament } from '../electron/db';
+import {
+    archiveTournament,
+    createTournament,
+    finalizeTournament,
+    updateTournamentState,
+    getTournamentById,
+    getRunningTournament,
+} from '../electron/db';
 
 // Runs on Date, which fake timers control: vi.setSystemTime() simulates a stall.
 const newManager = () => new TournamentManager(() => Date.now());
@@ -37,7 +44,11 @@ function fakeWindow(): BrowserWindow {
 // Email is deliberately present: every broadcast/snapshot must sanitize it
 // away (see getState()/getStateForSave()).
 function makePlayers(n: number): Player[] {
-    return Array.from({ length: n }, (_, i) => ({ id: i + 1, name: `Player ${i + 1}`, email: `p${i + 1}@example.com` }));
+    return Array.from({ length: n }, (_, i) => ({
+        id: i + 1,
+        name: `Player ${i + 1}`,
+        email: `p${i + 1}@example.com`,
+    }));
 }
 
 interface SetupOptions {
@@ -72,12 +83,11 @@ function setup(opts: SetupOptions = {}) {
 }
 
 function seatedCount(manager: TournamentManager): number {
-    return manager.getState().tables.reduce(
-        (n, t) => n + t.seats.filter(s => s.player).length, 0);
+    return manager.getState().tables.reduce((n, t) => n + t.seats.filter((s) => s.player).length, 0);
 }
 
 function tableCounts(manager: TournamentManager): number[] {
-    return manager.getState().tables.map(t => t.seats.filter(s => s.player).length);
+    return manager.getState().tables.map((t) => t.seats.filter((s) => s.player).length);
 }
 
 beforeEach(() => {
@@ -115,27 +125,34 @@ describe('seating', () => {
         // Un-bust someone to get an unassigned player.
         manager.bustPlayer(1);
         manager.unbustPlayer(1);
-        expect(manager.getState().unassignedPlayers.map(p => p.id)).toEqual([1]);
+        expect(manager.getState().unassignedPlayers.map((p) => p.id)).toEqual([1]);
 
         // Unknown table → no-op.
         manager.seatPlayer(1, 99, 1);
         expect(manager.getState().unassignedPlayers).toHaveLength(1);
         // Occupied seat → refused.
-        const occupied = manager.getState().tables[0].seats.find(s => s.player)!;
+        const occupied = manager.getState().tables[0].seats.find((s) => s.player)!;
         manager.seatPlayer(1, 1, occupied.seatNumber);
         expect(manager.getState().unassignedPlayers).toHaveLength(1);
-        expect(manager.getState().tables[0].seats.find(s => s.seatNumber === occupied.seatNumber)!.player!.id).not.toBe(1);
+        expect(
+            manager.getState().tables[0].seats.find((s) => s.seatNumber === occupied.seatNumber)!.player!.id,
+        ).not.toBe(1);
         // Empty seat (wherever the bust left it — the shuffle decides the table)
         // → seated.
-        const empty = manager.getState().tables
-            .flatMap(t => t.seats.filter(s => !s.player).map(s => ({ tableNumber: t.tableNumber, seatNumber: s.seatNumber })))
+        const empty = manager
+            .getState()
+            .tables.flatMap((t) =>
+                t.seats.filter((s) => !s.player).map((s) => ({ tableNumber: t.tableNumber, seatNumber: s.seatNumber })),
+            )
             .at(0)!;
         manager.seatPlayer(1, empty.tableNumber, empty.seatNumber);
         const state = manager.getState();
         expect(state.unassignedPlayers).toHaveLength(0);
-        expect(state.tables
-            .find(t => t.tableNumber === empty.tableNumber)!
-            .seats.find(s => s.seatNumber === empty.seatNumber)!.player!.id).toBe(1);
+        expect(
+            state.tables
+                .find((t) => t.tableNumber === empty.tableNumber)!
+                .seats.find((s) => s.seatNumber === empty.seatNumber)!.player!.id,
+        ).toBe(1);
     });
 });
 
@@ -144,23 +161,23 @@ describe('bust / unbust', () => {
         const manager = setup({ players: 10, playersPerTable: 5, autoMerge: false, autoBalance: false });
         manager.bustPlayer(3);
         let state = manager.getState();
-        expect(state.bustedPlayers.map(p => p.id)).toEqual([3]);
+        expect(state.bustedPlayers.map((p) => p.id)).toEqual([3]);
         expect(state.playersRemaining).toBe(9);
 
         manager.unbustPlayer(3);
         state = manager.getState();
         expect(state.bustedPlayers).toHaveLength(0);
         expect(state.playersRemaining).toBe(10);
-        expect(state.unassignedPlayers.map(p => p.id)).toEqual([3]);
+        expect(state.unassignedPlayers.map((p) => p.id)).toEqual([3]);
     });
 
     it('can bust a player who is still unassigned (reversible un-bust)', () => {
         const manager = setup({ players: 10, playersPerTable: 5, autoMerge: false, autoBalance: false });
         manager.bustPlayer(3);
         manager.unbustPlayer(3); // now unassigned
-        manager.bustPlayer(3);   // must not be a silent no-op
+        manager.bustPlayer(3); // must not be a silent no-op
         const state = manager.getState();
-        expect(state.bustedPlayers.map(p => p.id)).toEqual([3]);
+        expect(state.bustedPlayers.map((p) => p.id)).toEqual([3]);
         expect(state.unassignedPlayers).toHaveLength(0);
         expect(state.playersRemaining).toBe(9);
     });
@@ -172,13 +189,13 @@ describe('bust / unbust', () => {
             const manager = setup({ players: 5, playersPerTable: 9, autoMerge: false, autoBalance: false });
             manager.startTimer();
             vi.advanceTimersByTime(10_000);
-            manager.bustPlayer(2);   // playtime 10s
+            manager.bustPlayer(2); // playtime 10s
             manager.unbustPlayer(2);
             manager.randomizeSeating();
             manager.startTimer();
             vi.advanceTimersByTime(10_000); // total elapsed now 20s
             manager.bustPlayer(2);
-            const playtime = manager.getStandings().find(r => r.playerId === 2)!.playtimeSec;
+            const playtime = manager.getStandings().find((r) => r.playerId === 2)!.playtimeSec;
             expect(playtime).toBe(20);
         } finally {
             vi.useRealTimers();
@@ -197,24 +214,23 @@ describe('auto-merge', () => {
 
     it('un-busting after a merge into a full room does not deadlock (C1)', () => {
         const manager = setup({ players: 10, playersPerTable: 9 });
-        manager.bustPlayer(1);                       // merge → one full 9/9 table
+        manager.bustPlayer(1); // merge → one full 9/9 table
         expect(manager.getState().tables).toHaveLength(1);
 
-        manager.unbustPlayer(1);                     // room is full — must open a table
+        manager.unbustPlayer(1); // room is full — must open a table
         const state = manager.getState();
-        const emptySeats = state.tables.reduce(
-            (n, t) => n + t.seats.filter(s => !s.player).length, 0);
+        const emptySeats = state.tables.reduce((n, t) => n + t.seats.filter((s) => !s.player).length, 0);
         expect(emptySeats).toBeGreaterThanOrEqual(state.unassignedPlayers.length);
         expect(state.playersRemaining).toBe(10);
 
-        manager.randomizeSeating();                  // and the player can actually sit down
+        manager.randomizeSeating(); // and the player can actually sit down
         expect(manager.getState().unassignedPlayers).toHaveLength(0);
         expect(seatedCount(manager)).toBe(10);
     });
 
     it('never merges away seats that unassigned players still need', () => {
         const manager = setup({ players: 10, playersPerTable: 9 });
-        manager.bustPlayer(1);   // merge to one table
+        manager.bustPlayer(1); // merge to one table
         manager.unbustPlayer(1); // new table opened, player unassigned (10 total again)
         // Health check must not immediately merge the fresh table away:
         // 9 seated + 1 unassigned = 10 > 9 seats.
@@ -229,7 +245,9 @@ describe('auto-merge', () => {
             makePlayers(10),
             5,
             'Test Tournament',
-            true, true, false,
+            true,
+            true,
+            false,
             10000,
             [],
             { entryFee: 50, currency: 'EUR', structureId: 1, structureName: 'Turbo' },
@@ -268,7 +286,7 @@ describe('auto-balance', () => {
             // Bust two players from the same table to force a 3/5 imbalance.
             const state = manager.getState();
             const firstTable = state.tables[0];
-            const ids = firstTable.seats.filter(s => s.player).map(s => s.player!.id!);
+            const ids = firstTable.seats.filter((s) => s.player).map((s) => s.player!.id!);
             manager.bustPlayer(ids[0]);
             manager.bustPlayer(ids[1]);
 
@@ -294,8 +312,11 @@ describe('final table', () => {
 
     it('draws unassigned players into the final-table collapse', () => {
         const manager = setup({
-            players: 10, playersPerTable: 5, shuffleFinalTable: true,
-            autoMerge: false, autoBalance: false,
+            players: 10,
+            playersPerTable: 5,
+            shuffleFinalTable: true,
+            autoMerge: false,
+            autoBalance: false,
         });
         manager.bustPlayer(1);
         manager.bustPlayer(2);
@@ -309,7 +330,7 @@ describe('final table', () => {
         expect(state.tables).toHaveLength(1);
         expect(state.unassignedPlayers).toHaveLength(0);
         expect(seatedCount(manager)).toBe(5);
-        const seatedIds = state.tables[0].seats.filter(s => s.player).map(s => s.player!.id!);
+        const seatedIds = state.tables[0].seats.filter((s) => s.player).map((s) => s.player!.id!);
         expect(seatedIds).toContain(1);
     });
 });
@@ -326,9 +347,9 @@ describe('standings and prizes', () => {
         manager.bustPlayer(2); // second out → 3rd place
 
         const standings = manager.getStandings();
-        expect(standings.map(r => r.place)).toEqual([1, 2, 3, 4]);
+        expect(standings.map((r) => r.place)).toEqual([1, 2, 3, 4]);
 
-        const byPlace = new Map(standings.map(r => [r.place, r]));
+        const byPlace = new Map(standings.map((r) => [r.place, r]));
         expect(byPlace.get(3)!.playerId).toBe(2);
         expect(byPlace.get(4)!.playerId).toBe(1);
         // Prize gap: place 2 gets nothing, place 3 keeps its 200.
@@ -353,7 +374,7 @@ describe('standings and prizes', () => {
 
         const [tournamentId, rows] = vi.mocked(finalizeTournament).mock.calls[0];
         expect(tournamentId).toBe(1);
-        const byPlace = new Map(rows.map(r => [r.place, r]));
+        const byPlace = new Map(rows.map((r) => [r.place, r]));
         expect(byPlace.get(1)!.player_id).toBe(4);
         expect(byPlace.get(2)!.player_id).toBe(3);
         expect(byPlace.get(3)!.player_id).toBe(2);
@@ -361,7 +382,7 @@ describe('standings and prizes', () => {
         expect(byPlace.get(1)!.prize).toBe(500);
         expect(byPlace.get(2)!.prize).toBe(0);
         expect(byPlace.get(3)!.prize).toBe(200);
-        expect(rows.every(r => r.entry_fee === 50)).toBe(true);
+        expect(rows.every((r) => r.entry_fee === 50)).toBe(true);
 
         // Singleton cleared.
         const state = manager.getState();
@@ -372,16 +393,19 @@ describe('standings and prizes', () => {
     it('falls back to seating order for survivor ids the operator did not order', () => {
         const manager = setup({ players: 3, playersPerTable: 9, prizes });
         // Survivor rows from getStandings are pre-ordered by seating.
-        const seatingOrder = manager.getStandings().filter(r => r.isSurvivor).map(r => r.playerId);
+        const seatingOrder = manager
+            .getStandings()
+            .filter((r) => r.isSurvivor)
+            .map((r) => r.playerId);
 
         const archivedId = manager.finalize([]); // no operator input at all
         expect(archivedId).toBe(1);
         const [, rows] = vi.mocked(finalizeTournament).mock.calls[0];
         expect(rows).toHaveLength(3);
-        expect(new Set(rows.map(r => r.place))).toEqual(new Set([1, 2, 3]));
+        expect(new Set(rows.map((r) => r.place))).toEqual(new Set([1, 2, 3]));
         // Assert the actual order, not just the place set: a reversed/arbitrary
         // fallback would still pass the set check.
-        const byPlace = new Map(rows.map(r => [r.place, r.player_id]));
+        const byPlace = new Map(rows.map((r) => [r.place, r.player_id]));
         expect(byPlace.get(1)).toBe(seatingOrder[0]);
         expect(byPlace.get(2)).toBe(seatingOrder[1]);
         expect(byPlace.get(3)).toBe(seatingOrder[2]);
@@ -474,7 +498,7 @@ describe('sanitization', () => {
     it('strips email from both the broadcast state and the persisted snapshot', () => {
         const manager = setup({ players: 4 });
         const state = manager.getState();
-        const anySeated = state.tables[0].seats.find(s => s.player)!.player!;
+        const anySeated = state.tables[0].seats.find((s) => s.player)!.player!;
         expect(anySeated.name).toBeTruthy();
         expect('email' in anySeated).toBe(false);
 
@@ -494,7 +518,9 @@ describe('seating edge cases', () => {
             makePlayers(10),
             9,
             'Test Tournament',
-            true, true, false,
+            true,
+            true,
+            false,
             10000,
             [],
             { entryFee: 50, currency: 'EUR', structureId: 1, structureName: 'Turbo' },
@@ -517,7 +543,9 @@ describe('seating edge cases', () => {
             makePlayers(10),
             9, // default playersPerTable — overridden below
             'Test Tournament',
-            true, true, false,
+            true,
+            true,
+            false,
             10000,
             [],
             { entryFee: 50, currency: 'EUR', structureId: 1, structureName: 'Turbo' },
@@ -542,7 +570,9 @@ describe('seating edge cases', () => {
             makePlayers(10),
             9,
             'Test Tournament',
-            true, true, false,
+            true,
+            true,
+            false,
             10000,
             [],
             { entryFee: 50, currency: 'EUR', structureId: 1, structureName: 'Turbo' },
@@ -609,7 +639,9 @@ describe('state hydration hardening', () => {
             makePlayers(10),
             0, // invalid — would make Math.ceil(n/0) = Infinity loop forever
             'Test Tournament',
-            true, true, false,
+            true,
+            true,
+            false,
             10000,
             [],
             { entryFee: 50, currency: 'EUR', structureId: 1, structureName: 'Turbo' },
@@ -626,12 +658,15 @@ describe('state hydration hardening', () => {
     it('applies sane defaults to a snapshot missing core fields', () => {
         // A legacy/hand-edited row without currentLevelIndex/timeLeft/etc.
         // must not hydrate into undefined/NaN fields.
-        vi.mocked(getRunningTournament).mockImplementationOnce(() => ({
-            id: 7,
-            name: 'Legacy',
-            state: JSON.stringify({ levels: [{ smallBlind: 100, bigBlind: 200, duration: 900 }] }),
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        } as any));
+        vi.mocked(getRunningTournament).mockImplementationOnce(
+            () =>
+                ({
+                    id: 7,
+                    name: 'Legacy',
+                    state: JSON.stringify({ levels: [{ smallBlind: 100, bigBlind: 200, duration: 900 }] }),
+                    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                }) as any,
+        );
         const manager = newManager();
         manager.load();
         const state = manager.getState();
@@ -650,13 +685,16 @@ describe('state hydration hardening', () => {
         const savedState = vi.mocked(updateTournamentState).mock.calls.at(-1)![1];
         const corrupt = JSON.parse(JSON.stringify(savedState));
         corrupt.playersPerTable = 0;
-        vi.mocked(getTournamentById).mockImplementationOnce(() => ({
-            id: 1,
-            name: 'Test Tournament',
-            status: 'running',
-            state: JSON.stringify(corrupt),
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        } as any));
+        vi.mocked(getTournamentById).mockImplementationOnce(
+            () =>
+                ({
+                    id: 1,
+                    name: 'Test Tournament',
+                    status: 'running',
+                    state: JSON.stringify(corrupt),
+                    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                }) as any,
+        );
         // A FRESH manager so switchTournament actually rehydrates — on the live
         // manager the matching id short-circuits and applySavedRow never runs.
         const restored = newManager();
@@ -666,7 +704,7 @@ describe('state hydration hardening', () => {
         // the clamp (the loop never gains empty seats).
         restored.unbustPlayer(1);
         const state = restored.getState();
-        expect(state.unassignedPlayers.map(p => p.id)).toEqual([1]);
+        expect(state.unassignedPlayers.map((p) => p.id)).toEqual([1]);
         for (const table of state.tables) {
             expect(table.seats.length).toBeGreaterThan(0);
         }
@@ -684,15 +722,15 @@ describe('updatePlayerInfo (roster edit while running)', () => {
 
         manager.updatePlayerInfo(1, { name: 'Renamed', photo_path: '/new/path.png' });
         const state = manager.getState();
-        const seated1 = state.tables.flatMap(t => t.seats).find(s => s.player?.id === 1)?.player;
+        const seated1 = state.tables.flatMap((t) => t.seats).find((s) => s.player?.id === 1)?.player;
         expect(seated1?.name).toBe('Renamed');
         expect(seated1?.photo_path).toBe('/new/path.png');
 
         manager.updatePlayerInfo(2, { name: 'Busted Renamed' });
-        expect(manager.getState().bustedPlayers.find(p => p.id === 2)?.name).toBe('Busted Renamed');
+        expect(manager.getState().bustedPlayers.find((p) => p.id === 2)?.name).toBe('Busted Renamed');
 
         // Untouched players keep their values.
-        expect(state.unassignedPlayers.find(p => p.id === 3)?.name).toBe('Player 3');
+        expect(state.unassignedPlayers.find((p) => p.id === 3)?.name).toBe('Player 3');
     });
 });
 
@@ -719,9 +757,14 @@ describe('state persistence round-trip', () => {
             restored.switchTournament(1);
             expect(restored.getState().playersRemaining).toBe(4);
 
-            restored.finalize(restored.getStandings().filter(r => r.isSurvivor).map(r => r.playerId));
+            restored.finalize(
+                restored
+                    .getStandings()
+                    .filter((r) => r.isSurvivor)
+                    .map((r) => r.playerId),
+            );
             const [, rows] = vi.mocked(finalizeTournament).mock.calls.at(-1)!;
-            expect(rows.find(r => r.player_id === 2)!.playtime_sec).toBe(30);
+            expect(rows.find((r) => r.player_id === 2)!.playtime_sec).toBe(30);
         } finally {
             vi.useRealTimers();
         }
@@ -820,7 +863,9 @@ describe('level controls', () => {
                 makePlayers(4),
                 9,
                 'Test Tournament',
-                true, true, false,
+                true,
+                true,
+                false,
                 10000,
                 [],
                 { entryFee: 50, currency: 'EUR', structureId: 1, structureName: 'Turbo' },
@@ -879,15 +924,18 @@ describe('round-5 hardening', () => {
     });
 
     it('rejects a null/non-object saved state without half-hydrating the singleton', () => {
-        vi.mocked(getTournamentById).mockImplementationOnce(() => ({
-            id: 99,
-            name: 'Corrupt',
-            status: 'running',
-            state: 'null',
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        } as any));
+        vi.mocked(getTournamentById).mockImplementationOnce(
+            () =>
+                ({
+                    id: 99,
+                    name: 'Corrupt',
+                    status: 'running',
+                    state: 'null',
+                    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                }) as any,
+        );
         const manager = newManager();
-        vi.spyOn(console, 'error').mockImplementationOnce(() => { });
+        vi.spyOn(console, 'error').mockImplementationOnce(() => {});
         expect(() => manager.switchTournament(99)).toThrow('cannot be read');
 
         const state = manager.getState();
@@ -900,13 +948,16 @@ describe('round-5 hardening', () => {
         vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
         try {
             vi.setSystemTime(0);
-            vi.mocked(getTournamentById).mockImplementationOnce(() => ({
-                id: 5,
-                name: 'Empty',
-                status: 'running',
-                state: JSON.stringify({ levels: [] }),
-                // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            } as any));
+            vi.mocked(getTournamentById).mockImplementationOnce(
+                () =>
+                    ({
+                        id: 5,
+                        name: 'Empty',
+                        status: 'running',
+                        state: JSON.stringify({ levels: [] }),
+                        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                    }) as any,
+            );
             const manager = newManager();
             manager.switchTournament(5);
             manager.startTimer();
@@ -921,14 +972,17 @@ describe('round-5 hardening', () => {
     });
 
     it('falls back to the Tournaments row entry_fee when the snapshot predates it', () => {
-        vi.mocked(getTournamentById).mockImplementationOnce(() => ({
-            id: 6,
-            name: 'Legacy',
-            status: 'running',
-            entry_fee: 75,
-            state: JSON.stringify({ levels: [{ smallBlind: 1, bigBlind: 2, duration: 60 }] }),
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        } as any));
+        vi.mocked(getTournamentById).mockImplementationOnce(
+            () =>
+                ({
+                    id: 6,
+                    name: 'Legacy',
+                    status: 'running',
+                    entry_fee: 75,
+                    state: JSON.stringify({ levels: [{ smallBlind: 1, bigBlind: 2, duration: 60 }] }),
+                    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                }) as any,
+        );
         const manager = newManager();
         manager.switchTournament(6);
         expect(manager.getState().entryFee).toBe(75);
@@ -942,7 +996,9 @@ describe('round-5 hardening', () => {
             makePlayers(4),
             1_000_000,
             'Test Tournament',
-            false, false, false,
+            false,
+            false,
+            false,
             10000,
             [],
             { entryFee: 0, currency: 'EUR', structureId: 1, structureName: 'S' },
@@ -966,7 +1022,7 @@ describe('round-5 hardening', () => {
 
         const state = manager.getState();
         const everyPlayer: Player[] = [
-            ...state.tables.flatMap(t => t.seats.map(s => s.player)),
+            ...state.tables.flatMap((t) => t.seats.map((s) => s.player)),
             ...state.unassignedPlayers,
             ...state.bustedPlayers,
         ].filter((p): p is Player => p !== null);
@@ -979,19 +1035,22 @@ describe('round-5 hardening', () => {
 
 describe('round-6 hardening', () => {
     it('coerces wrong-typed snapshot containers instead of wedging the engine', () => {
-        vi.mocked(getTournamentById).mockImplementationOnce(() => ({
-            id: 11,
-            name: 'Corrupt',
-            status: 'running',
-            state: JSON.stringify({
-                levels: [{ smallBlind: 100, bigBlind: 200, duration: 900 }],
-                tables: {},              // was accepted by `state.tables || []`
-                unassignedPlayers: 'nope',
-                bustedPlayers: 3,
-                prizes: {},
-            }),
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        } as any));
+        vi.mocked(getTournamentById).mockImplementationOnce(
+            () =>
+                ({
+                    id: 11,
+                    name: 'Corrupt',
+                    status: 'running',
+                    state: JSON.stringify({
+                        levels: [{ smallBlind: 100, bigBlind: 200, duration: 900 }],
+                        tables: {}, // was accepted by `state.tables || []`
+                        unassignedPlayers: 'nope',
+                        bustedPlayers: 3,
+                        prizes: {},
+                    }),
+                    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                }) as any,
+        );
         const manager = newManager();
         manager.switchTournament(11);
 
@@ -1042,7 +1101,9 @@ describe('round-6 hardening', () => {
             makePlayers(4),
             9,
             'Break Test',
-            true, false, false,
+            true,
+            false,
+            false,
             10000,
             [],
             { entryFee: 0, currency: 'EUR', structureId: 1, structureName: 'S' },
@@ -1098,28 +1159,40 @@ describe('rules the operator relies on', () => {
         const send = vi.fn();
         const closeHandlers: (() => void)[] = [];
         const window = {
-            on: (event: string, handler: () => void) => { if (event === 'closed') closeHandlers.push(handler); },
+            on: (event: string, handler: () => void) => {
+                if (event === 'closed') closeHandlers.push(handler);
+            },
             isDestroyed: () => false,
             webContents: { send },
         } as unknown as BrowserWindow;
-        const received = (channel: string) => send.mock.calls.filter(c => c[0] === channel).map(c => c[1]);
-        return { window, received, close: () => closeHandlers.forEach(h => h()) };
+        const received = (channel: string) => send.mock.calls.filter((c) => c[0] === channel).map((c) => c[1]);
+        return { window, received, close: () => closeHandlers.forEach((h) => h()) };
     }
 
     function start(players: number, options: SetupOptions = {}) {
         const main = recordingWindow();
         const manager = newManager();
         manager.setPrimaryWindow(main.window);
-        manager.initialize(main.window, LEVELS, makePlayers(players), options.playersPerTable ?? 9, 'Rules',
-            options.autoBalance ?? false, options.autoMerge ?? false, options.shuffleFinalTable ?? false, 10000,
-            options.prizes ?? [], { entryFee: 50, currency: 'EUR', structureId: 1, structureName: 'S' });
+        manager.initialize(
+            main.window,
+            LEVELS,
+            makePlayers(players),
+            options.playersPerTable ?? 9,
+            'Rules',
+            options.autoBalance ?? false,
+            options.autoMerge ?? false,
+            options.shuffleFinalTable ?? false,
+            10000,
+            options.prizes ?? [],
+            { entryFee: 50, currency: 'EUR', structureId: 1, structureName: 'S' },
+        );
         manager.randomizeSeating();
         return { manager, main };
     }
 
     const savedState = () => JSON.parse(JSON.stringify(vi.mocked(updateTournamentState).mock.calls.at(-1)![1]));
     const seatedAt = (manager: TournamentManager, table: number) =>
-        manager.getState().tables[table].seats.flatMap(s => s.player ? [s.player.id!] : []);
+        manager.getState().tables[table].seats.flatMap((s) => (s.player ? [s.player.id!] : []));
 
     beforeEach(() => {
         vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'], now: START });
@@ -1135,7 +1208,7 @@ describe('rules the operator relies on', () => {
         vi.advanceTimersByTime(20_000);
         manager.bustPlayer(1);
         vi.advanceTimersByTime(30_000);
-        const playtime = Object.fromEntries(manager.getStandings().map(r => [r.playerId, r.playtimeSec]));
+        const playtime = Object.fromEntries(manager.getStandings().map((r) => [r.playerId, r.playtimeSec]));
         expect(playtime).toEqual({ 1: 20, 2: 50, 3: 50 });
     });
 
@@ -1179,7 +1252,12 @@ describe('rules the operator relies on', () => {
             manager.pauseForSleep();
             vi.setSystemTime(Date.now() + HOUR);
             vi.advanceTimersByTime(5_000);
-            expect(manager.getState()).toMatchObject({ isPaused: true, elapsedTime: 20, timeLeftInLevel: 40, currentLevelIndex: 0 });
+            expect(manager.getState()).toMatchObject({
+                isPaused: true,
+                elapsedTime: 20,
+                timeLeftInLevel: 40,
+                currentLevelIndex: 0,
+            });
         });
 
         it.each(['only learns about it after waking up', 'is never told'])('pauses even if the app %s', (how) => {
@@ -1189,7 +1267,12 @@ describe('rules the operator relies on', () => {
             vi.setSystemTime(Date.now() + HOUR);
             if (how === 'is never told') vi.advanceTimersByTime(250);
             else manager.pauseForSleep();
-            expect(manager.getState()).toMatchObject({ isPaused: true, elapsedTime: 20, timeLeftInLevel: 40, currentLevelIndex: 0 });
+            expect(manager.getState()).toMatchObject({
+                isPaused: true,
+                elapsedTime: 20,
+                timeLeftInLevel: 40,
+                currentLevelIndex: 0,
+            });
             expect(main.received('sound-cue')).toEqual([]);
         });
     });
@@ -1198,8 +1281,12 @@ describe('rules the operator relies on', () => {
         vi.useRealTimers();
         vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date', 'performance'], now: START });
         const manager = new TournamentManager(); // the clock the app really uses
-        manager.initialize(fakeWindow(), LEVELS, makePlayers(3), 9, 'Clock', false, false, false, 1000, [],
-            { entryFee: 0, currency: 'EUR', structureId: 1, structureName: 'S' });
+        manager.initialize(fakeWindow(), LEVELS, makePlayers(3), 9, 'Clock', false, false, false, 1000, [], {
+            entryFee: 0,
+            currency: 'EUR',
+            structureId: 1,
+            structureName: 'S',
+        });
         manager.randomizeSeating();
         manager.startTimer();
         vi.advanceTimersByTime(10_000);
@@ -1222,26 +1309,45 @@ describe('rules the operator relies on', () => {
     });
 
     it('brings prizes, waiting players, chips and options back after a restart', () => {
-        const prizes = [{ place: 1, amount: 300 }, { place: 3, amount: 50 }];
+        const prizes = [
+            { place: 1, amount: 300 },
+            { place: 3, amount: 50 },
+        ];
         const { manager } = start(6, { prizes, playersPerTable: 3, shuffleFinalTable: true });
         manager.updatePlayerInfo(1, { nickname: 'Ace', photo_path: '/photos/1.jpg' });
         manager.bustPlayer(1);
         manager.unbustPlayer(1);
-        expect(manager.getState().unassignedPlayers.map(p => p.id)).toEqual([1]);
+        expect(manager.getState().unassignedPlayers.map((p) => p.id)).toEqual([1]);
 
-        vi.mocked(getRunningTournament).mockReturnValueOnce({ id: 1, name: 'Rules', status: 'running', state: JSON.stringify(savedState()) });
+        vi.mocked(getRunningTournament).mockReturnValueOnce({
+            id: 1,
+            name: 'Rules',
+            status: 'running',
+            state: JSON.stringify(savedState()),
+        });
         const restored = newManager();
         restored.load();
         expect(restored.getState()).toMatchObject({
-            prizes, startingChips: 10000, autoBalance: false, autoMerge: false, shuffleFinalTable: true, entryFee: 50, currency: 'EUR',
+            prizes,
+            startingChips: 10000,
+            autoBalance: false,
+            autoMerge: false,
+            shuffleFinalTable: true,
+            entryFee: 50,
+            currency: 'EUR',
             unassignedPlayers: [{ id: 1, nickname: 'Ace', photo_path: '/photos/1.jpg' }],
         });
-        expect(restored.getStandings().map(r => r.prize)).toEqual([300, 0, 50, 0, 0, 0]);
+        expect(restored.getStandings().map((r) => r.prize)).toEqual([300, 0, 50, 0, 0, 0]);
     });
 
     describe('correcting a mistake', () => {
-        const prizes = [{ place: 1, amount: 500 }, { place: 2, amount: 300 }, { place: 3, amount: 200 }];
-        const seating = (manager: TournamentManager) => manager.getState().tables.map(t => t.seats.map(s => s.player?.id ?? null));
+        const prizes = [
+            { place: 1, amount: 500 },
+            { place: 2, amount: 300 },
+            { place: 3, amount: 200 },
+        ];
+        const seating = (manager: TournamentManager) =>
+            manager.getState().tables.map((t) => t.seats.map((s) => s.player?.id ?? null));
 
         it('gives a player un-busted by mistake their own place, prize and playtime back', () => {
             const { manager } = start(7, { prizes });
@@ -1264,11 +1370,18 @@ describe('rules the operator relies on', () => {
             for (const id of [5, 4, 3]) manager.bustPlayer(id);
             const before = manager.getStandings();
             manager.unbustPlayer(5);
-            vi.mocked(getRunningTournament).mockReturnValueOnce({ id: 1, name: 'Rules', status: 'running', state: JSON.stringify(savedState()) });
+            vi.mocked(getRunningTournament).mockReturnValueOnce({
+                id: 1,
+                name: 'Rules',
+                status: 'running',
+                state: JSON.stringify(savedState()),
+            });
             const restored = newManager();
             restored.load();
             restored.bustPlayer(5);
-            expect(restored.getStandings().map(r => [r.place, r.playerId])).toEqual(before.map(r => [r.place, r.playerId]));
+            expect(restored.getStandings().map((r) => [r.place, r.playerId])).toEqual(
+                before.map((r) => [r.place, r.playerId]),
+            );
         });
 
         it('treats a player who was seated again as newly eliminated', () => {
@@ -1277,11 +1390,21 @@ describe('rules the operator relies on', () => {
             manager.unbustPlayer(5);
             manager.randomizeSeating();
             manager.bustPlayer(5);
-            expect(manager.getStandings().filter(r => !r.isSurvivor).map(r => r.playerId)).toEqual([5, 4]);
+            expect(
+                manager
+                    .getStandings()
+                    .filter((r) => !r.isSurvivor)
+                    .map((r) => r.playerId),
+            ).toEqual([5, 4]);
         });
 
         it('moves nobody when a player is un-busted into a full room by mistake', () => {
-            const { manager, main } = start(10, { playersPerTable: 9, autoMerge: true, autoBalance: true, shuffleFinalTable: true });
+            const { manager, main } = start(10, {
+                playersPerTable: 9,
+                autoMerge: true,
+                autoBalance: true,
+                shuffleFinalTable: true,
+            });
             manager.bustPlayer(1); // nine left: final table
             const before = seating(manager);
             const moves = main.received('seat-moves-notification').length;
@@ -1300,16 +1423,21 @@ describe('rules the operator relies on', () => {
         });
 
         it('does not redraw the final table when the wrong player was busted', () => {
-            const { manager, main } = start(10, { playersPerTable: 9, autoMerge: true, autoBalance: true, shuffleFinalTable: true });
+            const { manager, main } = start(10, {
+                playersPerTable: 9,
+                autoMerge: true,
+                autoBalance: true,
+                shuffleFinalTable: true,
+            });
             manager.bustPlayer(1); // a mistake: it was player 2
             const before = seating(manager);
             const moves = main.received('seat-moves-notification').length;
 
             manager.unbustPlayer(1);
             manager.bustPlayer(2);
-            expect(seating(manager)).toEqual(before.map(table => table.map(id => id === 2 ? null : id)));
+            expect(seating(manager)).toEqual(before.map((table) => table.map((id) => (id === 2 ? null : id))));
             manager.randomizeSeating();
-            expect(seating(manager)).toEqual(before.map(table => table.map(id => id === 2 ? 1 : id)));
+            expect(seating(manager)).toEqual(before.map((table) => table.map((id) => (id === 2 ? 1 : id))));
             expect(main.received('seat-moves-notification')).toHaveLength(moves + 1); // only player 1 sits down
         });
 
@@ -1325,7 +1453,13 @@ describe('rules the operator relies on', () => {
             for (const id of [5, 4, 3]) manager.bustPlayer(id); // 4 and 3 were busted in the wrong order
             manager.finalize([2, 1], [4, 3]); // 5 is left out and keeps last place
             const [, rows] = vi.mocked(finalizeTournament).mock.calls.at(-1)!;
-            expect(rows.map(r => [r.place, r.player_id, r.prize])).toEqual([[1, 2, 500], [2, 1, 300], [3, 4, 200], [4, 3, 0], [5, 5, 0]]);
+            expect(rows.map((r) => [r.place, r.player_id, r.prize])).toEqual([
+                [1, 2, 500],
+                [2, 1, 300],
+                [3, 4, 200],
+                [4, 3, 0],
+                [5, 5, 0],
+            ]);
         });
 
         it('reads eliminations saved by versions without an elimination number', () => {
@@ -1333,29 +1467,59 @@ describe('rules the operator relies on', () => {
             for (const id of [5, 4]) manager.bustPlayer(id);
             const { bustNumber, ...old } = savedState();
             expect(bustNumber).toEqual({ 5: 1, 4: 2 });
-            vi.mocked(getRunningTournament).mockReturnValueOnce({ id: 1, name: 'Rules', status: 'running', state: JSON.stringify(old) });
+            vi.mocked(getRunningTournament).mockReturnValueOnce({
+                id: 1,
+                name: 'Rules',
+                status: 'running',
+                state: JSON.stringify(old),
+            });
             const restored = newManager();
             restored.load();
             restored.bustPlayer(3);
-            expect(restored.getStandings().filter(r => !r.isSurvivor).map(r => r.playerId)).toEqual([3, 4, 5]);
+            expect(
+                restored
+                    .getStandings()
+                    .filter((r) => !r.isSurvivor)
+                    .map((r) => r.playerId),
+            ).toEqual([3, 4, 5]);
         });
     });
 
     it('seats players at the number of tables the operator asked for, also after a restart', () => {
         const create = (players: number, playersPerTable: number, tableCount?: number) => {
             const manager = newManager();
-            manager.initialize(fakeWindow(), LEVELS, makePlayers(players), playersPerTable, 'Tables', true, true, false, 10000, [],
-                { entryFee: 0, currency: 'EUR', structureId: 1, structureName: 'S' }, tableCount);
+            manager.initialize(
+                fakeWindow(),
+                LEVELS,
+                makePlayers(players),
+                playersPerTable,
+                'Tables',
+                true,
+                true,
+                false,
+                10000,
+                [],
+                { entryFee: 0, currency: 'EUR', structureId: 1, structureName: 'S' },
+                tableCount,
+            );
             return manager;
         };
-        const seated = (manager: TournamentManager) => { manager.randomizeSeating(); return tableCounts(manager); };
+        const seated = (manager: TournamentManager) => {
+            manager.randomizeSeating();
+            return tableCounts(manager);
+        };
         expect(seated(create(10, 9, 4))).toEqual([3, 3, 2, 2]);
         expect(seated(create(10, 9))).toEqual([5, 5]);
         expect(seated(create(10, 4, 1))).toEqual([4, 3, 3]); // too few: everyone still gets a seat
         expect(seated(create(3, 9, 8))).toEqual([1, 1, 1]); // never an empty table
 
         create(10, 9, 4);
-        vi.mocked(getRunningTournament).mockReturnValueOnce({ id: 1, name: 'Tables', status: 'running', state: JSON.stringify(savedState()) });
+        vi.mocked(getRunningTournament).mockReturnValueOnce({
+            id: 1,
+            name: 'Tables',
+            status: 'running',
+            state: JSON.stringify(savedState()),
+        });
         const restored = newManager();
         restored.load();
         expect(seated(restored)).toEqual([3, 3, 2, 2]);
@@ -1394,7 +1558,7 @@ describe('rules the operator relies on', () => {
             manager.bustPlayer(from[i++]);
         }
         const last = main.received('seat-moves-notification').at(-1) as { reason: string }[];
-        expect(new Set(last.map(m => m.reason))).toEqual(new Set([feature]));
+        expect(new Set(last.map((m) => m.reason))).toEqual(new Set([feature]));
     });
 
     it('plays each sound cue once, in the control window only', () => {
@@ -1404,7 +1568,13 @@ describe('rules the operator relies on', () => {
         manager.startTimer();
         manager.bustPlayer(1);
         vi.advanceTimersByTime(125_000);
-        expect(main.received('sound-cue')).toEqual(['eliminate', 'level-warning', 'break-start', 'level-warning', 'level-start']);
+        expect(main.received('sound-cue')).toEqual([
+            'eliminate',
+            'level-warning',
+            'break-start',
+            'level-warning',
+            'level-start',
+        ]);
         expect(projector.received('sound-cue')).toEqual([]);
         expect(projector.received('timer-update').length).toBeGreaterThan(100);
     });
@@ -1426,7 +1596,11 @@ describe('rules the operator relies on', () => {
     });
 
     it('leaves nothing of a finished tournament behind', () => {
-        const { manager } = start(6, { prizes: [{ place: 1, amount: 300 }], playersPerTable: 3, shuffleFinalTable: true });
+        const { manager } = start(6, {
+            prizes: [{ place: 1, amount: 300 }],
+            playersPerTable: 3,
+            shuffleFinalTable: true,
+        });
         manager.startTimer();
         vi.advanceTimersByTime(70_000);
         manager.bustPlayer(1);
@@ -1450,19 +1624,31 @@ describe('rules the operator relies on', () => {
         vi.setSystemTime(START + 7_000); // no tick ran, so only a final save can record this
         vi.mocked(updateTournamentState).mockClear();
         vi.mocked(createTournament).mockReturnValueOnce({ lastInsertRowid: 2, changes: 1 });
-        manager.initialize(main.window, LEVELS, makePlayers(2), 9, 'Second', true, true, false, 5000, [],
-            { entryFee: 0, currency: 'EUR', structureId: 1, structureName: 'S' });
+        manager.initialize(main.window, LEVELS, makePlayers(2), 9, 'Second', true, true, false, 5000, [], {
+            entryFee: 0,
+            currency: 'EUR',
+            structureId: 1,
+            structureName: 'S',
+        });
 
-        const toFirst = vi.mocked(updateTournamentState).mock.calls.filter(c => c[0] === 1);
+        const toFirst = vi.mocked(updateTournamentState).mock.calls.filter((c) => c[0] === 1);
         expect(toFirst.at(-1)![1]).toMatchObject({ elapsedTime: 7, isPaused: true, totalEntries: 3 });
-        expect(manager.getState()).toMatchObject({ id: 2, name: 'Second', isPaused: true, elapsedTime: 0, totalEntries: 2 });
+        expect(manager.getState()).toMatchObject({
+            id: 2,
+            name: 'Second',
+            isPaused: true,
+            elapsedTime: 0,
+            totalEntries: 2,
+        });
         expect(vi.getTimerCount()).toBe(0);
     });
 
     it('keeps the tournament when its results cannot be stored', () => {
         const { manager } = start(3);
         manager.bustPlayer(1);
-        vi.mocked(finalizeTournament).mockImplementationOnce(() => { throw new Error('disk full'); });
+        vi.mocked(finalizeTournament).mockImplementationOnce(() => {
+            throw new Error('disk full');
+        });
         expect(() => manager.finalize([3, 2])).toThrow('disk full');
         expect(manager.getState()).toMatchObject({ isActive: true, playersRemaining: 2 });
         expect(manager.finalize([3, 2])).toBe(1); // a retry works
@@ -1470,10 +1656,14 @@ describe('rules the operator relies on', () => {
 
     describe('when saving fails', () => {
         const failSaves = () => {
-            vi.spyOn(console, 'error').mockImplementation(() => { });
-            vi.mocked(updateTournamentState).mockImplementation(() => { throw new Error('disk full'); });
+            vi.spyOn(console, 'error').mockImplementation(() => {});
+            vi.mocked(updateTournamentState).mockImplementation(() => {
+                throw new Error('disk full');
+            });
         };
-        afterEach(() => { vi.mocked(updateTournamentState).mockReset(); });
+        afterEach(() => {
+            vi.mocked(updateTournamentState).mockReset();
+        });
 
         it('keeps playing, warns the operator, and stops warning once saving works', () => {
             const { manager, main } = start(4);
@@ -1493,8 +1683,14 @@ describe('rules the operator relies on', () => {
             manager.bustPlayer(1);
             vi.mocked(getTournamentById).mockReturnValueOnce(other);
             expect(() => manager.switchTournament(2)).toThrow('could not be saved');
-            expect(() => manager.initialize(main.window, LEVELS, makePlayers(2), 9, 'New', true, true, false, 5000, [],
-                { entryFee: 0, currency: 'EUR', structureId: 1, structureName: 'S' })).toThrow('could not be saved');
+            expect(() =>
+                manager.initialize(main.window, LEVELS, makePlayers(2), 9, 'New', true, true, false, 5000, [], {
+                    entryFee: 0,
+                    currency: 'EUR',
+                    structureId: 1,
+                    structureName: 'S',
+                }),
+            ).toThrow('could not be saved');
             expect(createTournament).not.toHaveBeenCalled();
             expect(manager.getState()).toMatchObject({ id: 1, name: 'Rules', playersRemaining: 3, saveFailed: true });
         });
@@ -1504,17 +1700,27 @@ describe('rules the operator relies on', () => {
         const { manager, main } = start(4);
         manager.bustPlayer(1);
         const before = manager.getState();
-        vi.mocked(createTournament).mockImplementationOnce(() => { throw new Error('disk full'); });
-        expect(() => manager.initialize(main.window, LEVELS, makePlayers(2), 9, 'New', true, true, false, 5000, [],
-            { entryFee: 0, currency: 'EUR', structureId: 1, structureName: 'S' })).toThrow('disk full');
+        vi.mocked(createTournament).mockImplementationOnce(() => {
+            throw new Error('disk full');
+        });
+        expect(() =>
+            manager.initialize(main.window, LEVELS, makePlayers(2), 9, 'New', true, true, false, 5000, [], {
+                entryFee: 0,
+                currency: 'EUR',
+                structureId: 1,
+                structureName: 'S',
+            }),
+        ).toThrow('disk full');
         expect(manager.getState()).toEqual(before);
     });
 
     it('stops the clock when a tick fails instead of failing four times a second', () => {
         const { manager, main } = start(3);
-        const logged = vi.spyOn(console, 'error').mockImplementation(() => { });
+        const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
         manager.startTimer();
-        vi.mocked(main.window.webContents.send).mockImplementationOnce(() => { throw new Error('window gone'); });
+        vi.mocked(main.window.webContents.send).mockImplementationOnce(() => {
+            throw new Error('window gone');
+        });
         vi.advanceTimersByTime(5_000);
         expect(manager.getState().isPaused).toBe(true);
         expect(logged).toHaveBeenCalledTimes(1);

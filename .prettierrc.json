@@ -1,0 +1,9 @@
+{
+  "tabWidth": 4,
+  "singleQuote": true,
+  "printWidth": 120,
+  "overrides": [
+    { "files": ["*.json", "*.json5", "*.yml"], "options": { "tabWidth": 2 } },
+    { "files": ["*.json5"], "options": { "quoteProps": "preserve", "singleQuote": false } }
+  ]
+}
