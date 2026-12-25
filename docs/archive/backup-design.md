@@ -3,8 +3,8 @@
 **Status:** Implemented (v1, replace-only import)
 **Date:** 2026-07-24
 
-> This is the plan the feature was built from, kept for its reasoning. The code and the
-> "Backup export/import" section of [CLAUDE.md](../CLAUDE.md) describe how it works now.
+> **Archived.** The plan the backup feature was built from. How it works now is described in
+> [ARCHITECTURE.md](../ARCHITECTURE.md#backups), and why in [DECISIONS.md](../DECISIONS.md).
 
 ## 1. Problem & goal
 

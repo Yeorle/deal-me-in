@@ -4,9 +4,9 @@ Deal me in is an Electron desktop app for running live poker tournaments: a blin
 timer, table seating with automatic balancing/merging, player and structure management,
 prize pools, per-player results history, and a full-screen projector display.
 
-This document describes how the system is put together. [ISSUES.md](./ISSUES.md) is
-the log of past audits, not a current list of defects. For contributor conventions and
-gotchas, see [CLAUDE.md](../CLAUDE.md).
+This document describes how the system is put together. Why it is built this way is in
+[DECISIONS.md](./DECISIONS.md), and the rules that are easy to break are in
+[CLAUDE.md](../CLAUDE.md).
 
 ## Contents
 
@@ -22,7 +22,9 @@ gotchas, see [CLAUDE.md](../CLAUDE.md).
 7. [Tournament lifecycle](#tournament-lifecycle)
 8. [Settings and i18n](#settings-and-i18n)
 9. [Media and assets](#media-and-assets)
-10. [Build and packaging](#build-and-packaging)
+10. [Backups](#backups)
+11. [Build and packaging](#build-and-packaging)
+12. [Tests](#tests)
 
 ---
 
@@ -38,16 +40,6 @@ gotchas, see [CLAUDE.md](../CLAUDE.md).
 | Styling | Tailwind CSS 3 (semantic tokens: `surface`, `ink`, `accent`, `line`, …) |
 | Packaging | electron-builder → DMG / NSIS / AppImage |
 
-Unit tests run with **Vitest** (`npm run test`): `tests/tournament.test.ts` covers the
-tournament engine (seating, bust/unbust, merge/balance/final-table, standings,
-finalize) with `electron` and `electron/db` mocked, `tests/backup.test.ts`
-covers the backup path/JSON layer, and `tests/db.test.ts` runs the database layer and
-a full backup round trip against real SQLite in a temporary folder. `vitest.config.ts` is deliberately
-standalone so the electron Vite plugins are not loaded during tests. CI (GitHub
-Actions, `.github/workflows/ci.yml`) runs lint, typecheck, the
-Vitest suite and a Vite build, then packages the app on Linux, Windows and macOS and
-plays a short tournament in each package (`tests/smoke/app.smoke.ts`).
-
 ## Repository layout
 
 ```
@@ -61,17 +53,21 @@ electron/            Main process (Node context)
   backup.ts          Full-data backup export/import (.dmibak zip, path rewriting)
   media.ts           Player photo and projector image files, media:// protocol
   display.ts         Which screen the projector opens on
+  texts.ts           Menus, dialogs and errors in both languages
 src/                 Renderer (React SPA, no Node access)
   App.tsx            HashRouter routes + sidebar shell
-  components/        One file per page/panel/modal (see inventory below)
-  i18n/              SettingsContext, translations (en/fr), accent palettes
-  utils/             format.ts, place.ts, media.ts, SoundCuePlayer.tsx
+  components/        The pages, by topic (see below)
+  ui/                The parts every page is made of
+  hooks/             Loading data, running actions, the live tournament
+  i18n/              Settings, translations (en/fr), accent colours
+  utils/             Formatting and other small helpers
   window.d.ts        Declares window.api
 shared/              Used by both processes (no Node, Electron or browser)
   types.ts           Common types
   ipc.ts             The contract between the processes
 public/              Static assets served at / (default avatar, icons)
-docs/                This documentation
+docs/                This documentation; archive/ is history
+tests/               Unit tests, and the smoke test that plays in the real app
 .claude/skills/      Repo-local checklists (add-ipc-channel, edit-tournament-state, …)
 ```
 
@@ -208,9 +204,9 @@ standalone.
 | `/history` | `TournamentHistory` | Archived tournaments list (winner, prize pool, entrants) |
 | `/history/:id` | `TournamentResultsView` | Full rankings of one archived tournament |
 | `/structure` | `StructureList` | Structure cards; opens the editor window |
-| `/structure-editor` | `StructureEditor` | Separate window; drag-to-reorder blind level editor |
+| `/structure-editor` | `StructureEditor` | Separate window; edits one structure, asks before it discards changes |
 | `/projector` | `ProjectorView` | Separate fullscreen window; room display themed by the projector settings |
-| `/settings` | `Settings` | Language / accent color / currency |
+| `/settings` | `Settings` | Language / accent color / currency / backup |
 | `/projector-designer` | `ProjectorDesigner` | Theme editor for the projector (background, text color, logo, shadow/outline) with live preview |
 
 Where things are:
@@ -278,8 +274,8 @@ TournamentCreator ──createTournament──►   initialize()
   rows written       │
           └────┬─────┘
                ▼
-        archiveTournament()  →  status='archived', end_date set
-        close()              →  no tournament loaded, all windows told
+        status='archived', end_date set (with the results, in one transaction)
+        close()  →  no tournament loaded, all windows told
 ```
 
 Details worth knowing:
@@ -320,10 +316,65 @@ sandbox).
 Sound cues are bundled mp3s in `src/assets/sounds/`, played only in the primary window
 (see the timer engine section).
 
+## Backups
+
+`backup.ts` writes everything to one `.dmibak` file, a zip archive:
+
+```
+manifest.json     format name and version, app version, date, number of rows
+data.json         all five tables, with their ids
+photos/           player photos
+projector/        projector background and logo
+```
+
+The database has full paths to images in three places: `Players.photo_path`, the players inside
+`Tournaments.state`, and `backgroundImage` and `logoPath` in the `projectorTheme` setting. In a
+backup they are relative to the archive; an import turns them into paths on this computer and
+drops any other path.
+
+**Export** includes deleted players, because results refer to them. It writes to a temporary
+file, reads that back with the same checks an import does, and only then gives it its name. A
+backup that is reported as saved can be restored.
+
+**Import** replaces everything. The order protects the data:
+
+1. The handler (`ipc/backup.ts`) pauses the clock, so nothing is saved over the imported rows.
+2. The whole archive is checked. Until here nothing has been written.
+3. The current data is saved to `backups/pre-import-….dmibak`.
+4. All rows are replaced in one transaction.
+5. The images are written, last, so an import that fails cannot overwrite existing photos. If
+   some cannot be written, the new data is already in place: `MediaExtractionError` leads to the
+   same steps as a success, after a dialog that says what is missing.
+6. `tournamentManager.reloadFromDb()` drops the tournament in memory without saving it, loads
+   the imported one, and every window reloads.
+
+`validateDump()` repairs what is harmless, such as a reference to a structure that was deleted,
+or a running tournament that cannot be read. A backup of a real database must never be refused.
+Backups from older versions of the app always import; a newer format version is refused.
+
 ## Build and packaging
 
 - `npm run dev` — Vite dev server + Electron with HMR for both processes.
-- `npm run build` — type-check → `vite build` (renderer to `dist/`, main/preload to `dist-electron/` via `vite-plugin-electron`) → `electron-builder` (config in `electron-builder.json5`; artifacts under `release/<version>/`, git-ignored).
+- `npm run build` — type-check → `vite build` (renderer to `dist/`, main/preload to `dist-electron/` via `vite-plugin-electron`) → `electron-builder` (config in `electron-builder.json5`; artifacts under `release/<version>/`, git-ignored). Releases are built on GitHub: see [RELEASING.md](./RELEASING.md).
+- The packaged page gets a strict content security policy, added by `injectCsp` in `vite.config.ts`. Development runs without it, because hot reload needs inline scripts.
 - `npm run lint` — ESLint over the repo with `--max-warnings 0`.
 - **`better-sqlite3` is a native module**: it is declared `external` in the main-process build options (`rolldownOptions` in `vite.config.ts`; if that setting stops working, the build still succeeds but the app cannot start, which only the smoke test notices) and loaded from `node_modules` at runtime. Since version 13 it ships ready-made Node-API binaries that work in both Node and Electron, so nothing is compiled on install or when packaging (`npmRebuild` is off), and the tests can use real SQLite. Do not try to bundle it.
 - Each part is type-checked on its own (`npm run typecheck`): `electron/` without browser globals, `src/` without Node, `shared/` without either, plus `tests/` and the configuration files in the root. All extend `tsconfig.base.json`.
+
+## Tests
+
+| Tests | What they cover |
+| --- | --- |
+| `tests/tournament.test.ts` | the engine, with Electron and the database replaced |
+| `tests/tournament.random.test.ts` | random tournaments, checked against the rules that must always hold |
+| `tests/db.test.ts` | the database and a full backup round trip, with real SQLite in a temporary folder |
+| `tests/backup.test.ts` | reading, checking and rewriting backups |
+| `tests/ipc.test.ts`, `tests/texts.test.ts` | the handlers, and the texts of the main process |
+| `tests/forms.test.ts`, `tests/utils.test.ts` | the rules of the forms, amounts, translations, colours |
+| `tests/docs.test.ts` | links and file names in the documentation |
+| `tests/smoke/app.smoke.ts` | the real app through its real interface |
+
+The unit tests run in plain Node with `vitest.config.ts`, which is separate from `vite.config.ts`
+so that the Electron plugins do not start. On GitHub, `.github/workflows/ci.yml` runs
+`npm run check`, then packages the app on Linux, Windows and macOS and runs the smoke test
+against each package.

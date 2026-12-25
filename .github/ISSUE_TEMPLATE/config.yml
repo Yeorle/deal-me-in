@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Troubleshooting
+    url: https://github.com/Yeorle/deal-me-in/blob/main/docs/TROUBLESHOOTING.md
+    about: The app does not start, the projector is on the wrong screen, or you need a backup.

@@ -1,0 +1,38 @@
+name: Something does not work
+description: Report a problem with the app
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      description: If you can, list the steps that lead to it. Screenshots help.
+    validations:
+      required: true
+  - type: textarea
+    id: situation
+    attributes:
+      label: The tournament at that moment
+      description: >
+        If it happened during a tournament: how many tables and players, who had just gone out
+        or moved, and which automatic options were on.
+  - type: input
+    id: version
+    attributes:
+      label: Version of the app
+      description: At the bottom of the menu on the left.
+      placeholder: v1.1.0
+    validations:
+      required: true
+  - type: dropdown
+    id: system
+    attributes:
+      label: Computer
+      options: [Windows, macOS (Apple Silicon), macOS (Intel), Linux]
+    validations:
+      required: true
+  - type: markdown
+    attributes:
+      value: >
+        Please do not attach a backup or the database: they contain the names, email addresses
+        and photos of your players.

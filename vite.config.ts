@@ -18,6 +18,8 @@ const CSP = [
     "connect-src 'self'",
 ].join('; ');
 
+const LICENSES = { fileName: 'licenses.md' };
+
 function injectCsp(): Plugin {
     return {
         name: 'inject-csp',
@@ -38,6 +40,8 @@ export default defineConfig({
     define: {
         __APP_VERSION__: JSON.stringify(pkg.version),
     },
+    // The licenses of the libraries that end up in the app.
+    build: { license: LICENSES },
     plugins: [
         react(),
         injectCsp(),
@@ -46,6 +50,7 @@ export default defineConfig({
                 entry: 'electron/main.ts',
                 vite: {
                     build: {
+                        license: LICENSES,
                         // Native module: it must stay in node_modules. If this is ignored, the
                         // build succeeds but the app does not start.
                         rolldownOptions: {
