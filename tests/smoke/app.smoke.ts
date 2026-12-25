@@ -19,12 +19,14 @@ let dataDir: string;
 let app: ElectronApplication | undefined;
 const problems: string[] = [];
 
-// Without a display, windows can start too small to click in.
-const resize = (urlPart: string) => app!.evaluate(({ BrowserWindow }, part) => {
-    const window = BrowserWindow.getAllWindows().find(w => w.webContents.getURL().includes(part))!;
-    window.setFullScreen(false);
-    window.setContentSize(1280, 900);
-}, urlPart);
+// Without a display, windows can start too small to click in. A new window has no
+// address until its page starts loading, so wait for it.
+const resize = (urlPart: string) => expect.poll(() => app!.evaluate(({ BrowserWindow }, part) => {
+    const window = BrowserWindow.getAllWindows().find(w => w.webContents.getURL().includes(part));
+    window?.setFullScreen(false);
+    window?.setContentSize(1280, 900);
+    return !!window;
+}, urlPart), { timeout: 10_000 }).toBe(true);
 
 async function launch(): Promise<Page> {
     const args = process.env.SMOKE_APP ? [] : [root];
