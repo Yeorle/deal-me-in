@@ -43,6 +43,11 @@ function createTournament(state: object = {}, meta = META): number {
     return Number(db.createTournament('Friday Night', state, meta).lastInsertRowid);
 }
 
+function photoPath(name: string) {
+    fs.mkdirSync(path.join(env.userData, 'photos'), { recursive: true });
+    return path.join(env.userData, 'photos', name);
+}
+
 function result(playerId: number, place: number, prize = 0, entryFee = 20) {
     return { player_id: playerId, place, playtime_sec: 600, prize, entry_fee: entryFee };
 }
@@ -168,7 +173,7 @@ describe('deletePlayer', () => {
     });
 
     it('deletes the photo file, and a deleted player cannot be edited back', () => {
-        const photo = path.join(env.userData, 'alice.jpg');
+        const photo = photoPath('alice.jpg');
         fs.writeFileSync(photo, 'x');
         const id = Number(db.addPlayer({ name: 'Alice', photo_path: photo }).lastInsertRowid);
 
@@ -179,9 +184,21 @@ describe('deletePlayer', () => {
 });
 
 describe('updatePlayer', () => {
+    it('also updates the copies in running tournaments, but not in past ones', () => {
+        const [alice, bob] = players();
+        const state = { tables: [{ seats: [{ player: { id: alice.id, name: alice.name, photo_path: '/old.jpg' } }, { player: { id: bob.id, name: bob.name } }] }], unassignedPlayers: [], bustedPlayers: [] };
+        const [running, past] = [createTournament(state), createTournament(state)];
+        db.archiveTournament(past);
+
+        db.updatePlayer({ id: alice.id, name: 'Alicia', nickname: 'Al' });
+        const seats = (id: number) => JSON.parse(tournament(id).state).tables[0].seats.map((s: { player: object }) => s.player);
+        expect(seats(running)).toEqual([{ id: alice.id, name: 'Alicia', nickname: 'Al' }, { id: bob.id, name: bob.name }]);
+        expect(seats(past)[0].name).toBe(alice.name);
+    });
+
     it('deletes the old photo only when it was replaced', () => {
-        const oldPhoto = path.join(env.userData, 'old.jpg');
-        const newPhoto = path.join(env.userData, 'new.jpg');
+        const oldPhoto = photoPath('old.jpg');
+        const newPhoto = photoPath('new.jpg');
         fs.writeFileSync(oldPhoto, 'x');
         fs.writeFileSync(newPhoto, 'x');
         const id = Number(db.addPlayer({ name: 'Alice', photo_path: oldPhoto }).lastInsertRowid);
@@ -191,6 +208,23 @@ describe('updatePlayer', () => {
         db.updatePlayer({ id, name: 'Alicia', photo_path: newPhoto });
         expect(fs.existsSync(oldPhoto)).toBe(false);
         expect(fs.existsSync(newPhoto)).toBe(true);
+    });
+});
+
+describe('photo files', () => {
+    it('are the only files ever deleted, whatever path the database holds', () => {
+        const refused = vi.spyOn(console, 'error').mockImplementation(() => { });
+        const precious = path.join(makeTempDir(), 'thesis.docx');
+        fs.writeFileSync(precious, 'x');
+        const sneaky = path.join(env.userData, 'photos', '..', 'poker_manager.db');
+        for (const target of [precious, sneaky]) {
+            const id = Number(db.addPlayer({ name: 'Mallory', photo_path: target }).lastInsertRowid);
+            db.updatePlayer({ id, name: 'Mallory', photo_path: undefined });
+            const other = Number(db.addPlayer({ name: 'Mallory', photo_path: target }).lastInsertRowid);
+            db.deletePlayer(other);
+            expect(fs.existsSync(target)).toBe(true);
+        }
+        expect(refused).toHaveBeenCalledTimes(4);
     });
 });
 
@@ -293,6 +327,35 @@ describe('backup against a real database', () => {
         expect(fs.readFileSync(photo, 'utf-8')).toBe('zoe-photo');
         const withoutPhotoPaths = (dump: typeof before) => ({ ...dump, players: dump.players.map(p => ({ ...p, photo_path: null })) });
         expect(withoutPhotoPaths(after)).toEqual(withoutPhotoPaths(before));
+    });
+
+    it('restores data in which an old version left a reference to a deleted structure', () => {
+        const id = createTournament();
+        db.getDB().prepare('DELETE FROM Structures WHERE id = 1').run(); // what v1.0.0 did
+        const archive = path.join(makeTempDir(), 'old.dmibak');
+        exportAllData(archive);
+        openFreshDatabase();
+        importAllData(archive);
+        expect(tournament(id)).toMatchObject({ structure_id: null, structure_name: 'Standard Turbo' });
+    });
+
+    it('repairs such a reference when the database is opened', () => {
+        const id = createTournament();
+        db.getDB().prepare('DELETE FROM Structures WHERE id = 1').run();
+        db.closeDB();
+        db.initDB();
+        expect(tournament(id).structure_id).toBeNull();
+    });
+
+    it('fails instead of reporting success when the file was cut short', () => {
+        fillDatabase();
+        const archive = path.join(makeTempDir(), 'full-disk.dmibak');
+        fs.writeFileSync(archive, 'the previous backup');
+        const write = fs.writeFileSync;
+        vi.spyOn(fs, 'writeFileSync').mockImplementationOnce((file, data, options) => write(file, (data as Buffer).subarray(0, 500), options));
+        expect(() => exportAllData(archive)).toThrow(/could not be saved/);
+        expect(fs.readFileSync(archive, 'utf-8')).toBe('the previous backup');
+        expect(fs.readdirSync(path.dirname(archive))).toEqual(['full-disk.dmibak']);
     });
 
     it('leaves the current data alone when the import fails part-way', () => {

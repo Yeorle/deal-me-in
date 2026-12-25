@@ -27,6 +27,9 @@ export const BACKUP_FORMAT_VERSION = 1;
 const MAX_ENTRY_UNCOMPRESSED_BYTES = 256 * 1024 * 1024;
 const MAX_TOTAL_UNCOMPRESSED_BYTES = 1024 * 1024 * 1024;
 
+// Zip compression method: no compression.
+const STORED = 0;
+
 export interface BackupManifest {
   format: string;
   formatVersion: number;
@@ -50,7 +53,7 @@ interface StateSnapshotShape {
   bustedPlayers?: EmbeddedPlayerRef[];
 }
 
-// `rewrite` returns the replacement value, or null to leave the path as-is.
+// Returns the replacement for a media path, or null to drop the reference.
 type PathRewrite = (value: string) => string | null;
 
 function rewriteStatePhotoPaths(stateJson: string | null, rewrite: PathRewrite): string | null {
@@ -61,7 +64,7 @@ function rewriteStatePhotoPaths(stateJson: string | null, rewrite: PathRewrite):
     const visit = (p: EmbeddedPlayerRef | null | undefined) => {
       if (p && typeof p.photo_path === 'string' && p.photo_path) {
         const next = rewrite(p.photo_path);
-        if (next !== null && next !== p.photo_path) {
+        if (next !== p.photo_path) {
           p.photo_path = next;
           changed = true;
         }
@@ -87,7 +90,7 @@ function rewriteProjectorThemePaths(value: string, rewrite: PathRewrite): string
       const current = theme[key];
       if (typeof current === 'string' && current) {
         const next = rewrite(current);
-        if (next !== null && next !== current) {
+        if (next !== current) {
           theme[key] = next;
           changed = true;
         }
@@ -145,8 +148,9 @@ export function relativizeDump(rows: DataDumpRows, userDataDir?: string): { dump
 
 const ARCHIVE_RELATIVE = /^(photos|projector)\/[^/\\]+$/;
 
-// Archive-relative paths → absolute paths under the destination userData.
-// Values that don't match the archive convention are left untouched.
+// Archive-relative paths → absolute paths under the destination userData. Anything
+// else is dropped: a path from another machine is useless here, and the app would
+// later delete whatever file it names when the photo is replaced.
 export function absolutizeDump(dump: DataDumpRows, userDataDir: string): DataDumpRows {
   const out = structuredClone(dump);
   const toAbs: PathRewrite = (value) => {
@@ -159,10 +163,7 @@ export function absolutizeDump(dump: DataDumpRows, userDataDir: string): DataDum
   };
 
   for (const p of out.players) {
-    if (p.photo_path) {
-      const abs = toAbs(p.photo_path);
-      if (abs !== null) p.photo_path = abs;
-    }
+    if (p.photo_path) p.photo_path = toAbs(p.photo_path);
   }
   for (const t of out.tournaments) {
     t.state = rewriteStatePhotoPaths(t.state, toAbs);
@@ -236,6 +237,15 @@ function reqId(v: unknown, table: string): number {
 
 type Raw = Record<string, unknown>;
 
+function isJsonObject(json: string | null): boolean {
+  try {
+    const value: unknown = JSON.parse(json ?? 'null');
+    return !!value && typeof value === 'object' && !Array.isArray(value);
+  } catch {
+    return false;
+  }
+}
+
 // Shape-check data.json and normalize every row: rows from older exports may
 // miss columns added later — fill them with the same defaults migrateSchema()
 // would (and never let `undefined` reach better-sqlite3, which rejects it).
@@ -263,24 +273,15 @@ export function validateDump(json: unknown): DataDumpRows {
     starting_chips: numInt(s.starting_chips, 0),
     data: strOrNull(s.data),
   }));
+  const structureIds = new Set(structures.map(s => s.id));
   const tournaments = (d.tournaments as Raw[]).map((t): TournamentExportRow => {
     const id = reqId(t.id, 'tournaments');
-    const status = str(t.status, 'running');
+    let status = str(t.status, 'running');
     const state = strOrNull(t.state);
-    // A running tournament's state drives engine hydration. A null/array/
-    // primitive payload would otherwise be accepted here and only rejected
-    // later by the engine, leaving a "running" row the app can't load.
-    if (status === 'running') {
-      let parsed: unknown;
-      try {
-        parsed = state === null ? null : JSON.parse(state);
-      } catch {
-        throw new Error(`Invalid backup: running tournament ${id} has a corrupt state snapshot.`);
-      }
-      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-        throw new Error(`Invalid backup: running tournament ${id} has an invalid state snapshot.`);
-      }
-    }
+    const structureId = numOrNull(t.structure_id);
+    // The app cannot reopen a running tournament without a readable state. Keep it as
+    // an archived one instead of refusing the whole backup because of it.
+    if (status === 'running' && !isJsonObject(state)) status = 'archived';
     return {
       id,
       name: str(t.name, ''),
@@ -290,7 +291,9 @@ export function validateDump(json: unknown): DataDumpRows {
       state,
       entry_fee: num(t.entry_fee, 0),
       currency: str(t.currency, 'EUR'),
-      structure_id: numOrNull(t.structure_id),
+      // Older versions left references to deleted structures. Nothing needs them: the
+      // levels are part of the state and the name is stored below.
+      structure_id: structureId !== null && structureIds.has(structureId) ? structureId : null,
       structure_name: strOrNull(t.structure_name),
     };
   });
@@ -355,16 +358,6 @@ export function validateReferentialIntegrity(dump: DataDumpRows): void {
     }
     seenPairs.add(pair);
   }
-
-  // Tournaments.structure_id has no FK in the schema, so a dangling
-  // value would import fine but leave the tournament un-resumable (its
-  // structure can't be re-opened). Validate it like the enforced references.
-  const structureIds = new Set(dump.structures.map(s => s.id));
-  for (const t of dump.tournaments) {
-    if (t.structure_id != null && !structureIds.has(t.structure_id)) {
-      throw new Error(`Invalid backup: tournament ${t.id} references missing structure ${t.structure_id}.`);
-    }
-  }
 }
 
 // Only flat entries directly inside photos/ or projector/ are extractable —
@@ -396,17 +389,20 @@ export function exportAllData(targetFilePath: string, userDataDir?: string): voi
     // or a transient lock still throws from readFileSync and would abort the
     // whole export (including the automatic pre-import safety backup).
     try {
-      zip.addFile(f.zipPath, fs.readFileSync(f.absPath));
+      const entry = zip.addFile(f.zipPath, fs.readFileSync(f.absPath));
+      entry.header.method = STORED; // images are compressed already
     } catch {
       // skip unreadable media
     }
   }
 
-  // Write to a temp name and rename, so a failed write (disk full, read-only
-  // target) never leaves a truncated archive behind.
+  // Write to a temp name, check the result, then rename. A full disk can cut a file
+  // short without any error, and a backup that cannot be restored is worse than an
+  // error message now.
   const tmpPath = targetFilePath + '.tmp';
   try {
-    zip.writeZip(tmpPath);
+    fs.writeFileSync(tmpPath, zip.toBuffer(), { flush: true });
+    readArchive(tmpPath);
     fs.renameSync(tmpPath, targetFilePath);
   } catch (e) {
     try {
@@ -414,8 +410,37 @@ export function exportAllData(targetFilePath: string, userDataDir?: string): voi
     } catch {
       // best-effort cleanup
     }
-    throw e;
+    throw new Error(`The backup could not be saved: ${e instanceof Error ? e.message : String(e)}`, { cause: e });
   }
+}
+
+// Opens an archive and checks everything that an import relies on, without writing
+// anything. Export runs its own result through it.
+function readArchive(filePath: string): { zip: AdmZip; dump: DataDumpRows } {
+  let zip: AdmZip;
+  try {
+    zip = new AdmZip(filePath);
+  } catch {
+    throw new Error('This file could not be read as a backup archive.');
+  }
+  // Reject an archive that would decompress to an unreasonable size BEFORE
+  // reading any entry (AdmZip loads the whole file up front and getData()
+  // inflates synchronously on the main process).
+  let totalUncompressed = 0;
+  for (const entry of zip.getEntries()) {
+    const size = entry.header.size;
+    if (size > MAX_ENTRY_UNCOMPRESSED_BYTES) {
+      throw new Error('Invalid backup: the archive contains an unexpectedly large entry.');
+    }
+    totalUncompressed += size;
+    if (totalUncompressed > MAX_TOTAL_UNCOMPRESSED_BYTES) {
+      throw new Error('Invalid backup: the archive is larger than 1 GB. Use smaller player photos.');
+    }
+  }
+  validateManifest(parseJsonEntry(zip, 'manifest.json'));
+  const dump = validateDump(parseJsonEntry(zip, 'data.json'));
+  validateReferentialIntegrity(dump);
+  return { zip, dump };
 }
 
 // Thrown when media files could not be extracted AFTER the DB swap already
@@ -457,29 +482,7 @@ function parseJsonEntry(zip: AdmZip, entryName: string): unknown {
 export function importAllData(sourceFilePath: string): { safetyBackupPath: string } {
   const userDataDir = app.getPath('userData');
 
-  let zip: AdmZip;
-  try {
-    zip = new AdmZip(sourceFilePath);
-  } catch {
-    throw new Error('This file could not be read as a backup archive.');
-  }
-  // Reject an archive that would decompress to an unreasonable size BEFORE
-  // reading any entry (AdmZip loads the whole file up front and getData()
-  // inflates synchronously on the main process).
-  let totalUncompressed = 0;
-  for (const entry of zip.getEntries()) {
-    const size = entry.header.size;
-    if (size > MAX_ENTRY_UNCOMPRESSED_BYTES) {
-      throw new Error('Invalid backup: the archive contains an unexpectedly large entry.');
-    }
-    totalUncompressed += size;
-    if (totalUncompressed > MAX_TOTAL_UNCOMPRESSED_BYTES) {
-      throw new Error('Invalid backup: the archive expands to an unreasonable size.');
-    }
-  }
-  validateManifest(parseJsonEntry(zip, 'manifest.json'));
-  const dump = validateDump(parseJsonEntry(zip, 'data.json'));
-  validateReferentialIntegrity(dump);
+  const { zip, dump } = readArchive(sourceFilePath);
 
   const backupsDir = path.join(userDataDir, 'backups');
   fs.mkdirSync(backupsDir, { recursive: true });
