@@ -1,59 +1,53 @@
-# Contributing to Deal me in
+# Contributing
 
-Thanks for your interest! Contributions of all kinds are welcome — bug reports,
-feature ideas, translations, and code.
+Problem reports, ideas, translations and code are all welcome. For anything larger than a small
+fix, please open an issue first, so we can agree on it before you spend your time.
 
-## Getting started
+## Setting up
+
+You need [Node.js](https://nodejs.org/) 22.12 or later.
 
 ```bash
 npm install
-npm run dev    # Vite dev server + Electron with hot-module reload
+npm run dev
 ```
 
-`npm run dev` is the only command needed for day-to-day development.
+The app opens with its own data folder, `deal-me-in-dev`, so it never touches the data of an
+installed copy. To work with real data, export a backup there and import it here.
 
-## Before opening a pull request
-
-Run the same checks as CI:
+## Before a pull request
 
 ```bash
 npm run format       # fixes the formatting
-npm run check        # formatting, lint, type-check, unit tests and production build
-npm run test:smoke   # plays a short tournament in the built app (run the check first)
+npm run check        # formatting, lint, types, unit tests and build: the same as on GitHub
+npm run test:smoke   # plays tournaments in the built app; run the check first
 ```
 
-CI also packages the app and runs the smoke test on Linux, Windows and macOS.
+- **Say what changes for the person who uses the app**, and what you tested. If they will notice
+  it, add a line to [CHANGELOG.md](./CHANGELOG.md).
+- **Add a test when you change a rule.** The engine (`electron/tournament/`) decides places and
+  money, so a mistake there is the expensive kind.
+- **Write texts in both languages.** If you do not speak one of them, say so in the pull request.
+- Commit messages and pull request titles start with `feat:`, `fix:`, `docs:`, `refactor:`,
+  `test:` or `chore:`.
 
-If you change the tournament engine (`electron/tournament/`), please add or
-extend a test in `tests/` — that file decides real tournaments' results and
-money, so regressions there are the expensive kind.
+GitHub also packages the app for Linux, Windows and macOS and plays a tournament in each.
 
-## Finding your way around
+## Finding your way
 
-- [README](./README.md) — feature overview and build instructions.
-- [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) — how the system fits together
-  (process model, IPC bridge, persistence, seating algorithms).
-- [CLAUDE.md](./CLAUDE.md) — a dense contributor's map of conventions and
-  gotchas (structure duration units, prize-place gaps,
-  …). Written for AI coding assistants but just as useful for humans.
+| To | Read |
+| --- | --- |
+| understand how the app works | [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) |
+| know why it is built that way | [docs/DECISIONS.md](./docs/DECISIONS.md) |
+| know the rules that are easy to break | [CLAUDE.md](./CLAUDE.md), written for AI assistants and just as useful for people |
+| follow a checklist for a common change | [.claude/skills/](./.claude/skills) |
+| make a release | [docs/RELEASING.md](./docs/RELEASING.md) |
 
-Two rules worth knowing before your first change:
+Two things to know before your first change:
 
-- **Tournament state lives in the main process.** The renderer never holds the
-  source of truth — it calls IPC methods and re-renders from `onTournamentState`
-  broadcasts.
-- **The two processes are separate** — `electron/` has no browser globals and `src/` no
-  Node access. Types both of them use live in `shared/types.ts`; neither may import from
-  the other.
+- **The main process owns the tournament.** The pages show what it sends and ask it to do things.
+  They never keep a copy.
+- **`electron/` and `src/` share no code** except through `shared/`: one has no browser, the other
+  no Node.
 
-## Reporting bugs
-
-Please include your OS, the app version (bottom of the sidebar), and steps to
-reproduce. If the bug involves a live tournament, describe the table/player
-situation (number of tables, seats per table, who busted) — most engine bugs
-depend on it.
-
-## License
-
-By contributing you agree that your contributions are licensed under the
-[MIT License](./LICENSE).
+By contributing you agree that your work is under the [MIT License](./LICENSE).
