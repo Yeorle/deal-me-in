@@ -14,14 +14,11 @@ npm run dev    # Vite dev server + Electron with hot-module reload
 
 ## Before opening a pull request
 
-All five checks must pass (CI runs them on every push/PR):
+Run these checks (CI runs the first one):
 
 ```bash
-npm run lint                    # ESLint over the repo, zero-warning policy
-npx tsc --noEmit                # type-check the renderer and main process
-npx tsc -p tsconfig.node.json --noEmit   # type-check the Vite configs
-npx vite build                  # the production bundle must build
-npm run test                    # Vitest unit tests (engine + backup logic)
+npm run check        # lint, type-check, unit tests and production build
+npm run test:smoke   # plays a short tournament in the built app (run the check first)
 ```
 
 If you change the tournament engine (`electron/tournament.ts`), please add or

@@ -103,13 +103,9 @@ Node.js 22.12 or later is required.
 ## Quality checks
 
 ```bash
-npm run lint       # ESLint over the repo (zero-warning policy)
-npx tsc --noEmit   # type-check without emitting
-npm run test       # Vitest unit tests (tournament engine + backup logic)
+npm run check        # lint, type-check, unit tests and production build
+npm run test:smoke   # plays a short tournament in the built app (run the check first)
 ```
-
-CI additionally type-checks the Vite configs (`npx tsc -p tsconfig.node.json --noEmit`)
-and runs `npx vite build`.
 
 ## Building a release
 

@@ -1,0 +1,117 @@
+import { test, expect, beforeAll, afterAll } from 'vitest';
+import { _electron, type ElectronApplication, type Page } from 'playwright-core';
+import { createRequire } from 'node:module';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import type { TournamentState } from '../../src/types';
+
+// Plays a short tournament in the real app, through the real interface. It covers
+// what the unit tests cannot see: startup, the preload bridge, IPC, SQLite and the
+// production bundle.
+//
+// By default it runs the build in dist-electron/. Set SMOKE_APP to the executable
+// of a packaged build to test that instead, as CI does.
+
+const root = path.resolve(import.meta.dirname, '../..');
+let dataDir: string;
+let app: ElectronApplication | undefined;
+const problems: string[] = [];
+
+async function launch(): Promise<Page> {
+    const args = process.env.SMOKE_APP ? [] : [root];
+    if (process.platform === 'linux') {
+        args.push('--no-sandbox'); // needs a setuid helper that CI does not have
+        if (!process.env.DISPLAY && !process.env.WAYLAND_DISPLAY) args.push('--ozone-platform=headless');
+    }
+    const env = { ...process.env, DEAL_ME_IN_DATA_DIR: dataDir } as Record<string, string>;
+    delete env.ELECTRON_RUN_AS_NODE;
+    app = await _electron.launch({
+        executablePath: process.env.SMOKE_APP ?? createRequire(import.meta.url)('electron') as string,
+        args,
+        env,
+    });
+    const page = await app.firstWindow();
+    page.setDefaultTimeout(10_000);
+    page.on('pageerror', e => problems.push(`page error: ${e.message}`));
+    page.on('console', m => { if (m.type() === 'error') problems.push(`console error: ${m.text()}`); });
+    // Without a display the window can start too small to click in.
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1280, 900));
+    await page.getByRole('heading', { name: 'Control Panel' }).waitFor();
+    return page;
+}
+
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+const state = (page: Page) => page.evaluate(() => window.api.getTournamentState());
+
+const seating = (s: TournamentState) => s.tables.map(t => t.seats.map(seat => seat.player?.id ?? null));
+
+async function bustFirstSeatedPlayer(page: Page) {
+    await button(page, 'Bust').first().click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Bust' }).click();
+}
+
+beforeAll(() => {
+    dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dmi-smoke-'));
+});
+
+afterAll(async () => {
+    await app?.close();
+    fs.rmSync(dataDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+});
+
+test('a tournament can be created, played, resumed after a crash and saved', async () => {
+    let page = await launch();
+
+    // Create: all 10 demo players are preselected.
+    await button(page, 'New Tournament').click();
+    await page.getByPlaceholder('e.g. Friday Night Poker').fill('Smoke Night');
+    const numbers = page.locator('input[type=number]'); // tables, seats, fee, first prize
+    await numbers.nth(0).fill('2');
+    await numbers.nth(1).fill('5'); // full tables, so one bust moves nobody
+    await numbers.nth(2).fill('20');
+    await numbers.nth(3).fill('200');
+    await button(page, 'Create Tournament').click();
+
+    // Seat everyone and start the clock.
+    await button(page, 'Randomize').click();
+    await button(page, 'OK').click();
+    await button(page, 'PLAY').click();
+    await expect.poll(async () => (await state(page)).elapsedTime, { timeout: 10_000 }).toBeGreaterThanOrEqual(2);
+
+    await bustFirstSeatedPlayer(page);
+    await expect.poll(async () => (await state(page)).playersRemaining).toBe(9);
+    const beforeCrash = await state(page);
+
+    // The app dies without warning. Nothing already done may be lost.
+    const exited = new Promise(resolve => app!.process().once('exit', resolve));
+    app!.process().kill('SIGKILL');
+    await exited;
+    page = await launch();
+    await button(page, 'PLAY').waitFor();
+    const afterCrash = await state(page);
+    expect(afterCrash).toMatchObject({ name: 'Smoke Night', playersRemaining: 9, isPaused: true });
+    expect(seating(afterCrash)).toEqual(seating(beforeCrash));
+    expect(afterCrash.bustedPlayers.map(p => p.id)).toEqual(beforeCrash.bustedPlayers.map(p => p.id));
+
+    // The projector opens in its own window.
+    const [projector] = await Promise.all([app!.waitForEvent('window'), button(page, 'PROJECTOR').click()]);
+    await projector.getByText('Smoke Night').waitFor();
+
+    // Save the results and read them back from the history.
+    await button(page, 'TERMINATE').click();
+    await button(page, 'Save Results & Archive').click();
+    await page.getByText('No tournament currently running.').waitFor();
+    await page.getByRole('link', { name: 'History' }).click();
+    await page.getByText('Smoke Night').click();
+    await page.getByText('RANKINGS', { exact: false }).waitFor();
+
+    const [saved] = await page.evaluate(() => window.api.getArchivedTournaments());
+    expect(saved).toMatchObject({ name: 'Smoke Night', player_count: 10, prize_pool: 200, entry_fee: 20 });
+    const results = await page.evaluate(id => window.api.getTournamentResults(id), saved.id);
+    expect(results!.results.map(r => r.place)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    expect(results!.results[0].prize).toBe(200);
+    expect(results!.results[9].player_id).toBe(beforeCrash.bustedPlayers[0].id);
+
+    expect(problems).toEqual([]);
+});

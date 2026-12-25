@@ -28,9 +28,12 @@ export const RENDERER_DIST = path.join(process.env.APP_ROOT, 'dist')
 process.env.VITE_PUBLIC = VITE_DEV_SERVER_URL ? path.join(process.env.APP_ROOT, 'public') : RENDERER_DIST
 
 // Development gets its own data folder, so `npm run dev` can never open, migrate
-// or overwrite the installed app's database. This must run before anything reads
-// userData, including the lock below, which is held per data folder.
-if (!app.isPackaged) {
+// or overwrite the installed app's database. DEAL_ME_IN_DATA_DIR picks any other
+// folder; the smoke test uses it to start from nothing. This must run before
+// anything reads userData, including the lock below, which is held per data folder.
+if (process.env.DEAL_ME_IN_DATA_DIR) {
+  app.setPath('userData', path.resolve(process.env.DEAL_ME_IN_DATA_DIR))
+} else if (!app.isPackaged) {
   app.setPath('userData', path.join(app.getPath('appData'), `${app.getName()}-dev`))
 }
 

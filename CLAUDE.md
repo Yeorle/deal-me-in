@@ -5,6 +5,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Commands
 
 - `npm run dev` — Vite dev server + Electron with HMR (the only command for local development).
+- `npm run check` — everything CI runs: lint, type-check, unit tests, `vite build`. Run it before every commit.
+- `npm run test:smoke` — launches the built app (`npx vite build` first) and plays a short tournament through the UI, including a forced kill and restart (`tests/smoke/app.smoke.ts`, Playwright + Vitest). Run it after touching `main.ts`, `preload.ts`, IPC, packaging or dependencies: a misspelled channel or a missing native module passes every other check. `SMOKE_APP=<executable>` tests a packaged build instead.
 - `npm run build` — `tsc` typecheck → `tsc -p tsconfig.node.json --noEmit` (covers the Vite configs) → `vite build` → `electron-builder` packaging (DMG/NSIS/AppImage configured in `electron-builder.json5`).
 - `npm run lint` — ESLint over the repo (`eslint . --ext ts,tsx` — also covers `tests/` and the Vite configs) with `--max-warnings 0`.
 - `npm run test` — Vitest unit tests (`tests/`, configured by `vitest.config.ts` — deliberately standalone so the electron Vite plugins don't load). Covers the tournament engine (`tests/tournament.test.ts`) and the backup path/JSON layer (`tests/backup.test.ts`), both with `electron` and `electron/db` mocked, and the database layer (`tests/db.test.ts`) against real SQLite in a temporary folder. Everything runs under plain Node.
@@ -53,7 +55,7 @@ How the engine knows each player's place and playtime:
 
 ### Database
 
-`electron/db.ts` opens `better-sqlite3` at `app.getPath('userData')/poker_manager.db` (`main.ts` points `userData` at a separate `deal-me-in-dev` folder when the app is not packaged, and allows only one running copy per folder) in WAL mode (with `foreign_keys = ON`) and creates: `Players`, `Structures`, `Tournaments`, `TournamentResults`, `Settings`. On first run it seeds 10 default players and 2 default structures. **`better-sqlite3` is a native module and is marked `external` in `vite.config.ts`** — do not try to bundle it.
+`electron/db.ts` opens `better-sqlite3` at `app.getPath('userData')/poker_manager.db` (`main.ts` points `userData` at a separate `deal-me-in-dev` folder when the app is not packaged, or at `DEAL_ME_IN_DATA_DIR` if set, and allows only one running copy per folder) in WAL mode (with `foreign_keys = ON`) and creates: `Players`, `Structures`, `Tournaments`, `TournamentResults`, `Settings`. On first run it seeds 10 default players and 2 default structures. **`better-sqlite3` is a native module and is marked `external` in `vite.config.ts`** — do not try to bundle it.
 
 `migrateSchema()` runs on every startup and is the only migration mechanism for *table columns* — it adds missing columns (`Players.is_deleted`, `Tournaments.entry_fee/currency/structure_id/structure_name`) idempotently via `PRAGMA table_info`. Add new columns there too; SQLite can't change a column's constraints in place, so don't rely on the `CREATE TABLE` body for existing DBs. (The `state` JSON column is *not* migrated this way — see `/edit-tournament-state`.)
 
