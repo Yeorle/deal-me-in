@@ -6,7 +6,6 @@ import Avatar from '../../ui/Avatar';
 import Button from '../../ui/Button';
 import ConfirmationModal from '../../ui/ConfirmationModal';
 import Earnings from '../../ui/Earnings';
-import ErrorBanner from '../../ui/ErrorBanner';
 import Modal from '../../ui/Modal';
 import Table from '../../ui/Table';
 import { formatDuration } from '../../utils/format';
@@ -42,6 +41,7 @@ const FinalizeStandingsModal: React.FC<{ onClose: () => void }> = ({ onClose }) 
     // Without the standings nothing can be saved: nobody would have confirmed the order.
     const [standings, setStandings] = useState<Standings | null>(null);
     const [loadFailed, setLoadFailed] = useState(false);
+    const [isReordered, setIsReordered] = useState(false);
     const [isSaving, setIsSaving] = useState(false);
     const [isConfirmingSkip, setIsConfirmingSkip] = useState(false);
 
@@ -69,6 +69,11 @@ const FinalizeStandingsModal: React.FC<{ onClose: () => void }> = ({ onClose }) 
         };
     }, []);
 
+    const reorder = (next: Standings) => {
+        setStandings(next);
+        setIsReordered(true);
+    };
+
     const archive = async (action: () => Promise<unknown>) => {
         setIsSaving(true);
         const isArchived = await run(action);
@@ -90,7 +95,8 @@ const FinalizeStandingsModal: React.FC<{ onClose: () => void }> = ({ onClose }) 
                 title={t('finalize.title')}
                 subtitle={t('finalize.subtitle')}
                 size="lg"
-                onClose={isSaving ? undefined : onClose}
+                onEscape={isSaving || isReordered ? undefined : onClose}
+                error={loadFailed ? t('finalize.loadFailed') : error}
                 footer={
                     <>
                         <Button
@@ -114,7 +120,6 @@ const FinalizeStandingsModal: React.FC<{ onClose: () => void }> = ({ onClose }) 
                     </>
                 }
             >
-                <ErrorBanner message={loadFailed ? t('finalize.loadFailed') : error} />
                 {!standings && !loadFailed && <p className="text-sm text-ink-muted">{t('common.loading')}</p>}
                 {standings && (
                     <div className="space-y-6">
@@ -125,7 +130,7 @@ const FinalizeStandingsModal: React.FC<{ onClose: () => void }> = ({ onClose }) 
                             firstPlace={1}
                             state={standings.state}
                             disabled={isSaving}
-                            onReorder={(survivors) => setStandings({ ...standings, survivors })}
+                            onReorder={(survivors) => reorder({ ...standings, survivors })}
                         />
                         <StandingsTable
                             title={t('finalize.eliminated')}
@@ -134,7 +139,7 @@ const FinalizeStandingsModal: React.FC<{ onClose: () => void }> = ({ onClose }) 
                             firstPlace={standings.survivors.length + 1}
                             state={standings.state}
                             disabled={isSaving}
-                            onReorder={(eliminated) => setStandings({ ...standings, eliminated })}
+                            onReorder={(eliminated) => reorder({ ...standings, eliminated })}
                         />
                     </div>
                 )}

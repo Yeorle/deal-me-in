@@ -2,7 +2,6 @@ import React from 'react';
 import type { Table } from '../../../shared/types';
 import { useSettings } from '../../i18n/useSettings';
 import Button from '../../ui/Button';
-import ErrorBanner from '../../ui/ErrorBanner';
 import Modal from '../../ui/Modal';
 
 interface SeatPickerProps {
@@ -20,10 +19,10 @@ const SeatPicker: React.FC<SeatPickerProps> = ({ playerName, tables, error, onCl
     return (
         <Modal
             title={t('manage.seatTitle', { name: playerName })}
-            onClose={onClose}
+            onEscape={onClose}
+            error={error}
             footer={<Button onClick={onClose}>{t('common.cancel')}</Button>}
         >
-            <ErrorBanner message={error} />
             <div className="space-y-4">
                 {tables.map((table) => {
                     const free = table.seats.filter((seat) => !seat.player);

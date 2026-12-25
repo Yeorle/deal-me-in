@@ -424,6 +424,118 @@ test('menus, dialogs and errors follow the language, and a backup can be restore
     await page.getByText('Le fichier choisi dépasse 50 Mo.').waitFor();
 });
 
+test('a form shows errors in view, and Escape does not throw away what was entered', async () => {
+    const page = await launch();
+    await app!.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(900, 600));
+    await button(page, 'New Tournament').click();
+    const name = page.getByPlaceholder('e.g. Friday Night Poker');
+    await name.fill('Kept');
+    for (let i = 0; i < 3; i++) await page.keyboard.press('Escape');
+    expect(await name.inputValue()).toBe('Kept');
+
+    // Creating fails while the form is scrolled to its end.
+    const db = new Database(path.join(dataDir, 'poker_manager.db'));
+    db.exec("CREATE TRIGGER broken BEFORE INSERT ON Tournaments BEGIN SELECT RAISE(ABORT, 'disk full'); END");
+    await page.getByText('The Poker Brat').scrollIntoViewIfNeeded();
+    await button(page, 'Create Tournament').click();
+    const error = page.getByText('The tournament could not be created.', { exact: false });
+    await error.waitFor();
+    const isInView = await error.evaluate((e) => {
+        const box = e.getBoundingClientRect();
+        return e.contains(document.elementFromPoint(box.x + 5, box.y + box.height / 2));
+    });
+    expect(isInView).toBe(true);
+    db.exec('DROP TRIGGER broken');
+    db.close();
+    await button(page, 'Create Tournament').click();
+
+    // The order of the players still in is kept as well, and the clock waits.
+    await button(page, 'Randomize').click();
+    await button(page, 'OK').click();
+    await button(page, 'PLAY').click();
+    await button(page, 'TERMINATE').click();
+    const finalize = page.getByRole('dialog', { name: 'Finalize Standings' });
+    await finalize
+        .getByRole('button', { name: /^Move down:/ })
+        .first()
+        .click();
+    for (let i = 0; i < 3; i++) await page.keyboard.press('Escape');
+    await page.waitForTimeout(300);
+    expect(await finalize.isVisible()).toBe(true);
+    expect((await state(page)).isPaused).toBe(true);
+    await button(page, 'Cancel').click();
+    await expect.poll(async () => (await state(page)).isPaused).toBe(false);
+});
+
+test('a structure that cannot be read does not block the editor window', async () => {
+    const page = await launch();
+    const db = new Database(path.join(dataDir, 'poker_manager.db'));
+    db.exec("UPDATE Structures SET data = '{oops' WHERE name = 'Standard Turbo'");
+    db.close();
+    await page.getByRole('link', { name: 'Structure' }).click();
+    const edit = button(page, 'Edit');
+    const [editor] = await Promise.all([app!.waitForEvent('window'), edit.first().click()]);
+    await resize('structure-editor');
+    editor.setDefaultTimeout(10_000);
+    await editor.getByText('This could not be loaded.').waitFor();
+    await edit.nth(1).click();
+    await expect.poll(() => editor.getByPlaceholder('e.g. Weekly Turbo').inputValue()).toBe('Deep Stack');
+});
+
+test('long amounts fit on the projector', async () => {
+    const page = await launch();
+    await page.evaluate(async () => {
+        await window.api.setSetting('currency', 'CHF');
+        await window.api.setSetting('language', 'fr');
+        await window.api.createTournament({
+            name: 'Long amounts',
+            structureId: 1,
+            playerIds: (await window.api.getPlayers()).map((p) => p.id),
+            tableCount: 2,
+            maxPlayersPerTable: 9,
+            autoBalance: true,
+            autoMerge: true,
+            shuffleFinalTable: true,
+            entryFee: 0,
+            prizes: [
+                { place: 1, amount: 1234567.5 },
+                { place: 2, amount: 6250.5 },
+                { place: 3, amount: 88 },
+            ],
+        });
+        await window.api.openProjector();
+    });
+    const projector =
+        app!.windows().find((w) => w.url().includes('#/projector')) ?? (await app!.waitForEvent('window'));
+    await resize('#/projector');
+    for (const [width, height] of [
+        [1280, 720],
+        [1024, 768],
+        [1080, 1920],
+        [1920, 600],
+    ]) {
+        await app!.evaluate(
+            ({ BrowserWindow }, [w, h]) =>
+                BrowserWindow.getAllWindows()
+                    .find((x) => x.webContents.getURL().includes('#/projector'))
+                    ?.setContentSize(w, h),
+            [width, height],
+        );
+        await projector.waitForTimeout(200);
+        const cutOff = await projector.getByText(/CHF$/).evaluateAll((amounts) =>
+            amounts
+                .filter((amount) => {
+                    const column = amount.closest('aside')!.getBoundingClientRect();
+                    const box = amount.getBoundingClientRect();
+                    return box.right > column.right || box.left < column.left;
+                })
+                .map((amount) => amount.textContent),
+        );
+        expect(await projector.getByText(/CHF$/).count()).toBe(3);
+        expect(cutOff, `${width}x${height}`).toEqual([]);
+    }
+});
+
 test('the structure editor never loses or overwrites work', async () => {
     const page = await launch();
     const names = () => page.evaluate(async () => (await window.api.getStructures()).map((s) => s.name));
