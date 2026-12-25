@@ -78,7 +78,7 @@ On the Control Panel tournament card:
 
 > If auto-balance or auto-merge moves players, the clock pauses and a **Seat Movements** popup shows exactly who moved, from where, to where, and why. Resume with **Play** when the room is ready.
 
-> If the app shows a red message that **changes are not being saved**, keep it open and free up some disk space. The tournament goes on, and the message disappears as soon as saving works again.
+> If the app shows a red message that **changes are not being saved**, keep it open and free up some disk space. The tournament goes on, and the message disappears with the next action that can be saved.
 
 ### Busting and un-busting players
 
@@ -161,7 +161,7 @@ Changes apply immediately to every open window.
 ### Backing up your data
 
 - **Export all data** saves a single `.dmibak` file containing all players, tournaments, structures, results, settings and photos.
-- **Import backup** restores a backup file. Everything currently in the app is replaced; a safety backup of the pre-import data is saved first, to the `backups` folder inside the app's data folder. If some photos could not be restored, the app says which ones:
+- **Import backup** restores a backup file. Everything currently in the app is replaced; a safety backup of the pre-import data is saved first, to the `backups` folder inside the app's data folder. If some photos could not be restored, the app says which ones. The data folder is:
   - Linux: `~/.config/deal-me-in/`
   - macOS: `~/Library/Application Support/deal-me-in/`
   - Windows: `%APPDATA%\deal-me-in\`

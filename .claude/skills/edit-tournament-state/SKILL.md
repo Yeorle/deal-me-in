@@ -19,7 +19,11 @@ The tournament is one object, `Tournament` in `electron/tournament/state.ts`. Th
 
 `readSnapshot()` runs on rows saved by any earlier version and on imported backups. Check the type of the value and fall back to a default. Do not write `state.foo ?? fallback`: that lets a value of the wrong type through, which has hung the app before.
 
-If the value contains player data, store only what `toPlayer()` keeps, and make sure `removePlayer()` in `electron/db/saved-state.ts` removes it when the player is deleted.
+If the value contains player data, store only what `toPlayer()` keeps, and update every function that has to find players in a saved state:
+
+- `statePlayers()` in `electron/db/saved-state.ts`: renames, removing email addresses, and whether someone is in a running tournament.
+- `removePlayer()` in the same file: deleting a player.
+- `rewriteStatePhotoPaths()` in `electron/backup.ts`: otherwise a backup keeps the path of the photo on this computer.
 
 A database *column* is a different thing: see `/change-db-schema`.
 

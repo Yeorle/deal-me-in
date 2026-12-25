@@ -23,20 +23,22 @@ The first start after the update converts your data. A copy from before is kept 
 
 ### Fixed
 
-- **Places and prizes.** Bringing back an eliminated player by mistake and eliminating them again gave them a better place and prize. Deleting a player from the roster during a tournament moved everyone below them up.
+- **Places and prizes.** Bringing back an eliminated player by mistake and eliminating them again gave them a better place and prize.
 - **An entry fee typed as `7,50` was read as 750** on a computer set to English.
 - **Two copies of the app** could run at once and overwrite each other's tournament. Only one can be open now.
 - **Failures are visible.** If saving, archiving or anything else fails, the app says so. If the disk is full, the tournament goes on and is saved as soon as that works again.
-- **Several tournaments.** After one ended, the others could not be reached until the app was restarted. After a restart, the app opens the one you used last.
+- **After a restart**, the app opens the tournament you used last, not the newest one.
 - **Number of tables.** The app opens as many as you ask for.
 - **Projector.** With many prizes, the lower part of the screen was cut off.
-- **Structure editor.** "Create New Structure" could overwrite the structure that was still open. The app now asks before it discards changes.
 - **Clock.** Correcting the time of the computer no longer changes the tournament clock.
-- **Backups** are checked after they are saved, and data from every earlier version can be restored.
+- **Structure editor.** The app asks before it discards changes.
+- **Statistics.** Earnings in different currencies are no longer added up.
 - **On Linux**, the app starts on systems without `libfuse2`, such as current versions of Ubuntu.
 
 ### Changed
 
+- Breaks no longer count as levels: after "Level 2" and a break comes "Level 3".
+- A player who is in a running tournament cannot be deleted.
 - macOS 13 or later is required.
 - The French texts were revised, for example "DÉMARRER" instead of "JOUER".
 

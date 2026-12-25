@@ -16,7 +16,8 @@ permissions:
 
 concurrency:
   group: release-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  # Also for a tag: when it was deleted and made again, the old code must not become a draft.
+  cancel-in-progress: true
 
 jobs:
   installer:
@@ -46,6 +47,8 @@ jobs:
             echo "::error::The tag is $GITHUB_REF_NAME, but package.json says $version"
             exit 1
           fi
+          # Now, not after building everything: the changelog must have notes for this version.
+          node .github/release-notes.mjs "$version" > /dev/null
       - run: npm ci
       - run: npx vite build
       - run: npx electron-builder --publish never
@@ -107,5 +110,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           node .github/release-notes.mjs "${GITHUB_REF_NAME#v}" > notes.md
+          # Replace the draft of an earlier attempt, but never touch a published release.
+          is_draft=$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft 2>/dev/null || echo none)
+          if [ "$is_draft" = false ]; then
+            echo "::error::$GITHUB_REF_NAME has already been published"
+            exit 1
+          fi
+          if [ "$is_draft" = true ]; then gh release delete "$GITHUB_REF_NAME" --yes; fi
           find installers -type f -print0 | xargs -0 gh release create "$GITHUB_REF_NAME" \
             --draft --verify-tag --title "Deal me in ${GITHUB_REF_NAME#v}" --notes-file notes.md
