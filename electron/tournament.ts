@@ -109,6 +109,11 @@ export function shuffle<T>(items: T[], rng: () => number = Math.random): T[] {
 }
 
 const DEFAULT_PLAYERS_PER_TABLE = 9;
+
+// The clock ticks four times a second. A silence this long means the computer slept
+// without telling us, not that the app was busy.
+const SLEEP_GAP_MS = 60_000;
+
 // Seat count comes from the renderer/IPC and from imported snapshots. Cap it
 // so a typo (1000000000) can't allocate that many Seat objects and hang the
 // main process mid-event.
@@ -157,8 +162,10 @@ export class TournamentManager {
     private bustElapsed: Record<number, number> = {};
     private bustNumber: Record<number, number> = {};
 
-    // Wall-clock anchor for the currently running segment. Null while paused.
-    private segmentStartMs: number | null = null;   // Date.now() when the segment started
+    // Anchor for the currently running segment, on the clock passed to the
+    // constructor. Null while paused.
+    private segmentStartMs: number | null = null;    // when the segment started
+    private lastTickMs: number = 0;                  // when tick() last ran
     private timeLeftAtSegmentStart: number = 0;      // timeLeftInLevel at that moment
     private elapsedAtSegmentStart: number = 0;       // elapsedTime at that moment
 
@@ -168,7 +175,9 @@ export class TournamentManager {
     // See TournamentState.
     private saveFailed: boolean = false;
 
-    constructor() { }
+    // `now` returns milliseconds that only move forward. Date.now() would not do: when
+    // the system clock is corrected, the tournament would jump with it.
+    constructor(private readonly now: () => number = () => performance.now()) { }
 
     public initialize(mainWindow: BrowserWindow, levels: Level[], players: Player[], playersPerTable: number, name: string, autoBalance: boolean, autoMerge: boolean, shuffleFinalTable: boolean, startingChips: number, prizes: Prize[], meta: TournamentMeta, tableCount: number = 0) {
         // If another tournament is already loaded in the singleton, persist its
@@ -467,7 +476,8 @@ export class TournamentManager {
     }
 
     private anchorTimer() {
-        this.segmentStartMs = Date.now();
+        this.segmentStartMs = this.now();
+        this.lastTickMs = this.segmentStartMs;
         this.timeLeftAtSegmentStart = this.timeLeftInLevel;
         this.elapsedAtSegmentStart = this.elapsedTime;
     }
@@ -478,12 +488,14 @@ export class TournamentManager {
     // busted player's playtime relative to the survivors'.
     private syncElapsed() {
         if (this.segmentStartMs === null) return;
-        const elapsedSegment = Math.floor((Date.now() - this.segmentStartMs) / 1000);
+        const elapsedSegment = Math.floor((this.now() - this.segmentStartMs) / 1000);
         this.elapsedTime = this.elapsedAtSegmentStart + elapsedSegment;
     }
 
     public startTimer() {
         if (!this.isPaused) return;
+        // Nobody may miss hands because they are still waiting for a seat.
+        if (this.unassignedPlayers.length > 0) return;
         // Starting the clock is meaningless without a live tournament — and
         // the first tick would otherwise immediately hit the final-level
         // branch of tick() and self-pause.
@@ -527,7 +539,14 @@ export class TournamentManager {
         }, 250);
     }
 
-    public pauseTimer() {
+    // The computer is going to sleep: nobody is playing. Depending on the system this
+    // can also arrive after waking up, so go by when the clock was last seen running.
+    public pauseForSleep() {
+        const now = this.now();
+        this.pauseTimer(now - this.lastTickMs > 2_000 ? this.lastTickMs : now);
+    }
+
+    public pauseTimer(at: number = this.now()) {
         if (this.isPaused) return;
 
         this.isPaused = true;
@@ -537,7 +556,7 @@ export class TournamentManager {
         // fraction of a second) — survivors' playtime at finalize depends on
         // this value.
         if (this.segmentStartMs !== null) {
-            const elapsedSegment = Math.floor((Date.now() - this.segmentStartMs) / 1000);
+            const elapsedSegment = Math.floor((at - this.segmentStartMs) / 1000);
             this.elapsedTime = this.elapsedAtSegmentStart + elapsedSegment;
             this.timeLeftInLevel = Math.max(0, this.timeLeftAtSegmentStart - elapsedSegment);
             this.segmentStartMs = null;
@@ -565,36 +584,36 @@ export class TournamentManager {
     private tick() {
         if (this.segmentStartMs === null) return;
 
-        const elapsedSegment = Math.floor((Date.now() - this.segmentStartMs) / 1000);
+        const now = this.now();
+        if (now - this.lastTickMs > SLEEP_GAP_MS) {
+            this.pauseForSleep();
+            return;
+        }
+        this.lastTickMs = now;
+
+        const elapsedSegment = Math.floor((now - this.segmentStartMs) / 1000);
         const prevTimeLeft = this.timeLeftInLevel;
 
         this.elapsedTime = this.elapsedAtSegmentStart + elapsedSegment;
         let newTimeLeft = this.timeLeftAtSegmentStart - elapsedSegment;
 
-        // Roll over any levels we've crossed (handles a lagged tick spanning a boundary).
+        // Roll over every level that has ended; a late tick can cross several. The
+        // new segment starts exactly when the level did, so no time is lost.
         let rolledOver = false;
-        while (newTimeLeft <= 0) {
-            if (this.currentLevelIndex < this.levels.length - 1) {
-                const overshoot = -newTimeLeft;                  // seconds past the boundary
-                this.currentLevelIndex++;
-                const dur = this.levels[this.currentLevelIndex].duration;
-                newTimeLeft = dur - overshoot;
-                this.emitSoundCue(this.levels[this.currentLevelIndex].isBreak ? 'break-start' : 'level-start');
-                rolledOver = true;
-                // Re-anchor so the next tick measures from this new level start.
-                this.segmentStartMs = Date.now() - (overshoot * 1000);
-                this.timeLeftAtSegmentStart = dur;
-                // elapsedTime already includes the overshoot (it was part of
-                // elapsedSegment), and segmentStartMs is backdated by it — so
-                // subtract here or the next tick would count those seconds twice.
-                this.elapsedAtSegmentStart = this.elapsedTime - overshoot;
-            } else {
-                newTimeLeft = 0;
-                this.timeLeftInLevel = 0;
-                this.pauseTimer();   // final level finished
-                this.broadcastState();
-                return;
-            }
+        while (newTimeLeft <= 0 && this.currentLevelIndex < this.levels.length - 1) {
+            this.segmentStartMs += this.timeLeftAtSegmentStart * 1000;
+            this.elapsedAtSegmentStart += this.timeLeftAtSegmentStart;
+            this.currentLevelIndex++;
+            this.timeLeftAtSegmentStart = this.levels[this.currentLevelIndex].duration;
+            newTimeLeft += this.timeLeftAtSegmentStart;
+            rolledOver = true;
+        }
+        if (newTimeLeft <= 0) {
+            this.pauseTimer();   // final level finished
+            return;
+        }
+        if (rolledOver) {
+            this.emitSoundCue(this.levels[this.currentLevelIndex].isBreak ? 'break-start' : 'level-start');
         }
 
         // Warning cue: fire when we CROSS the 5s mark (a lagged tick may skip exactly 5).
@@ -616,7 +635,7 @@ export class TournamentManager {
         // NaN would poison timeLeftInLevel (Math.max/min propagate it) and the
         // saved snapshot until the next level change.
         if (!Number.isFinite(seconds)) return;
-        this.timeLeftInLevel = Math.max(0, Math.min(seconds, cur.duration));
+        this.timeLeftInLevel = Math.round(Math.max(0, Math.min(seconds, cur.duration)));
         if (!this.isPaused) {
             // Reconcile wall-clock time BEFORE re-anchoring, exactly like
             // bustPlayer(): anchorTimer() would otherwise take the stale

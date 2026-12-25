@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, protocol, net } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, Menu, powerMonitor, protocol, net } from 'electron'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import path from 'node:path'
 import fs from 'node:fs'
@@ -706,6 +706,8 @@ app.whenReady().then(() => {
   })
 
   createWindow()
+
+  powerMonitor.on('suspend', () => tournamentManager.pauseForSleep())
 
   // Try to restore active tournament
   tournamentManager.load();
