@@ -40,7 +40,7 @@ money, so regressions there are the expensive kind.
 Two rules worth knowing before your first change:
 
 - **Tournament state lives in the main process.** The renderer never holds the
-  source of truth — it calls IPC methods and re-renders from `timer-update`
+  source of truth — it calls IPC methods and re-renders from `onTournamentState`
   broadcasts.
 - **The two processes are separate** — `electron/` has no browser globals and `src/` no
   Node access. Types both of them use live in `shared/types.ts`; neither may import from

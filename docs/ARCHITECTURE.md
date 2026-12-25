@@ -16,7 +16,7 @@ gotchas, see [CLAUDE.md](../CLAUDE.md).
 4. [Main process](#main-process)
    - [The tournament engine (`tournament.ts`)](#the-tournament-engine-tournamentts)
    - [The database layer (`db/`)](#the-database-layer-db)
-   - [The IPC surface (`main.ts` + `preload.ts`)](#the-ipc-surface-maints--preloadts)
+   - [The bridge between the processes (`shared/ipc.ts`)](#the-bridge-between-the-processes-sharedipcts)
 5. [Renderer](#renderer)
 6. [Data model](#data-model)
 7. [Tournament lifecycle](#tournament-lifecycle)
@@ -52,20 +52,24 @@ plays a short tournament in each package (`tests/smoke/app.smoke.ts`).
 
 ```
 electron/            Main process (Node context)
-  main.ts            App entry: windows, IPC handlers, media:// protocol
-  preload.ts         contextBridge: window.api + window.ipcRenderer
+  main.ts            App entry: data folder, single instance, startup and quitting
+  windows.ts         The three windows, the menu, sending events to the pages
+  ipc/               Request handlers by topic
+  preload.ts         Builds window.api from shared/ipc.ts
   tournament.ts      TournamentManager singleton — all live tournament logic
   db/                SQLite: connection, migrations, and the queries by topic
   backup.ts          Full-data backup export/import (.dmibak zip, path rewriting)
-  media.ts           Player photo and projector image files
+  media.ts           Player photo and projector image files, media:// protocol
   display.ts         Which screen the projector opens on
 src/                 Renderer (React SPA, no Node access)
   App.tsx            HashRouter routes + sidebar shell
   components/        One file per page/panel/modal (see inventory below)
   i18n/              SettingsContext, translations (en/fr), accent palettes
   utils/             format.ts, place.ts, media.ts, SoundCuePlayer.tsx
-  window.d.ts        Typings of window.api and window.ipcRenderer
-shared/              Types used by both processes (no Node, Electron or browser)
+  window.d.ts        Declares window.api
+shared/              Used by both processes (no Node, Electron or browser)
+  types.ts           Common types
+  ipc.ts             The contract between the processes
 public/              Static assets served at / (default avatar, icons)
 docs/                This documentation
 .claude/skills/      Repo-local checklists (add-ipc-channel, edit-tournament-state, …)
@@ -87,9 +91,9 @@ renderers are disposable views*.
 │                                            │ broadcastState()     │
 │              ipcMain.handle/on             ▼ after every mutation │
 └───────────────┬───────────────────── webContents.send ───────────┘
-                │ invoke/send                │ 'timer-update' (full state)
-                │                            │ 'seat-moves-notification'
-                │                            │ 'settings-update', 'sound-cue'
+                │ requests                   │ onTournamentState      
+                │                            │ onSeatMoves              
+                │                            │ onSettingsUpdate, onSoundCue  
 ┌───────────────┴────────────────────────────▼─────────────────────┐
 │  Renderer windows (same bundle, routed by URL hash)               │
 │   #/            Main control window (also plays sound cues)       │
@@ -100,7 +104,7 @@ renderers are disposable views*.
 
 Key consequences:
 
-- **Renderers never mirror tournament state.** They fetch it once on mount (`window.api.getTournamentState()`) and then re-render from each `timer-update` broadcast, which carries the *entire* `TournamentState` snapshot.
+- **Renderers never mirror tournament state.** They fetch it once on mount (`window.api.getTournamentState()`) and then re-render from each `onTournamentState` broadcast, which carries the *entire* `TournamentState` snapshot.
 - **Every mutation broadcasts and persists.** `broadcastState()` calls `save()` (write the state JSON to SQLite) and then pushes the snapshot to every registered window. `addWindow()` also sends one snapshot right away, but a new page is not listening yet, so the fetch on mount is what makes a new window render.
 - **Windows must be registered.** `tournamentManager.addWindow(win)` subscribes a window to broadcasts and auto-unsubscribes on `closed`. The main and projector windows are registered; the structure editor is intentionally not (it only edits DB rows and never shows live state).
 - **`HashRouter` is mandatory** because production loads the bundle via `file://`, where path-based routing cannot work.
@@ -152,7 +156,7 @@ so an accidental un-bust is reversible. Seat draws use the exported Fisher–Yat
 
 Every algorithm emits a `SeatMove[]` describing who moved where and why
 (`'random' | 'manual' | 'merge' | 'balance' | 'final-table'`), broadcast on
-`seat-moves-notification` and rendered by `SeatMovePopup` in the control window (which
+`onSeatMoves` and rendered by `SeatMovePopup` in the control window (which
 queues batches, since a merge can immediately trigger a balance). All three
 algorithms pause the clock before moving players.
 
@@ -174,27 +178,16 @@ counted, in any earlier shape. Changes to the `state` JSON *content* are not mig
 All query functions are thin, synchronous prepared statements. Multi-statement writes
 (`finalizeTournament`, `replaceAllData`) run inside `db.transaction()`.
 
-### The IPC surface (`main.ts` + `preload.ts`)
+### The bridge between the processes (`shared/ipc.ts`)
 
-`preload.ts` exposes two globals via `contextBridge`:
+`shared/ipc.ts` is the contract, and the reference for what exists:
 
-- **`window.api`** — the domain API. One method per channel: player/structure/settings CRUD (`db:*`), tournament actions (`tournament:*`), window opening (`window:*`), media import, and the subscription helpers `onSeatMoves` / `onSettingsUpdate` / `onSoundCue` (each returns an unsubscribe function).
-- **`window.ipcRenderer`** — a **channel-whitelisted** raw bridge: `on` accepts `timer-update` / `structures-updated`, `send` accepts `start-timer` / `pause-timer`. Anything else throws; new raw channels must be added to the whitelist in `preload.ts`.
+- **`ApiRequests`**: what the page can ask. `window.api.<name>(...)` returns a promise of the result and rejects if the handler throws.
+- **`ApiEvents`**: what the main process announces. `window.api.<name>(callback)` subscribes and returns the function that unsubscribes.
 
-All handlers live in one `app.whenReady()` block in `main.ts`. The complete
-channel-by-channel table is maintained in [CLAUDE.md](../CLAUDE.md#ipc-channel-quick-reference);
-the `/add-ipc-channel` skill documents the five files a new channel must touch
-(`db/`/`tournament.ts` → `main.ts` → `preload.ts` → `window.d.ts` → caller).
+Everything else follows from it. `preload.ts` builds `window.api` out of the listed names, so nothing else is reachable from the page. `electron/ipc/` has one file of handlers per topic, and `ipc/index.ts` only compiles if every request has one of the right type. Handlers refuse requests that do not come from the app's own page.
 
-Broadcast channels (main → all windows):
-
-| Channel | Payload | Emitted when |
-| --- | --- | --- |
-| `timer-update` | full `TournamentState` | after every engine mutation and every timer second |
-| `seat-moves-notification` | `SeatMove[]` | after any seating change |
-| `settings-update` | `Record<string, string>` | after `db:set-setting` (keeps all windows' theme/language in sync) |
-| `structures-updated` | none | after any structure save/update/delete (the list page refreshes on it instead of polling) |
-| `sound-cue` | cue name | level/break start, 5 s warning, elimination — primary window only |
+Types are not checked while the app runs, so handlers check what matters themselves: money, table sizes, paths and setting names.
 
 ## Renderer
 
@@ -222,13 +215,13 @@ seats, bust/un-bust), `FinalizeStandingsModal` (survivor ordering + results
 confirmation), `SeatMovePopup`, `ConfirmationModal`.
 
 State pattern used by live views (`ControlPanel`, `ProjectorView`): fetch the snapshot
-once on mount, subscribe to `timer-update`, project the snapshot into a local
+once on mount, subscribe to `onTournamentState`, project the snapshot into a local
 view-model, and unsubscribe on unmount. DB-backed pages (`PlayerManagement`,
 `TournamentHistory`, …) fetch on mount and re-fetch after their own mutations.
 
 Shared utilities: `format.ts` (European date/time, `formatDuration`,
 `formatCurrencyWith` for *snapshotted* currencies), `place.ts` (localized ordinals),
-`media.ts` (`mediaUrl()` → `media://` URLs), `SoundCuePlayer` (maps `sound-cue`
+`media.ts` (`mediaUrl()` → `media://` URLs), `SoundCuePlayer` (maps `onSoundCue`
 payloads to cached `Audio` elements).
 
 ## Data model
@@ -254,13 +247,13 @@ Design rules that everything else depends on:
 - **Earnings are never stored.** `earnings = prize − entry_fee` is computed on read: per row in the renderer, totals per currency in `getPlayerProfile()`.
 - **Soft delete.** `deletePlayer()` sets `is_deleted = 1`, blanks `name` (legacy `NOT NULL`), nulls the PII columns, deletes the photo file, and scrubs the player from every tournament's `state` JSON snapshot. `getPlayers()` filters deleted rows and `getPlayerProfile()` returns `null` for them; result joins keep them, rendered as `???` (`common.deletedPlayer`).
 - **State snapshots are PII-sanitized.** `getStateForSave()` persists only `id`/`name`/`nickname`/`photo_path` per player — never `email`.
-- **Units gotcha.** `Structures.data` stores level `duration` in **minutes**; the `tournament:create` handler multiplies by 60 once, and everything downstream (engine, timer, state JSON) is in **seconds**.
+- **Units gotcha.** `Structures.data` stores level `duration` in **minutes**; the `createTournament` handler multiplies by 60 once, and everything downstream (engine, timer, state JSON) is in **seconds**.
 - **`state` JSON round-trip.** `getStateForSave()` / `applySavedState()` define exactly which engine fields persist (including `entryFee` and `bustElapsed`, so finalize survives an app restart). `applySavedState` checks the type of every field and falls back to a default, for rows written by older versions or damaged ones.
 
 ## Tournament lifecycle
 
 ```
-TournamentCreator ──tournament:create──►  initialize()
+TournamentCreator ──createTournament──►   initialize()
    structure levels (min→sec), selected players, options, prize list,
    entry-fee/currency/structure-name snapshot
         │   players start UNASSIGNED; status='running' row inserted
@@ -278,7 +271,7 @@ TournamentCreator ──tournament:create──►  initialize()
    │  operator orders survivors │  places from elimination order; survivors are
    └──────┬──────────┬──────────┘  pre-ordered by seating for the operator
           │          │
-   finalize(ids)   "skip" → tournament:stop → reset()
+   finalize(ids)   "skip" → stopTournament → reset()
           │          │
           ▼          ▼
   TournamentResults  (no results)
@@ -300,7 +293,7 @@ Details worth knowing:
 
 Settings live in the SQLite `Settings` key/value table, not in localStorage — so all
 windows share them. `SettingsProvider` fetches on mount, subscribes to the
-`settings-update` broadcast (emitted by `db:set-setting` to every window), validates
+`onSettingsUpdate` (sent to every window after each change), validates
 raw values against allow-lists, and exposes `{ language, accentColor, currency,
 projector, t(), formatCurrency(), set* }` via `useSettings()`.
 

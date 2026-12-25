@@ -81,7 +81,11 @@ const StructureEditor: React.FC = () => {
     useEffect(() => window.api.onOpenStructure((id) => requestLeave({ to: 'structure', id })));
 
     // Quitting the app must ask as well, before it closes the other windows.
-    useEffect(() => window.api.setEditorHasUnsavedChanges(isDirty), [isDirty]);
+    useEffect(() => {
+        window.api
+            .setEditorHasUnsavedChanges(isDirty)
+            .catch((e) => console.error('Failed to report unsaved changes', e));
+    }, [isDirty]);
 
     // Closing the window with its own button.
     useEffect(() => {

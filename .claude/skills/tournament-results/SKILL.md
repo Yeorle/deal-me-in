@@ -14,11 +14,11 @@ When a tournament is finalized, one row per player is written to the **`Tourname
    - `bustedPlayers[]` is in elimination order (first out = last place).
    - `entryFee`, `bustElapsed` and `bustNumber` live in the persisted `state` JSON (`getStateForSave` / `applySavedState`) so finalize survives a restart.
 
-2. **Finalize** (`FinalizeStandingsModal` → `tournament:finalize`)
+2. **Finalize** (`FinalizeStandingsModal` → `finalizeTournament`)
    - `getStandings()` returns provisional `StandingRow[]`: survivors (still seated/unassigned) pre-ordered by seating at places `1..n`, busted players at fixed places `n+1..total`.
    - The operator reorders survivors, and eliminated players if they were busted in the wrong order; `finalize(survivorIds, eliminatedIds)` uses the same `rankPlayers()` as the preview for places and prizes and calls `finalizeTournament` (one transaction writes the result rows **and** archives the row).
    - Survivor playtime = full `elapsedTime`; busted playtime = `bustElapsed[id]`.
-   - The alternative is `reset()` (`tournament:stop`) — archives with **no** results.
+   - The alternative is `reset()` (`stopTournament`) — archives with **no** results.
 
 3. **Reporting** (`electron/db/tournaments.ts`, `players.ts`)
    - `getArchivedTournaments()` — History list (entrants, prize pool, winner via subqueries).

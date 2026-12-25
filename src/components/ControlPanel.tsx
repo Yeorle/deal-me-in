@@ -116,7 +116,7 @@ const ControlPanel: React.FC = () => {
                 if (!receivedBroadcast) setLoadFailed(true);
             });
 
-        const removeListener = window.ipcRenderer.on('timer-update', handleStateUpdate);
+        const removeListener = window.api.onTournamentState(handleStateUpdate);
 
         return () => {
             removeListener();
@@ -149,8 +149,7 @@ const ControlPanel: React.FC = () => {
     }, [timerState.id, timerState.isActive]);
 
     const handlePlayPause = () => {
-        if (timerState.isRunning) window.ipcRenderer.send('pause-timer');
-        else window.ipcRenderer.send('start-timer');
+        void run(() => (timerState.isRunning ? window.api.pauseTimer() : window.api.startTimer()));
     };
 
     const handleToggleProjector = () => {
@@ -161,13 +160,9 @@ const ControlPanel: React.FC = () => {
 
     const commitDrag = () => {
         if (dragTime !== null) {
-            window.api.setTimeLeft(dragTime);
+            void run(() => window.api.setTimeLeft(dragTime));
             setDragTime(null);
         }
-    };
-
-    const handleCreateTournament = async (config: Parameters<typeof window.api.createTournament>[0]) => {
-        await window.api.createTournament(config);
     };
 
     const handleSwitchTournament = (id: number) => {
@@ -255,7 +250,7 @@ const ControlPanel: React.FC = () => {
                             <div className="flex flex-col lg:flex-row lg:items-center gap-6">
                                 <div className="flex items-stretch gap-2 shrink-0">
                                     <button
-                                        onClick={() => window.api.previousLevel()}
+                                        onClick={() => run(() => window.api.previousLevel())}
                                         title={t('controlPanel.prevLevel')}
                                         aria-label={t('controlPanel.prevLevel')}
                                         className="px-4 py-3 rounded text-sm font-medium bg-surface border border-line text-ink hover:bg-surface-sunken transition-colors"
@@ -277,7 +272,7 @@ const ControlPanel: React.FC = () => {
                                         {timerState.isRunning ? t('controlPanel.pause') : t('controlPanel.play')}
                                     </button>
                                     <button
-                                        onClick={() => window.api.nextLevel()}
+                                        onClick={() => run(() => window.api.nextLevel())}
                                         title={t('controlPanel.nextLevel')}
                                         aria-label={t('controlPanel.nextLevel')}
                                         className="px-4 py-3 rounded text-sm font-medium bg-surface border border-line text-ink hover:bg-surface-sunken transition-colors"
@@ -423,7 +418,10 @@ const ControlPanel: React.FC = () => {
             </section>
 
             {isCreatorOpen && (
-                <TournamentCreator onClose={() => setIsCreatorOpen(false)} onSave={handleCreateTournament} />
+                <TournamentCreator
+                    onClose={() => setIsCreatorOpen(false)}
+                    onSave={(config) => window.api.createTournament(config)}
+                />
             )}
 
             <FinalizeStandingsModal

@@ -414,7 +414,7 @@ export class TournamentManager {
             this.windows.delete(window);
             if (this.primaryWindow === window) this.primaryWindow = null;
         });
-        window.webContents.send('timer-update', this.getState());
+        window.webContents.send('onTournamentState', this.getState());
     }
 
     // Designate the window that plays sound cues (the main control window).
@@ -429,7 +429,7 @@ export class TournamentManager {
             this.primaryWindow && !this.primaryWindow.isDestroyed()
                 ? this.primaryWindow
                 : ([...this.windows].find((w) => !w.isDestroyed()) ?? null);
-        target?.webContents.send('sound-cue', cue);
+        target?.webContents.send('onSoundCue', cue);
     }
 
     private anchorTimer() {
@@ -1191,7 +1191,7 @@ export class TournamentManager {
         const state = this.getState();
         for (const window of this.windows) {
             if (!window.isDestroyed()) {
-                window.webContents.send('timer-update', state);
+                window.webContents.send('onTournamentState', state);
             }
         }
     }
@@ -1200,7 +1200,7 @@ export class TournamentManager {
         if (moves.length === 0) return;
         for (const window of this.windows) {
             if (!window.isDestroyed()) {
-                window.webContents.send('seat-moves-notification', moves);
+                window.webContents.send('onSeatMoves', moves);
             }
         }
     }

@@ -1,0 +1,152 @@
+import type {
+    ArchivedTournament,
+    BackupOperationResult,
+    CreateTournamentConfig,
+    NewStructure,
+    PlayerForm,
+    PlayerProfileData,
+    PlayerRecord,
+    RunningTournament,
+    SeatMove,
+    SettingKey,
+    SoundCue,
+    StandingRow,
+    Structure,
+    TournamentResultsData,
+    TournamentState,
+} from './types';
+
+// Everything the renderer can ask of the main process. `window.api.<name>(...)` runs the
+// handler of the same name in electron/ipc/ and returns a promise of its result; if the
+// handler throws, the promise rejects.
+//
+// To add a request: declare it here, list it in REQUESTS below, and write the handler.
+// The compiler reports whatever is missing.
+export interface ApiRequests {
+    // Players
+    getPlayers(): PlayerRecord[];
+    addPlayer(form: PlayerForm): void;
+    updatePlayer(id: number, form: PlayerForm): void;
+    // Refused while the player is in a running tournament; returns the names of those.
+    deletePlayer(id: number): { deleted: boolean; runningTournaments: string[] };
+    getPlayerProfile(id: number): PlayerProfileData | null;
+
+    // Structures
+    getStructures(): Structure[];
+    getStructure(id: number): Structure | undefined;
+    saveStructure(structure: NewStructure): number; // the new id
+    updateStructure(structure: Structure): boolean; // false when it no longer exists
+    deleteStructure(id: number): void;
+
+    // The tournament that is loaded
+    createTournament(config: CreateTournamentConfig): void;
+    getTournamentState(): TournamentState;
+    startTimer(): void;
+    pauseTimer(): void;
+    setTimeLeft(seconds: number): void;
+    nextLevel(): void;
+    previousLevel(): void;
+    randomizeSeating(): void;
+    seatPlayer(playerId: number, tableNumber: number, seatNumber: number): void;
+    bustPlayer(playerId: number): void;
+    unbustPlayer(playerId: number): void;
+    getStandings(): StandingRow[];
+    // Both lists best place first. Returns the id of the archived tournament.
+    finalizeTournament(survivorIds: number[], eliminatedIds: number[]): number | null;
+    stopTournament(): void; // archives without results
+
+    // Other tournaments
+    getRunningTournaments(): RunningTournament[];
+    switchTournament(id: number): void;
+    getArchivedTournaments(): ArchivedTournament[];
+    getTournamentResults(id: number): TournamentResultsData | null;
+    deleteTournament(id: number): boolean; // false when it is still running
+
+    // Settings and backup
+    getSettings(): Record<string, string>;
+    setSetting(key: SettingKey, value: string): void;
+    importProjectorImage(sourcePath: string): string; // the path of the app's own copy
+    exportData(): BackupOperationResult;
+    importData(): BackupOperationResult;
+
+    // Windows
+    openProjector(): void;
+    closeProjector(): void;
+    isProjectorOpen(): boolean;
+    openStructureEditor(id?: number): void;
+    setEditorHasUnsavedChanges(hasChanges: boolean): void;
+}
+
+// What the main process tells the renderer, with the payload of each event.
+// `window.api.<name>(callback)` subscribes and returns a function that unsubscribes.
+export interface ApiEvents {
+    // After every change to the tournament, and every second while the clock runs.
+    onTournamentState: TournamentState;
+    onSeatMoves: SeatMove[];
+    onSoundCue: SoundCue; // control panel only, or every window would play it
+    onSettingsUpdate: Record<string, string>;
+    onStructuresUpdate: void;
+    onProjectorOpen: boolean;
+    // To an editor window that is already open; null means a new structure.
+    onOpenStructure: number | null;
+}
+
+export type Api = {
+    [K in keyof ApiRequests]: (...args: Parameters<ApiRequests[K]>) => Promise<ReturnType<ApiRequests[K]>>;
+} & {
+    [K in keyof ApiEvents]: (callback: (payload: ApiEvents[K]) => void) => () => void;
+};
+
+// The names again, because the preload needs them at runtime. A missing or misspelled
+// one does not compile.
+export const REQUESTS: Record<keyof ApiRequests, true> = {
+    getPlayers: true,
+    addPlayer: true,
+    updatePlayer: true,
+    deletePlayer: true,
+    getPlayerProfile: true,
+    getStructures: true,
+    getStructure: true,
+    saveStructure: true,
+    updateStructure: true,
+    deleteStructure: true,
+    createTournament: true,
+    getTournamentState: true,
+    startTimer: true,
+    pauseTimer: true,
+    setTimeLeft: true,
+    nextLevel: true,
+    previousLevel: true,
+    randomizeSeating: true,
+    seatPlayer: true,
+    bustPlayer: true,
+    unbustPlayer: true,
+    getStandings: true,
+    finalizeTournament: true,
+    stopTournament: true,
+    getRunningTournaments: true,
+    switchTournament: true,
+    getArchivedTournaments: true,
+    getTournamentResults: true,
+    deleteTournament: true,
+    getSettings: true,
+    setSetting: true,
+    importProjectorImage: true,
+    exportData: true,
+    importData: true,
+    openProjector: true,
+    closeProjector: true,
+    isProjectorOpen: true,
+    openStructureEditor: true,
+    setEditorHasUnsavedChanges: true,
+};
+
+export const EVENTS: Record<keyof ApiEvents, true> = {
+    onTournamentState: true,
+    onSeatMoves: true,
+    onSoundCue: true,
+    onSettingsUpdate: true,
+    onStructuresUpdate: true,
+    onProjectorOpen: true,
+    onOpenStructure: true,
+};

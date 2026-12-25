@@ -67,7 +67,7 @@ const FinalizeStandingsModal: React.FC<FinalizeStandingsModalProps> = ({ isOpen,
                 const state = await window.api.getTournamentState();
                 if (cancelled) return;
                 wasRunning = state.isActive && !state.isPaused;
-                if (wasRunning) window.ipcRenderer.send('pause-timer');
+                if (wasRunning) await window.api.pauseTimer();
             } catch (e) {
                 console.error('Failed to fetch tournament state', e);
             }
@@ -84,7 +84,9 @@ const FinalizeStandingsModal: React.FC<FinalizeStandingsModalProps> = ({ isOpen,
         void open();
         return () => {
             cancelled = true;
-            if (wasRunning) window.ipcRenderer.send('start-timer');
+            if (wasRunning) {
+                window.api.startTimer().catch((e) => console.error('Failed to resume the clock', e));
+            }
         };
     }, [isOpen]);
 

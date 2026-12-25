@@ -1,0 +1,76 @@
+import { describe, it, expect, vi } from 'vitest';
+
+vi.mock('electron', () => ({
+    app: { isPackaged: true, getPath: () => '/nowhere' },
+    BrowserWindow: { getAllWindows: () => [] },
+    dialog: {},
+    ipcMain: { handle: vi.fn() },
+}));
+
+import { registerHandlers } from '../electron/ipc';
+import { settingsHandlers } from '../electron/ipc/settings';
+import { checkConfig, toLevels } from '../electron/ipc/tournaments';
+import { ipcMain } from 'electron';
+import { REQUESTS } from '../shared/ipc';
+import type { CreateTournamentConfig, SettingKey } from '../shared/types';
+
+describe('handlers', () => {
+    it('exist for every request the page can make, and only answer the app page', () => {
+        registerHandlers();
+        const registered = new Map(vi.mocked(ipcMain.handle).mock.calls);
+        expect([...registered.keys()].sort()).toEqual(Object.keys(REQUESTS).sort());
+        const from = (url: string) => ({ senderFrame: { url } }) as Electron.IpcMainInvokeEvent;
+        expect(() => registered.get('getTournamentState')!(from('https://example.com/'))).toThrow('unknown page');
+    });
+
+    it('refuse settings the page has no business changing', () => {
+        expect(() => settingsHandlers.setSetting('activeTournamentId' as SettingKey, '7')).toThrow('Invalid setting');
+        expect(() => settingsHandlers.setSetting('language', 5 as unknown as string)).toThrow('Invalid setting');
+    });
+});
+
+describe('creating a tournament', () => {
+    const config: CreateTournamentConfig = {
+        name: 'Friday Night',
+        structureId: 1,
+        playerIds: [1, 2],
+        tableCount: 1,
+        maxPlayersPerTable: 9,
+        autoBalance: true,
+        autoMerge: true,
+        shuffleFinalTable: true,
+        entryFee: 12.5,
+        prizes: [
+            { place: 1, amount: 20 },
+            { place: 3, amount: 5 },
+        ],
+    };
+
+    it('accepts what the form sends', () => {
+        expect(() => checkConfig(config)).not.toThrow();
+        expect(() => checkConfig({ ...config, entryFee: 0, prizes: [] })).not.toThrow();
+    });
+
+    it.each<[string, Partial<CreateTournamentConfig>]>([
+        ['no name', { name: '  ' }],
+        ['no players', { playerIds: [] }],
+        ['no tables', { tableCount: 0 }],
+        ['half a seat', { maxPlayersPerTable: 8.5 }],
+        ['a huge table', { maxPlayersPerTable: 1e9 }],
+        ['a negative fee', { entryFee: -1 }],
+        ['a fee that is not a number', { entryFee: NaN }],
+        ['a prize for place 0', { prizes: [{ place: 0, amount: 10 }] }],
+        ['a negative prize', { prizes: [{ place: 1, amount: -10 }] }],
+    ])('refuses %s', (_what, change) => {
+        expect(() => checkConfig({ ...config, ...change })).toThrow();
+    });
+
+    it('turns the minutes of a structure into seconds', () => {
+        const structure = (data: string) => ({ id: 1, name: 'S', starting_chips: 1000, data });
+        expect(toLevels(structure('[{"smallBlind":1,"bigBlind":2,"duration":15}]'))).toEqual([
+            { smallBlind: 1, bigBlind: 2, duration: 900 },
+        ]);
+        expect(() => toLevels(structure('[]'))).toThrow('no levels');
+        expect(() => toLevels(structure('oops'))).toThrow('cannot be read');
+    });
+});

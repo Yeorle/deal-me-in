@@ -45,16 +45,21 @@ Built with Electron, React and TypeScript.
 The app is split across Electron's two processes:
 
 - **Main process** (`electron/`) owns all stateful logic — the SQLite database, the live tournament state, and window creation.
-- **Renderer process** (`src/`) is a thin React view. It never holds the source of truth for a tournament; it mutates state through IPC and re-renders from `timer-update` broadcasts.
+- **Renderer process** (`src/`) is a thin React view. It never holds the source of truth for a tournament; it mutates state through IPC and re-renders from `onTournamentState` events.
 
-The two sides talk **only** through the IPC bridge in [`electron/preload.ts`](./electron/preload.ts), which exposes `window.api` (domain methods) and `window.ipcRenderer` (raw event subscription).
+The two sides talk **only** through `window.api`. [`shared/ipc.ts`](./shared/ipc.ts) lists every request and event with its types; the preload script is built from it, and every request has a handler in `electron/ipc/`.
 
 ```
 electron/
-  main.ts        IPC handlers, window creation, app lifecycle
+  main.ts        app lifecycle
+  windows.ts     control panel, projector and structure editor windows
+  ipc/           request handlers by topic
   tournament.ts  TournamentManager singleton — the live tournament state
   db/            better-sqlite3 setup, migrations, queries, demo data
-  preload.ts     contextBridge: window.api + window.ipcRenderer
+  preload.ts     builds window.api from the contract
+shared/
+  ipc.ts         contract between the two processes
+  types.ts       common types
 src/
   App.tsx        routing + sidebar shell
   components/    React UI (control panel, projector, editors, modals)

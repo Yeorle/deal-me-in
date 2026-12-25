@@ -96,7 +96,7 @@ const ProjectorView: React.FC = () => {
                 console.error('Failed to load tournament state', e);
             });
 
-        const removeListener = window.ipcRenderer.on('timer-update', handleStateUpdate);
+        const removeListener = window.api.onTournamentState(handleStateUpdate);
 
         const clockInterval = setInterval(() => {
             setCurrentTime(formatEuropeanTime(new Date()));

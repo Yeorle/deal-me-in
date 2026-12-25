@@ -235,7 +235,7 @@ test('failures are shown, and a broken window recovers', async () => {
             const contents = BrowserWindow.getAllWindows()[0].webContents;
             if (what === 'crash') contents.forcefullyCrashRenderer();
             else
-                contents.send('timer-update', {
+                contents.send('onTournamentState', {
                     isActive: true,
                     levels: [],
                     tables: 'not a list',
