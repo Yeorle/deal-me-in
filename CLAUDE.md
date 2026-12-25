@@ -28,7 +28,7 @@ Multiple `BrowserWindow`s (main control panel, projector, structure editor) can 
 
 ### Tournament persistence and resume
 
-Tournaments are rows in the `Tournaments` table with `status = 'running' | 'archived'`. **Several tournaments can be `running` at once**, but only one is live in the singleton; `getRunningTournaments()` lists them and `switchTournament(id)` saves the current one and rehydrates another. On app startup `main.ts` calls `tournamentManager.load()`, which reads the most recent running tournament and rehydrates the singleton (always paused on resume/switch).
+Tournaments are rows in the `Tournaments` table with `status = 'running' | 'archived'`. **Several tournaments can be `running` at once**, but only one is live in the singleton; `getRunningTournaments()` lists them and `switchTournament(id)` saves the current one and rehydrates another. On app startup `main.ts` calls `tournamentManager.load()`, which reads the running tournament last in use (`activeTournamentId` in `Settings`, or else the newest) and rehydrates the singleton (always paused on resume/switch).
 
 Two ways a tournament ends, both of which archive it:
 - `reset()` (wired to `tournament:stop`) archives the current tournament and clears the singleton — the "archive without results" path.
@@ -49,7 +49,7 @@ How the engine knows each player's place and playtime:
 
 ### Auto-balance / auto-merge / final table
 
-`checkTableHealth()` runs after every bust, and when the last waiting player has been seated. Priority: final-table shuffle (everyone fits one table and `shuffleFinalTable` is on) → auto-merge (`autoMerge` on and active players fit into N-1 tables: removes the last table and redistributes) → auto-balance (`autoBalance` on and `max - min >= 2` players across tables: rebalances one player at a time). All three pause the timer before moving players, and all three emit `SeatMove[]` arrays via `broadcastMoves()` — the renderer's `SeatMovePopup` listens for `seat-moves-notification` and queues batches (a merge can immediately trigger a balance).
+`checkTableHealth()` runs after every bust, and when the last waiting player has been seated. Priority: final-table shuffle (everyone fits one table and `shuffleFinalTable` is on) → auto-merge (`autoMerge` on and active players fit into N-1 tables: removes the last table and redistributes) → auto-balance (`autoBalance` on and `max - min >= 2` players across tables: moves one player at a time, drawn at random from the fullest table). All three pause the timer before moving players, and all three emit `SeatMove[]` arrays via `broadcastMoves()` — the renderer's `SeatMovePopup` listens for `seat-moves-notification` and queues batches (a merge can immediately trigger a balance).
 
 **Capacity counts unassigned players.** `checkTableHealth()`'s `totalActive` includes `unassignedPlayers`, so a merge/collapse never removes seats a pending player needs, and `collapseToFinalTable()` draws unassigned players into the final table. `unbustPlayer()` calls `ensureSeatCapacity()`, which opens a new table if the room is full — otherwise un-busting into a full room would deadlock the tournament (play is blocked while anyone is unassigned). `bustPlayer()` also works on unassigned players so an accidental un-bust is always reversible. Seat draws use the exported Fisher–Yates `shuffle()` helper — don't reintroduce `sort(() => Math.random() - 0.5)`.
 
@@ -142,9 +142,9 @@ Renderer subscribes to `timer-update` (full `TournamentState` snapshot) and `str
 
 When a player busts, their seat is cleared (`seat.player = null`) and the `Player` object is appended to `bustedPlayers[]`. There is no per-seat busted flag — an empty seat is just "no player here", and "is this player out?" means "are they in `bustedPlayers[]`?".
 
-### `numTables` is a local UI input
+### The number of tables only matters for the first seating
 
-`TournamentCreator` keeps `numTables` as local state alongside `maxPlayersPerTable` purely to drive the capacity-check warning ("you've selected more players than seats"). It is **not** sent over IPC — the seating algorithm in `doSeatPlayers` derives the actual table count from `Math.ceil(players.length / maxPlayersPerTable)`.
+The creator sends `tableCount`. `doSeatPlayers()` opens that many tables, but never too few to seat everyone and never more than there are players. After that, auto-merge closes tables whenever everyone fits on fewer, so a generous table count does not survive the first bust with auto-merge on.
 
 ## Project-specific skills
 

@@ -44,8 +44,8 @@ On the **Control Panel**, click **New Tournament** and fill in:
 
 - **Tournament name** (required).
 - **Structure** — which blind schedule to use.
-- **Number of tables** and **Max players / table** — used to check you have enough seats. A warning appears if you've selected more players than seats.
-- **Auto-Balance Tables** — when on, the app rebalances tables (and pauses the clock) when they become uneven by 2+ players.
+- **Number of tables** and **Max players / table** — how the room starts out. The number of tables is filled in to fit your players; change it if you want more. A warning appears if there are not enough seats. With auto-merge on, tables close as soon as everyone fits on fewer.
+- **Auto-Balance Tables** — when on, the app moves players (and pauses the clock) when tables become uneven by 2 or more. Who moves is drawn at random.
 - **Auto-Merge Tables** — when on, the app collapses a table once the remaining players fit on fewer tables. The clock pauses.
 - **Shuffle Final Table** — when on, the app pauses the clock and draws new seats for everyone once the remaining players fit on one table. This is **on** unless you switch it off.
 - **Entry fee** — the amount each player pays to enter, in your chosen currency. A player's earnings for the tournament are their prize minus this fee, so a player who doesn't cash ends up negative. Leave it at 0 for a free game.
@@ -114,7 +114,7 @@ Then choose:
 - **Archive without results** — files the tournament away with no per-player results (it will show an empty results page in History). The app asks you to confirm, because this cannot be undone.
 - **Cancel** — keeps the tournament running; nothing is saved.
 
-> You can have several tournaments open, but **only one clock runs at a time**. The others are paused and appear under **Other Running Tournaments** with a **Switch to** button. Switching, or creating a new tournament, pauses the current one. Tournaments are saved automatically and restored (paused) if you close and reopen the app.
+> You can have several tournaments open, but **only one clock runs at a time**. The others are paused and appear under **Other Running Tournaments** with a **Switch to** button. Switching, or creating a new tournament, pauses the current one. Tournaments are saved automatically. When you reopen the app, the one you used last is restored, paused.
 
 ---
 

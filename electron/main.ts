@@ -546,13 +546,14 @@ app.whenReady().then(() => {
   ipcMain.on('tournament:next-level', () => tournamentManager.goToNextLevel());
   ipcMain.on('tournament:previous-level', () => tournamentManager.goToPreviousLevel());
 
-  ipcMain.handle('tournament:create', (_event, { structureId, playerIds, maxPlayersPerTable, name, autoBalance, autoMerge, shuffleFinalTable, prizes, entryFee }) => {
+  ipcMain.handle('tournament:create', (_event, { structureId, playerIds, tableCount, maxPlayersPerTable, name, autoBalance, autoMerge, shuffleFinalTable, prizes, entryFee }) => {
     // IPC input is not trusted: a non-positive table size makes the seating
     // math degenerate (Math.ceil(n/0) = Infinity loops forever in doSeatPlayers),
     // and an absurdly large one would allocate that many Seat objects.
     if (!Number.isInteger(maxPlayersPerTable) || maxPlayersPerTable < 1 || maxPlayersPerTable > MAX_PLAYERS_PER_TABLE) {
       throw new Error('Invalid table size');
     }
+    if (!Number.isInteger(tableCount) || tableCount < 1) throw new Error('Invalid number of tables');
     if (!Array.isArray(playerIds)) throw new Error('Invalid player list');
     // Money must never go negative — a negative entry fee or prize would
     // corrupt every recorded result (earnings are derived as prize - entry_fee).
@@ -601,8 +602,7 @@ app.whenReady().then(() => {
     };
 
     // Initialize tournament (players start as unassigned)
-    // We pass maxPlayersPerTable as the preference
-    tournamentManager.initialize(senderWin, parsedData, selectedPlayers, maxPlayersPerTable, name, autoBalance, autoMerge, !!shuffleFinalTable, structure.starting_chips ?? 0, safePrizes, meta);
+    tournamentManager.initialize(senderWin, parsedData, selectedPlayers, maxPlayersPerTable, name, autoBalance, autoMerge, !!shuffleFinalTable, structure.starting_chips ?? 0, safePrizes, meta, tableCount);
 
     return { success: true };
   })

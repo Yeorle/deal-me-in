@@ -16,6 +16,7 @@ vi.mock('../electron/db', () => ({
     createTournament: vi.fn(() => ({ lastInsertRowid: 1 })),
     updateTournamentState: vi.fn(),
     archiveTournament: vi.fn(),
+    setActiveTournament: vi.fn(),
     finalizeTournament: vi.fn(),
 }));
 
@@ -1252,6 +1253,37 @@ describe('rules the operator relies on', () => {
             restored.bustPlayer(3);
             expect(restored.getStandings().filter(r => !r.isSurvivor).map(r => r.playerId)).toEqual([3, 4, 5]);
         });
+    });
+
+    it('seats players at the number of tables the operator asked for, also after a restart', () => {
+        const create = (players: number, playersPerTable: number, tableCount?: number) => {
+            const manager = new TournamentManager();
+            manager.initialize(fakeWindow(), LEVELS, makePlayers(players), playersPerTable, 'Tables', true, true, false, 10000, [],
+                { entryFee: 0, currency: 'EUR', structureId: 1, structureName: 'S' }, tableCount);
+            return manager;
+        };
+        const seated = (manager: TournamentManager) => { manager.randomizeSeating(); return tableCounts(manager); };
+        expect(seated(create(10, 9, 4))).toEqual([3, 3, 2, 2]);
+        expect(seated(create(10, 9))).toEqual([5, 5]);
+        expect(seated(create(10, 4, 1))).toEqual([4, 3, 3]); // too few: everyone still gets a seat
+        expect(seated(create(3, 9, 8))).toEqual([1, 1, 1]); // never an empty table
+
+        create(10, 9, 4);
+        vi.mocked(getRunningTournament).mockReturnValueOnce({ id: 1, name: 'Tables', status: 'running', state: JSON.stringify(savedState()) });
+        const restored = new TournamentManager();
+        restored.load();
+        expect(seated(restored)).toEqual([3, 3, 2, 2]);
+    });
+
+    it('draws who has to move when balancing', () => {
+        const movedFrom = new Set<number>();
+        for (let i = 0; i < 60; i++) {
+            const { manager, main } = start(12, { playersPerTable: 6, autoBalance: true });
+            for (const id of seatedAt(manager, 0).slice(0, 2)) manager.bustPlayer(id);
+            const [move] = main.received('seat-moves-notification').at(-1) as { from: { seatNumber: number } }[];
+            movedFrom.add(move.from.seatNumber);
+        }
+        expect(movedFrom.size).toBeGreaterThan(3); // out of 6 seats
     });
 
     it('leaves tables alone when merging and balancing are switched off', () => {

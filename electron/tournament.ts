@@ -90,7 +90,7 @@ export interface TournamentState {
     currency?: string;
 }
 
-import { getRunningTournament, getTournamentById, createTournament, updateTournamentState, archiveTournament, finalizeTournament, TournamentMeta } from './db';
+import { setActiveTournament, getRunningTournament, getTournamentById, createTournament, updateTournamentState, archiveTournament, finalizeTournament, TournamentMeta } from './db';
 
 // Unbiased Fisher–Yates shuffle (returns a new array). Used for every seat
 // draw — `sort(() => Math.random() - 0.5)` is measurably non-uniform. `rng` is
@@ -134,6 +134,8 @@ export class TournamentManager {
     private unassignedPlayers: Player[] = [];
     private bustedPlayers: Player[] = [];
     private playersPerTable: number = 9;
+    // How many tables the operator asked for. Only the first seating uses it.
+    private tableCount: number = 0;
     private name: string = '';
     private autoBalance: boolean = true;
     private autoMerge: boolean = true;
@@ -162,7 +164,7 @@ export class TournamentManager {
 
     constructor() { }
 
-    public initialize(mainWindow: BrowserWindow, levels: Level[], players: Player[], playersPerTable: number, name: string, autoBalance: boolean, autoMerge: boolean, shuffleFinalTable: boolean, startingChips: number, prizes: Prize[], meta: TournamentMeta) {
+    public initialize(mainWindow: BrowserWindow, levels: Level[], players: Player[], playersPerTable: number, name: string, autoBalance: boolean, autoMerge: boolean, shuffleFinalTable: boolean, startingChips: number, prizes: Prize[], meta: TournamentMeta, tableCount: number = 0) {
         // If another tournament is already loaded in the singleton, persist its
         // latest state before we overwrite the in-memory fields. Otherwise any
         // ticks/mutations since the last save would be lost.
@@ -174,6 +176,7 @@ export class TournamentManager {
         // Clamp here too: doSeatPlayers divides by this value, and anything
         // < 1 makes Math.ceil(n/0) = Infinity loop forever building tables.
         this.playersPerTable = normalizePlayersPerTable(playersPerTable);
+        this.tableCount = tableCount;
         this.autoBalance = autoBalance;
         this.autoMerge = autoMerge;
         this.shuffleFinalTable = shuffleFinalTable;
@@ -212,6 +215,7 @@ export class TournamentManager {
         const initialState = this.getStateForSave();
         const result = createTournament(name, initialState, meta);
         this.tournamentId = Number(result.lastInsertRowid);
+        this.rememberAsActive();
         devLog(`Initialized tournament "${name}" with ID: ${this.tournamentId}`);
 
         this.broadcastState();
@@ -245,6 +249,7 @@ export class TournamentManager {
             autoMerge: this.autoMerge,
             shuffleFinalTable: this.shuffleFinalTable,
             playersPerTable: this.playersPerTable,
+            tableCount: this.tableCount,
             startingChips: this.startingChips,
             elapsedTime: this.elapsedTime,
             prizes: this.prizes,
@@ -291,7 +296,18 @@ export class TournamentManager {
         this.pauseTimer();
         this.save();
         this.applySavedRow(saved);
+        this.rememberAsActive();
         this.broadcastState();
+    }
+
+    // So that a restart, above all after a crash, reopens the tournament in use.
+    private rememberAsActive() {
+        if (!this.tournamentId) return;
+        try {
+            setActiveTournament(this.tournamentId);
+        } catch (e) {
+            console.error('Failed to remember the active tournament', e); // not worth stopping for
+        }
     }
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -401,6 +417,7 @@ export class TournamentManager {
         // would make ensureSeatCapacity add 0-seat tables forever, and a
         // huge one would hang the process, so validate like initialize().
         this.playersPerTable = normalizePlayersPerTable(state.playersPerTable);
+        this.tableCount = num(state.tableCount, 0);
         this.startingChips = num(state.startingChips, 0);
         this.elapsedTime = num(state.elapsedTime, 0);
         this.prizes = prizes;
@@ -756,7 +773,10 @@ export class TournamentManager {
         const shuffledPlayers = shuffle(players);
         shuffledPlayers.forEach(p => this.forgetElimination(p));
 
-        const numTables = Math.ceil(shuffledPlayers.length / playersPerTable);
+        // At least enough tables for everyone, and never more tables than players.
+        const numTables = Math.min(
+            Math.max(Math.ceil(shuffledPlayers.length / playersPerTable), Math.trunc(this.tableCount)),
+            shuffledPlayers.length);
         this.tables = [];
 
         // Balanced distribution calculation
@@ -1126,7 +1146,9 @@ export class TournamentManager {
                 tc.count < maxTable.count &&
                 tc.table.seats.some(s => s.player === null)
             );
-            const playerToMoveSeat = maxTable.table.seats.find(s => s.player);
+            // Draw who has to move: always taking the lowest seat would pick on
+            // the same people all night.
+            const [playerToMoveSeat] = shuffle(maxTable.table.seats.filter(s => s.player));
             const targetSeat = target?.table.seats.find(s => s.player === null);
 
             if (target && playerToMoveSeat && playerToMoveSeat.player && targetSeat) {
@@ -1313,6 +1335,7 @@ export class TournamentManager {
         this.timeLeftInLevel = 0;
         this.name = '';
         this.playersPerTable = 9;
+        this.tableCount = 0;
         this.autoBalance = true;
         this.autoMerge = true;
         this.shuffleFinalTable = false;
