@@ -12,7 +12,7 @@ The tournament is one object, `Tournament` in `electron/tournament/state.ts`. Th
 1. **`electron/tournament/state.ts`**: the field on `Tournament` and its starting value in `emptyTournament()`. If the operator chooses it, also in `NewTournament`. That is enough for it to be saved, and to be cleared with the tournament.
 2. **`electron/tournament/snapshot.ts`**, `readSnapshot()`: read it back. The compiler insists.
 3. **If windows show it**: `TournamentState` in `shared/types.ts` and `getState()` in `manager.ts`. A value that can be computed belongs only here, not in `Tournament`.
-4. **`src/components/`**: `ControlPanel.tsx` and `ProjectorView.tsx` each copy the state into their own `TimerState`; update both. `ManagePlayersPanel` gets its data as props.
+4. **`src/components/`**: the windows get the state from `useTournamentState()` and pass it on as it is, so a new field is there at once. The control panel is in `control/`, the projector in `projector/`.
 5. **If the operator chooses the value**: `TournamentCreator.tsx`, `CreateTournamentConfig` in `shared/types.ts`, and `checkConfig()` and `createTournament` in `electron/ipc/tournaments.ts`.
 
 ## Restoring old and damaged rows

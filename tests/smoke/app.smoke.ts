@@ -1,5 +1,5 @@
 import { test, expect, beforeEach, afterEach } from 'vitest';
-import { _electron, type ElectronApplication, type Page } from 'playwright-core';
+import { _electron, type ElectronApplication, type Locator, type Page } from 'playwright-core';
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -61,12 +61,15 @@ async function launch(appFolder = root): Promise<Page> {
 }
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+// Buttons that say who they are for, such as "Bust: Daniel Negreanu".
+const buttonsFor = (page: Page | Locator, action: string) =>
+    page.getByRole('button', { name: new RegExp(`^${action}: `) });
 const state = (page: Page) => page.evaluate(() => window.api.getTournamentState());
 
 const seating = (s: TournamentState) => s.tables.map((t) => t.seats.map((seat) => seat.player?.id ?? null));
 
 async function bustFirstSeatedPlayer(page: Page) {
-    await button(page, 'Bust').first().click();
+    await buttonsFor(page, 'Bust').first().click();
     await page.getByRole('dialog').getByRole('button', { name: 'Bust' }).click();
 }
 
@@ -113,21 +116,30 @@ test('a tournament can be created, played, resumed after a crash and saved', asy
     await bustFirstSeatedPlayer(page);
     await expect.poll(async () => (await state(page)).playersRemaining).toBe(9);
 
+    // They come back and get a seat without dragging. The operator chose that seat, so no
+    // message about it covers the screen.
+    await buttonsFor(page, 'Unbust').click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Unbust' }).click();
+    await buttonsFor(page, 'Seat…').click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Table 1 Seat 1' }).click();
+    await expect.poll(async () => (await state(page)).unassignedPlayers).toEqual([]);
+    expect((await state(page)).tables[0].seats[0].player).not.toBeNull();
+    await page.getByRole('dialog').waitFor({ state: 'detached' });
+    await bustFirstSeatedPlayer(page);
+    await expect.poll(async () => (await state(page)).playersRemaining).toBe(9);
+
     // Un-bust by mistake, then correct it.
-    await button(page, 'Unbust').click();
+    await buttonsFor(page, 'Unbust').click();
     await page.getByRole('dialog').getByRole('button', { name: 'Unbust' }).click();
     await expect.poll(async () => (await state(page)).unassignedPlayers.length).toBe(1);
-    await page.locator('[draggable=true]').getByRole('button', { name: 'Bust' }).click();
+    await buttonsFor(page.locator('[draggable=true]'), 'Bust').click();
     await page.getByRole('dialog').getByRole('button', { name: 'Bust' }).click();
     await expect.poll(async () => (await state(page)).playersRemaining).toBe(9);
     const beforeCrash = await state(page);
 
     // Someone who is playing cannot be deleted from the roster.
     await page.getByRole('link', { name: 'Players' }).click();
-    await page
-        .getByRole('button', { name: /^Delete:/ })
-        .first()
-        .click();
+    await buttonsFor(page, 'Delete').first().click();
     await page.getByRole('dialog').getByRole('checkbox').check();
     await page.getByRole('dialog').getByRole('button', { name: 'Confirm Delete' }).click();
     await page.getByText('This player is in a running tournament (Smoke Night).', { exact: false }).waitFor();
@@ -203,9 +215,20 @@ test('several tournaments can be open, and ending one leads back to the others',
         .click();
     await page.getByText('No tournament currently running.').waitFor();
 
-    await button(page, 'Switch to').click();
+    await buttonsFor(page, 'Switch to').click();
     await expect.poll(async () => (await state(page)).name).toBe('Main Event');
     expect((await state(page)).tables).toHaveLength(3);
+
+    // The projector stays open after the last tournament, without a clock at zero.
+    const [projector] = await Promise.all([app!.waitForEvent('window'), button(page, 'PROJECTOR').click()]);
+    await resize('#/projector');
+    projector.setDefaultTimeout(10_000);
+    await projector.getByText('Main Event').waitFor();
+    expect(await projector.locator('body').innerText()).toMatch(/small blind/i);
+    await page.evaluate(() => window.api.stopTournament());
+    await projector.getByText('Main Event').waitFor({ state: 'detached' });
+    await projector.getByText(/^\d\d:\d\d$/).waitFor(); // the time of day
+    expect(await projector.locator('body').innerText()).not.toMatch(/blind/i);
     expect(problems).toEqual([]);
 });
 
@@ -285,6 +308,7 @@ test('the roster works with the keyboard alone, and says when it cannot be loade
         await page.keyboard.press('Tab');
         expect(await dialog.evaluate((d) => d.contains(document.activeElement))).toBe(true);
     }
+    await page.evaluate(() => (document.activeElement as HTMLElement).blur()); // Escape works even so
     await page.keyboard.press('Escape');
     await dialog.waitFor({ state: 'detached' });
     expect(await deleteButton.evaluate((b) => b === document.activeElement)).toBe(true);

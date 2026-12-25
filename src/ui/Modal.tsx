@@ -28,9 +28,17 @@ const Modal: React.FC<ModalProps> = ({ title, subtitle, onClose, size = 'sm', fo
         return () => dialog.close();
     }, []);
 
-    const handleKeyDown = (e: React.KeyboardEvent) => {
-        e.stopPropagation(); // a dialog on top of another one: only close the top one
-        if (e.key === 'Escape') onClose?.();
+    // Escape. The dialog on top gets it, wherever the focus is. The browser insists on
+    // closing at a second Escape in a row, so also handle that.
+    const handleCancel = (e: React.SyntheticEvent) => {
+        if (e.target !== e.currentTarget) return; // from a file field inside
+        e.preventDefault();
+        onClose?.();
+    };
+    const handleNativeClose = () => {
+        if (ref.current?.open !== false) return;
+        if (onClose) onClose();
+        else ref.current.showModal();
     };
 
     return (
@@ -38,9 +46,8 @@ const Modal: React.FC<ModalProps> = ({ title, subtitle, onClose, size = 'sm', fo
             ref={ref}
             aria-labelledby={titleId}
             tabIndex={-1}
-            onKeyDown={handleKeyDown}
-            // The browser would close it on Escape without asking.
-            {...{ closedby: 'none' }}
+            onCancel={handleCancel}
+            onClose={handleNativeClose}
             className={`m-auto w-[calc(100%-2rem)] ${WIDTHS[size]} max-h-[90vh] rounded border border-line bg-surface p-0 text-left text-ink outline-none backdrop:bg-ink/30`}
         >
             <div className="flex max-h-[90vh] flex-col">
