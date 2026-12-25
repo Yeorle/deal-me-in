@@ -20,7 +20,8 @@ vi.mock('../electron/db', () => ({
     finalizeTournament: vi.fn(),
 }));
 
-import { TournamentManager, shuffle, Player, Prize } from '../electron/tournament';
+import { TournamentManager, shuffle } from '../electron/tournament';
+import type { Player, Prize } from '../shared/types';
 import {
     archiveTournament,
     createTournament,

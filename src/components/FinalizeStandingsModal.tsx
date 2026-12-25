@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Prize, StandingRow } from '../types';
+import { Prize, StandingRow } from '../../shared/types';
 import { useSettings } from '../i18n/useSettings';
 import { formatDuration, formatCurrencyWith } from '../utils/format';
 import { placeLabel } from '../utils/place';

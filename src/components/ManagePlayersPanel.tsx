@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { Table, Player } from '../types';
+import { Table, Player } from '../../shared/types';
 import ConfirmationModal from './ConfirmationModal';
 import ErrorBanner from './ErrorBanner';
 import { useAction } from '../hooks/useAction';

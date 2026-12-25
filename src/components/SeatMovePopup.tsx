@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { SeatLocation, SeatMove, SeatMoveReason } from '../types';
+import { SeatLocation, SeatMove, SeatMoveReason } from '../../shared/types';
 import { useSettings } from '../i18n/useSettings';
 import type { TranslationKey } from '../i18n/translations';
 

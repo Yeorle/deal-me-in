@@ -32,7 +32,7 @@ gotchas, see [CLAUDE.md](../CLAUDE.md).
 | --- | --- |
 | Desktop shell | Electron 43 |
 | UI | React 18 + React Router 7 (`HashRouter`) |
-| Language | TypeScript (two projects: `electron/` and `src/`) |
+| Language | TypeScript (`electron/`, `src/` and their common types in `shared/`) |
 | Build / dev | Vite 5 + `vite-plugin-electron` (`npm run dev` is the only dev command) |
 | Persistence | SQLite via `better-sqlite3` (synchronous, WAL mode) |
 | Styling | Tailwind CSS 3 (semantic tokens: `surface`, `ink`, `accent`, `line`, …) |
@@ -64,8 +64,8 @@ src/                 Renderer (React SPA, no Node access)
   components/        One file per page/panel/modal (see inventory below)
   i18n/              SettingsContext, translations (en/fr), accent palettes
   utils/             format.ts, place.ts, media.ts, SoundCuePlayer.tsx
-  types.d.ts         Renderer-side types + window.api typings (duplicates
-                     the shapes in electron/tournament.ts — keep in sync!)
+  window.d.ts        Typings of window.api and window.ipcRenderer
+shared/              Types used by both processes (no Node, Electron or browser)
 public/              Static assets served at / (default avatar, icons)
 docs/                This documentation
 .claude/skills/      Repo-local checklists (add-ipc-channel, edit-tournament-state, …)
@@ -184,7 +184,7 @@ All query functions are thin, synchronous prepared statements. Multi-statement w
 All handlers live in one `app.whenReady()` block in `main.ts`. The complete
 channel-by-channel table is maintained in [CLAUDE.md](../CLAUDE.md#ipc-channel-quick-reference);
 the `/add-ipc-channel` skill documents the five files a new channel must touch
-(`db.ts`/`tournament.ts` → `main.ts` → `preload.ts` → `types.d.ts` → caller).
+(`db.ts`/`tournament.ts` → `main.ts` → `preload.ts` → `window.d.ts` → caller).
 
 Broadcast channels (main → all windows):
 
@@ -329,7 +329,7 @@ Sound cues are bundled mp3s in `src/assets/sounds/`, played only in the primary 
 ## Build and packaging
 
 - `npm run dev` — Vite dev server + Electron with HMR for both processes.
-- `npm run build` — `tsc` (typecheck only, app) → `tsc -p tsconfig.node.json --noEmit` (Vite configs) → `vite build` (renderer to `dist/`, main/preload to `dist-electron/` via `vite-plugin-electron`) → `electron-builder` (config in `electron-builder.json5`; artifacts under `release/<version>/`, git-ignored).
+- `npm run build` — type-check → `vite build` (renderer to `dist/`, main/preload to `dist-electron/` via `vite-plugin-electron`) → `electron-builder` (config in `electron-builder.json5`; artifacts under `release/<version>/`, git-ignored).
 - `npm run lint` — ESLint over the repo with `--max-warnings 0`.
 - **`better-sqlite3` is a native module**: it is declared `external` in the main-process Rollup options (`vite.config.ts`) and loaded from `node_modules` at runtime. Since version 13 it ships ready-made Node-API binaries that work in both Node and Electron, so nothing is compiled on install or when packaging (`npmRebuild` is off), and the tests can use real SQLite. Do not try to bundle it.
-- `tsconfig.json` type-checks `src/`, `electron/` and `tests/` together; `tsconfig.node.json` covers the Vite and Vitest config files. Shared shapes are still declared twice, in `electron/tournament.ts` and `src/types.d.ts`: change both until they move into one shared file.
+- Each part is type-checked on its own (`npm run typecheck`): `electron/` without browser globals, `src/` without Node, `shared/` without either, plus `tests/` and the configuration files in the root. All extend `tsconfig.base.json`.

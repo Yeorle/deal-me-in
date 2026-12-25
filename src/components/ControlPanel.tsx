@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Level, Player, Prize, Table, TournamentState } from '../types';
+import { Level, Player, Prize, Table, TournamentState } from '../../shared/types';
 import TournamentCreator from './TournamentCreator';
 import ManagePlayersPanel from './ManagePlayersPanel';
 import FinalizeStandingsModal from './FinalizeStandingsModal';

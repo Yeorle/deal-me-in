@@ -35,7 +35,7 @@ When a tournament is finalized, one row per player is written to the **`Tourname
 
 ## Adding a new stat or column
 
-- A new **per-result field** → follow `/change-db-schema` for the column (skipping its backup steps silently loses the data in every export), populate it in `finalize()` / `finalizeTournament`, and surface it in the relevant `db.ts` query + renderer page. Mirror any new shape in both `electron/tournament.ts` and `src/types.d.ts` (type-duplication rule).
+- A new **per-result field** → follow `/change-db-schema` for the column (skipping its backup steps silently loses the data in every export), populate it in `finalize()` / `finalizeTournament`, and surface it in the relevant `db.ts` query + renderer page. New shapes go in `shared/types.ts`.
 - A new **aggregate stat** (no schema change) → extend the `SELECT` in `getPlayerProfile()` and the `PlayerProfileData.stats` type, then render it.
 - New IPC for any of this → follow `/add-ipc-channel`.
 

@@ -1,4 +1,4 @@
-import { Level } from '../types';
+import { Level } from '../../shared/types';
 
 // The number players know a level by. Breaks do not count: "Level 2, break, Level 3".
 export function levelNumber(levels: Level[], index: number): number {

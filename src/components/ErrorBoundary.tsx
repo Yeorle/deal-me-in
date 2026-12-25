@@ -31,17 +31,17 @@ const CrashedScreen: React.FC = () => {
 // Without this, one component that fails to render leaves the whole window empty
 // while the clock keeps running in the main process.
 class ErrorBoundary extends React.Component<{ children: React.ReactNode }, { hasError: boolean }> {
-    state = { hasError: false };
+    override state = { hasError: false };
 
     static getDerivedStateFromError() {
         return { hasError: true };
     }
 
-    componentDidCatch(error: Error, info: React.ErrorInfo) {
+    override componentDidCatch(error: Error, info: React.ErrorInfo) {
         console.error('A screen failed to render', error, info.componentStack);
     }
 
-    render() {
+    override render() {
         return this.state.hasError ? <CrashedScreen /> : this.props.children;
     }
 }

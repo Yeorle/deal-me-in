@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Player } from '../types';
+import { Player } from '../../shared/types';
 import { useSettings } from '../i18n/useSettings';
 import { mediaUrl } from '../utils/media';
 import { defaultAvatar } from '../utils/avatar';

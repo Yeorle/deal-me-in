@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useSettings } from '../i18n/useSettings';
-import { ProjectorTheme } from '../types';
+import { ProjectorTheme } from '../../shared/types';
 import { mediaUrl } from '../utils/media';
 import logo from '../assets/logo.png';
 

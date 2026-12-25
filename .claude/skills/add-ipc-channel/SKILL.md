@@ -5,7 +5,7 @@ description: Use when adding a new IPC method that the renderer should call on t
 
 # Adding a new IPC channel
 
-The renderer can only reach the main process through the bridge in `electron/preload.ts`. Nothing checks that the three hand-written halves (`main.ts`, `preload.ts`, `types.d.ts`) agree: a misspelled channel or a wrong type passes lint, type-check, unit tests and build. Copy the channel name instead of retyping it, and run the smoke test.
+The renderer can only reach the main process through the bridge in `electron/preload.ts`. Nothing checks that the three hand-written halves (`main.ts`, `preload.ts`, `window.d.ts`) agree: a misspelled channel or a wrong type passes lint, type-check, unit tests and build. Copy the channel name instead of retyping it, and run the smoke test.
 
 ## 1. Implement the work in the main process
 
@@ -28,9 +28,9 @@ Use `ipcMain.handle` by default, so the renderer can wait for the result and see
 
 Add the method to the `window.api` object. Do not use the raw `window.ipcRenderer` bridge for new channels; it only accepts the channels in its whitelist.
 
-## 4. Type it in `src/types.d.ts`
+## 4. Type it in `src/window.d.ts`
 
-Add the signature to `Window['api']` with the type it really returns, including `undefined` or `null` for a missing row. Shapes that the main process also uses are currently declared in `electron/tournament.ts` as well: change both.
+Add the signature to `Window['api']` with the type it really returns, including `undefined` or `null` for a missing row. New shapes go in `shared/types.ts`, and the handler and the query should use them too.
 
 ## 5. Call it from the renderer
 

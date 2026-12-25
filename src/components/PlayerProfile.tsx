@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { PlayerProfileData } from '../types';
+import { PlayerProfileData } from '../../shared/types';
 import { useSettings } from '../i18n/useSettings';
 import { formatEuropeanDateTime, formatDuration, formatCurrencyWith } from '../utils/format';
 import { placeLabel } from '../utils/place';

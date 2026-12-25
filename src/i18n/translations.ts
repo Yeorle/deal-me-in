@@ -1,4 +1,4 @@
-import { Language } from '../types';
+import { Language } from '../../shared/types';
 
 export type TranslationKey = keyof typeof en;
 

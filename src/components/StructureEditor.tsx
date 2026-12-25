@@ -1,23 +1,17 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import type { Level } from '../../shared/types';
 import { useSettings } from '../i18n/useSettings';
 import { blurOnWheel } from '../utils/blurOnWheel';
 import ConfirmationModal from './ConfirmationModal';
 
-interface BlindLevel {
-    smallBlind: number;
-    bigBlind: number;
-    ante: number;
-    duration: number;
-    isBreak?: boolean;
-}
+// Loaded levels always have an ante, so the number input stays controlled.
+type BlindLevel = Level & { ante: number };
 
 // Rows carry a stable client-side key so drag-reordering doesn't remount
 // inputs (index keys make focus/DOM state jump on reorder). The key is
 // stripped before the levels are serialized to the DB.
-interface EditorLevel extends BlindLevel {
-    _key: number;
-}
+type EditorLevel = BlindLevel & { _key: number };
 
 // The levels as they are stored, without the client-side key.
 const serializeLevels = (levels: EditorLevel[]) =>

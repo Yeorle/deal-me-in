@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { AccentName, AppSettings, CurrencyCode, Language, ProjectorTheme } from '../types';
+import { AccentName, AppSettings, CurrencyCode, Language, ProjectorTheme } from '../../shared/types';
 import { translate } from './translations';
 import { applyAccent } from './accents';
 import { SettingsContext, SettingsContextValue } from './context';

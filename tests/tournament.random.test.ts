@@ -60,14 +60,8 @@ vi.mock('../electron/db', () => ({
     },
 }));
 
-import {
-    TournamentManager,
-    type Level,
-    type Prize,
-    type SeatLocation,
-    type SeatMove,
-    type TournamentState,
-} from '../electron/tournament';
+import { TournamentManager } from '../electron/tournament';
+import type { Level, Prize, SeatLocation, SeatMove, TournamentState } from '../shared/types';
 
 // Runs on Date, which fake timers control: vi.setSystemTime() simulates a stall.
 const newManager = () => new TournamentManager(() => Date.now());

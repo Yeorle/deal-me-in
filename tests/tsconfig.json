@@ -1,0 +1,10 @@
+{
+  // Tests reach into both processes, and the smoke test runs code in the page.
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": ["node", "vite/client"],
+    "jsx": "react-jsx"
+  },
+  "include": [".", "../src/window.d.ts"]
+}

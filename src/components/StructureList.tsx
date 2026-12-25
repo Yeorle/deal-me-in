@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Structure } from '../types';
+import { Structure } from '../../shared/types';
 import { useSettings } from '../i18n/useSettings';
 
 const StructureList: React.FC = () => {

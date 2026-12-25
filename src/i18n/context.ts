@@ -1,5 +1,5 @@
 import { createContext } from 'react';
-import { AccentName, AppSettings, CurrencyCode, Language, ProjectorTheme } from '../types';
+import { AccentName, AppSettings, CurrencyCode, Language, ProjectorTheme } from '../../shared/types';
 import { TranslationKey } from './translations';
 
 export interface SettingsContextValue extends AppSettings {

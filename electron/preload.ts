@@ -1,4 +1,5 @@
 import { ipcRenderer, contextBridge, IpcRendererEvent, webUtils } from 'electron';
+import type { CreateTournamentConfig, SoundCue } from '../shared/types';
 
 // --------- Expose some API to the Renderer process ---------
 
@@ -57,18 +58,7 @@ contextBridge.exposeInMainWorld('api', {
         return () => ipcRenderer.removeListener('open-structure', subscription);
     },
     setEditorHasUnsavedChanges: (hasChanges: boolean) => ipcRenderer.send('editor:unsaved-changes', hasChanges),
-    createTournament: (config: {
-        structureId: number;
-        playerIds: number[];
-        tableCount: number;
-        maxPlayersPerTable: number;
-        name: string;
-        autoBalance: boolean;
-        autoMerge: boolean;
-        shuffleFinalTable: boolean;
-        prizes: { place: number; amount: number }[];
-        entryFee: number;
-    }) => ipcRenderer.invoke('tournament:create', config),
+    createTournament: (config: CreateTournamentConfig) => ipcRenderer.invoke('tournament:create', config),
     getTournamentState: () => ipcRenderer.invoke('tournament:get-state'),
     getStandings: () => ipcRenderer.invoke('tournament:get-standings'),
     finalizeTournament: (survivorIds: number[], eliminatedIds: number[]) =>
@@ -101,8 +91,8 @@ contextBridge.exposeInMainWorld('api', {
         ipcRenderer.on('settings-update', subscription);
         return () => ipcRenderer.removeListener('settings-update', subscription);
     },
-    onSoundCue: (callback: (cue: string) => void) => {
-        const subscription = (_event: IpcRendererEvent, cue: string) => callback(cue);
+    onSoundCue: (callback: (cue: SoundCue) => void) => {
+        const subscription = (_event: IpcRendererEvent, cue: SoundCue) => callback(cue);
         ipcRenderer.on('sound-cue', subscription);
         return () => ipcRenderer.removeListener('sound-cue', subscription);
     },

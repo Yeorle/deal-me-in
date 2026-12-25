@@ -8,18 +8,18 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `npm run format` — Prettier over the repo (4 spaces, single quotes, semicolons, 120 columns; Markdown is left alone). `npm run check` fails on unformatted files.
 - `npm run check` — everything CI's `checks` job runs: formatting, lint, type-check, unit tests, `vite build`. Run it before every commit.
 - `npm run test:smoke` — launches the built app (`npx vite build` first) and plays a short tournament through the UI, including a forced kill and restart (`tests/smoke/app.smoke.ts`, Playwright + Vitest). Run it after touching `main.ts`, `preload.ts`, IPC, packaging or dependencies: a misspelled channel or a missing native module passes every other check. `SMOKE_APP=<executable>` tests a packaged build instead, which CI does on Linux, Windows and macOS.
-- `npm run build` — `tsc` typecheck → `tsc -p tsconfig.node.json --noEmit` (covers the Vite configs) → `vite build` → `electron-builder` packaging (DMG/NSIS/AppImage configured in `electron-builder.json5`).
+- `npm run build` — type-check → `vite build` → `electron-builder` packaging (DMG/NSIS/AppImage configured in `electron-builder.json5`).
 - `npm run lint` — ESLint over the repo (`eslint . --ext ts,tsx` — also covers `tests/` and the Vite configs) with `--max-warnings 0`.
 - `npm run test` — Vitest unit tests (`tests/`, configured by `vitest.config.ts` — deliberately standalone so the electron Vite plugins don't load). Covers the tournament engine (`tests/tournament.test.ts`, plus `tests/tournament.random.test.ts`, which plays random operation sequences and checks the rules that must always hold; a failure prints the seed and the shortest failing sequence, and `RANDOM_PLAYS=5000` runs more of them) and the backup path/JSON layer (`tests/backup.test.ts`), both with `electron` and `electron/db` mocked, and the database layer (`tests/db.test.ts`) against real SQLite in a temporary folder. Everything runs under plain Node.
 
 ## Architecture
 
-This is an Electron app split into two TypeScript projects compiled by Vite:
+This is an Electron app with two processes compiled by Vite, plus the types they share (`shared/types.ts`). Each folder has its own `tsconfig.json`: `electron/` has no browser globals, `src/` no Node, `shared/` neither. ESLint forbids imports between `electron/` and `src/`:
 
 - **Main process** (`electron/`) owns all stateful logic: SQLite access, tournament state, and window creation.
 - **Renderer process** (`src/`) is a React 18 + React Router (HashRouter) SPA — `HashRouter` is required because production loads via `file://`.
 
-The processes communicate only through the IPC bridge in `electron/preload.ts`, which exposes two globals on `window`: `window.api` (high-level domain methods) and `window.ipcRenderer` (a **channel-whitelisted** raw bridge: `on` accepts only `timer-update` / `structures-updated`, `send` only `start-timer` / `pause-timer` — extend the whitelist in `preload.ts` if you add a raw channel). Renderer-side typings live in `src/types.d.ts`. The packaged `index.html` also gets a CSP meta tag injected at build time (see `injectCsp` in `vite.config.ts`); dev runs without it because HMR needs inline scripts.
+The processes communicate only through the IPC bridge in `electron/preload.ts`, which exposes two globals on `window`: `window.api` (high-level domain methods) and `window.ipcRenderer` (a **channel-whitelisted** raw bridge: `on` accepts only `timer-update` / `structures-updated`, `send` only `start-timer` / `pause-timer` — extend the whitelist in `preload.ts` if you add a raw channel). Renderer-side typings live in `src/window.d.ts`. The packaged `index.html` also gets a CSP meta tag injected at build time (see `injectCsp` in `vite.config.ts`); dev runs without it because HMR needs inline scripts.
 
 ### Tournament state is a main-process singleton
 
@@ -132,9 +132,9 @@ Renderer subscribes to `timer-update` (full `TournamentState` snapshot) and `str
 
 ## Conventions and gotchas
 
-### Type duplication caveat
+### Shared shapes live in `shared/types.ts`
 
-`Player`, `Seat`, `Table`, `Level`, `Prize`, `StandingRow`, `SeatLocation`, `SeatMove`, and the tournament state shape are declared in **both** `electron/tournament.ts` and `src/types.d.ts`. Until they move into one shared file (nothing technical prevents that), change both sides.
+Declare anything both processes use there, once. `shared/` runs in both, so it cannot import Node, Electron or browser code.
 
 ### Prize places may have gaps
 
@@ -156,7 +156,7 @@ The packaged app has no console. When something the operator asked for fails, sh
 
 When the relevant scenario comes up, invoke these skills with `/<skill-name>`:
 
-- `/add-ipc-channel` — checklist for plumbing a new IPC method through `db.ts` / `tournament.ts` → `main.ts` → `preload.ts` → `types.d.ts` → renderer.
-- `/edit-tournament-state` — checklist for adding or changing a field on `TournamentState`, including saving and restoring it and the dual type declarations.
+- `/add-ipc-channel` — checklist for plumbing a new IPC method through `db.ts` / `tournament.ts` → `main.ts` → `preload.ts` → `window.d.ts` → renderer.
+- `/edit-tournament-state` — checklist for adding or changing a field on `TournamentState`, including saving and restoring it.
 - `/change-db-schema` — every place a new column or table must be added, including the backup code.
 - `/tournament-results` — the results/history/profile reporting model: where `TournamentResults` data comes from, the finalize/standings flow, and the soft-delete / currency-snapshot / derived-earnings rules.
