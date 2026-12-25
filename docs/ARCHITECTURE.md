@@ -44,8 +44,9 @@ finalize) with `electron` and `electron/db` mocked, `tests/backup.test.ts`
 covers the backup path/JSON layer, and `tests/db.test.ts` runs the database layer and
 a full backup round trip against real SQLite in a temporary folder. `vitest.config.ts` is deliberately
 standalone so the electron Vite plugins are not loaded during tests. CI (GitHub
-Actions, `.github/workflows/ci.yml`) runs lint, typecheck, a Vite build and the
-Vitest suite on every push.
+Actions, `.github/workflows/ci.yml`) runs lint, typecheck, the
+Vitest suite and a Vite build, then packages the app on Linux, Windows and macOS and
+plays a short tournament in each package (`tests/smoke/app.smoke.ts`).
 
 ## Repository layout
 

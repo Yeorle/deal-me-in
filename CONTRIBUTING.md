@@ -14,12 +14,14 @@ npm run dev    # Vite dev server + Electron with hot-module reload
 
 ## Before opening a pull request
 
-Run these checks (CI runs the first one):
+Run the same checks as CI:
 
 ```bash
 npm run check        # lint, type-check, unit tests and production build
 npm run test:smoke   # plays a short tournament in the built app (run the check first)
 ```
+
+CI also packages the app and runs the smoke test on Linux, Windows and macOS.
 
 If you change the tournament engine (`electron/tournament.ts`), please add or
 extend a test in `tests/` — that file decides real tournaments' results and

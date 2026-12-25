@@ -5,8 +5,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Commands
 
 - `npm run dev` — Vite dev server + Electron with HMR (the only command for local development).
-- `npm run check` — everything CI runs: lint, type-check, unit tests, `vite build`. Run it before every commit.
-- `npm run test:smoke` — launches the built app (`npx vite build` first) and plays a short tournament through the UI, including a forced kill and restart (`tests/smoke/app.smoke.ts`, Playwright + Vitest). Run it after touching `main.ts`, `preload.ts`, IPC, packaging or dependencies: a misspelled channel or a missing native module passes every other check. `SMOKE_APP=<executable>` tests a packaged build instead.
+- `npm run check` — everything CI's `checks` job runs: lint, type-check, unit tests, `vite build`. Run it before every commit.
+- `npm run test:smoke` — launches the built app (`npx vite build` first) and plays a short tournament through the UI, including a forced kill and restart (`tests/smoke/app.smoke.ts`, Playwright + Vitest). Run it after touching `main.ts`, `preload.ts`, IPC, packaging or dependencies: a misspelled channel or a missing native module passes every other check. `SMOKE_APP=<executable>` tests a packaged build instead, which CI does on Linux, Windows and macOS.
 - `npm run build` — `tsc` typecheck → `tsc -p tsconfig.node.json --noEmit` (covers the Vite configs) → `vite build` → `electron-builder` packaging (DMG/NSIS/AppImage configured in `electron-builder.json5`).
 - `npm run lint` — ESLint over the repo (`eslint . --ext ts,tsx` — also covers `tests/` and the Vite configs) with `--max-warnings 0`.
 - `npm run test` — Vitest unit tests (`tests/`, configured by `vitest.config.ts` — deliberately standalone so the electron Vite plugins don't load). Covers the tournament engine (`tests/tournament.test.ts`) and the backup path/JSON layer (`tests/backup.test.ts`), both with `electron` and `electron/db` mocked, and the database layer (`tests/db.test.ts`) against real SQLite in a temporary folder. Everything runs under plain Node.
