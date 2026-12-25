@@ -1,5 +1,6 @@
 {
   // Neither Node nor the browser: code here runs in both processes.
   "extends": "../tsconfig.base.json",
+  "compilerOptions": { "noUncheckedIndexedAccess": true },
   "include": ["."]
 }

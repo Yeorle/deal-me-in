@@ -33,11 +33,6 @@ export default defineConfig(
         },
     },
     {
-        // The saved tournament state is still untyped. Turn these on once it is.
-        files: ['electron/tournament.ts'],
-        rules: unsafeRulesOff,
-    },
-    {
         // Mocks and hand-damaged data are untyped on purpose.
         files: ['tests/**'],
         rules: { ...unsafeRulesOff, '@typescript-eslint/unbound-method': 'off' },

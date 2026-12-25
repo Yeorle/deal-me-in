@@ -9,7 +9,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `npm run check` — everything CI's `checks` job runs: formatting, lint, type-check, unit tests, `vite build`. Run it before every commit.
 - `npm run test:smoke` — launches the built app (`npx vite build` first) and plays a short tournament through the UI, including a forced kill and restart (`tests/smoke/app.smoke.ts`, Playwright + Vitest). Run it after touching `main.ts`, `preload.ts`, IPC, packaging or dependencies: a missing native module passes every other check. `SMOKE_APP=<executable>` tests a packaged build instead, which CI does on Linux, Windows and macOS.
 - `npm run build` — type-check → `vite build` → `electron-builder` packaging (DMG/NSIS/AppImage configured in `electron-builder.json5`).
-- `npm run lint` — ESLint over the repo with zero warnings allowed (`eslint.config.js`). The TypeScript rules use type information, so a promise nobody waits for is an error: handle it, or write `void` if the function deals with its own errors. The `no-unsafe-*` rules are off for `tournament.ts` until the saved state is typed.
+- `npm run lint` — ESLint over the repo with zero warnings allowed (`eslint.config.js`). The TypeScript rules use type information, so a promise nobody waits for is an error: handle it, or write `void` if the function deals with its own errors.
 - `npm run test` — Vitest unit tests (`tests/`, configured by `vitest.config.ts` — deliberately standalone so the electron Vite plugins don't load). Covers the tournament engine (`tests/tournament.test.ts`, plus `tests/tournament.random.test.ts`, which plays random operation sequences and checks the rules that must always hold; a failure prints the seed and the shortest failing sequence, and `RANDOM_PLAYS=5000` runs more of them) and the backup path/JSON layer (`tests/backup.test.ts`), both with `electron` and `electron/db` mocked, and the database layer (`tests/db.test.ts`) against real SQLite in a temporary folder. Everything runs under plain Node.
 
 ## Architecture
@@ -21,11 +21,18 @@ This is an Electron app with two processes compiled by Vite, plus the types they
 
 The processes communicate only through `window.api`. `shared/ipc.ts` is the contract: every request with its arguments and result, and every event with its payload. The preload builds `window.api` from it, and `electron/ipc/` has one handler per request, grouped by topic. A missing, misspelled or wrongly typed one does not compile. Handlers answer only the app's own page. The packaged `index.html` also gets a CSP meta tag injected at build time (see `injectCsp` in `vite.config.ts`); dev runs without it because HMR needs inline scripts.
 
-### Tournament state is a main-process singleton
+### The tournament engine (`electron/tournament/`)
 
-`tournamentManager` (instantiated at the bottom of `electron/tournament.ts`) holds the entire live tournament — levels, tables, seats, busted players, timer interval. The renderer is a thin view: it calls IPC methods to mutate state and re-renders from `onTournamentState` events. **Do not mirror tournament state in the renderer**; always read it from `window.api.getTournamentState()` (initial fetch) or the `onTournamentState` payload.
+The tournament is one plain object, `Tournament` (`state.ts`). The rules change it in place and know nothing of Electron, the database or windows:
 
-Multiple `BrowserWindow`s (main control panel, projector, structure editor) can be open simultaneously. Windows that display tournament state must be registered via `tournamentManager.addWindow(win)` so they receive broadcasts (the structure-editor window is deliberately *not* registered — it doesn't render tournament state). `broadcastState()` is called after every mutation and also persists state to SQLite via `save()`. `addWindow()` also sends an immediate `onTournamentState`, but a new page is not listening yet when it goes out: every view must still fetch `getTournamentState()` when it mounts.
+- `clock.ts`: real time into tournament time, levels, sleep.
+- `seating.ts`: draws, merging, balancing, the final table. Every function returns the `SeatMove[]` to announce.
+- `standings.ts`: eliminations, places and prizes.
+- `snapshot.ts`: to and from the `state` JSON column, tolerating rows of any earlier version.
+
+`manager.ts` is the only part with side effects. `tournamentManager` (one instance, `index.ts`) applies one action with those rules, then saves once and announces once. Put new rules in the modules and test them there; keep the manager thin.
+
+The renderer is a thin view: it calls `window.api` and re-renders from `onTournamentState`. **Do not mirror tournament state in the renderer.** Windows that show it are registered with `tournamentManager.addWindow(win)` (`electron/windows.ts`); the structure editor is not. `addWindow()` sends the state right away, but a new page is not listening yet, so every view must still fetch `getTournamentState()` when it mounts.
 
 ### Tournament persistence and resume
 
@@ -34,8 +41,6 @@ Tournaments are rows in the `Tournaments` table with `status = 'running' | 'arch
 Two ways a tournament ends, both of which archive it:
 - `reset()` (`stopTournament`) archives the current tournament and clears the singleton — the "archive without results" path.
 - `finalize(survivorIds, eliminatedIds)` (`finalizeTournament`) writes per-player results and archives in one transaction, then clears. See the results model below.
-
-`reset()` and `finalize()` share `clearInMemory()` for the singleton teardown; archiving is the caller's responsibility (don't double-archive).
 
 ### Per-player results, standings, and finalize
 
@@ -46,13 +51,13 @@ How the engine knows each player's place and playtime:
 - **Survivors** — players still seated (or unassigned) at finalize time take the top places. The engine can't know their relative order, so `getStandings()` returns them ordered by seating and the operator reorders them in `FinalizeStandingsModal`, which can also correct the order of the eliminated players. `rankPlayers()` applies both orders and is the only place that assigns places and prizes. Survivors' playtime is the full `elapsedTime`.
 - **Earnings are never stored** — `earnings = prize − entry_fee` is computed on read: per row in the renderer, totals per currency in `getPlayerProfile()`.
 
-`entryFee`, `bustElapsed` and `bustNumber` are part of the persisted `state` JSON (round-tripped through `getStateForSave()` / `applySavedState()`), so a finalize works correctly even after an app restart.
+`entryFee`, `bustElapsed` and `bustNumber` are part of the persisted `state` JSON (`toSnapshot()` / `readSnapshot()`), so a finalize works correctly even after an app restart.
 
 ### Auto-balance / auto-merge / final table
 
-`checkTableHealth()` runs after every bust, and when the last waiting player has been seated. Priority: final-table shuffle (everyone fits one table and `shuffleFinalTable` is on) → auto-merge (`autoMerge` on and active players fit into N-1 tables: removes the last table and redistributes) → auto-balance (`autoBalance` on and `max - min >= 2` players across tables: moves one player at a time, drawn at random from the fullest table). All three pause the timer before moving players, and all three emit `SeatMove[]` arrays via `broadcastMoves()` — the renderer's `SeatMovePopup` listens for `onSeatMoves` and queues batches (a merge can immediately trigger a balance).
+`tidyTables()` (`seating.ts`) runs after every bust, and when the last waiting player has been seated, but not after the first draw. In order: final table (`shuffleFinalTable`, and everyone fits on one table) → merge (`autoMerge`, and everyone fits without the last table) → balance (`autoBalance`, and two tables differ by 2 or more; who moves is drawn from the fullest table). If anyone moves, the clock pauses and `SeatMovePopup` shows who.
 
-**Capacity counts unassigned players.** `checkTableHealth()`'s `totalActive` includes `unassignedPlayers`, so a merge/collapse never removes seats a pending player needs, and `collapseToFinalTable()` draws unassigned players into the final table. `unbustPlayer()` calls `ensureSeatCapacity()`, which opens a new table if the room is full — otherwise un-busting into a full room would deadlock the tournament (play is blocked while anyone is unassigned). `bustPlayer()` also works on unassigned players so an accidental un-bust is always reversible. Seat draws use the exported Fisher–Yates `shuffle()` helper — don't reintroduce `sort(() => Math.random() - 0.5)`.
+**People waiting for a seat count as playing**, so a merge never takes away a seat they need. `unbustPlayer()` opens a table if the room is full, or the tournament would be blocked: the Play button is disabled while anyone waits. That table closes again by itself when it is not needed after all. Use `shuffle()` for every draw; `sort(() => Math.random() - 0.5)` is not fair.
 
 ### Database
 
@@ -67,7 +72,7 @@ How the engine knows each player's place and playtime:
 
 Player photos are not stored in SQLite; `addPlayer` / `updatePlayer` copy the source file into `userData/photos/` (`importMedia()` in `electron/media.ts`) and store the absolute path in `photo_path`; replacing a photo unlinks the old file. Delete media only through `deleteMedia()` (`electron/media.ts`), which refuses any path outside the media folders: paths can come from an imported backup. Photos are then loaded in the renderer via the `media://` protocol (`mediaUrl(...)`), not `file://` — the protocol handler only serves files under `userData/photos` and `userData/projector`.
 
-**State snapshots are PII-sanitized:** `getStateForSave()` persists only `id`/`name`/`nickname`/`photo_path` per player (never `email`). If you add fields to `Player`, decide explicitly whether they belong in `sanitizePlayer()`.
+**State snapshots are PII-sanitized:** `toPlayer()` keeps only `id`/`name`/`nickname`/`photo_path` of each player (never `email`). If you add a field to `Player`, decide whether it may outlive a deleted player.
 
 ### Backup export/import
 
@@ -112,7 +117,7 @@ When a player busts, their seat is cleared (`seat.player = null`) and the `Playe
 
 ### The number of tables only matters for the first seating
 
-The creator sends `tableCount`. `doSeatPlayers()` opens that many tables, but never too few to seat everyone and never more than there are players. After that, auto-merge closes tables whenever everyone fits on fewer, so a generous table count does not survive the first bust with auto-merge on.
+The creator sends `tableCount`. The first draw (`seatEveryone()`) opens that many tables, but never too few to seat everyone and never more than there are players. After that, auto-merge closes tables whenever everyone fits on fewer, so a generous table count does not survive the first bust with auto-merge on.
 
 ### Failures must be visible
 

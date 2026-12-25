@@ -316,8 +316,12 @@ test('the structure editor never loses or overwrites work', async () => {
     await question.getByRole('button', { name: 'Cancel' }).click();
     expect((await state(page)).isActive).toBe(false); // the control panel still answers
     await closeWindow();
+    // The window can be gone before the click is reported as done.
     const closed = editor.waitForEvent('close');
-    await question.getByRole('button', { name: 'Discard changes' }).click();
+    await question
+        .getByRole('button', { name: 'Discard changes' })
+        .click()
+        .catch(() => {});
     await closed;
     expect(await names()).toEqual(['Standard Turbo', 'Deep Stack', 'Brand New 2']);
     expect(problems).toEqual([]);

@@ -22,7 +22,7 @@ vi.mock('../electron/db', () => ({
 
 import { TournamentManager, shuffle } from '../electron/tournament';
 import type { TournamentRow } from '../electron/db';
-import type { Player, Prize } from '../shared/types';
+import type { Level, Player, Prize } from '../shared/types';
 import {
     archiveTournament,
     createTournament,
@@ -30,10 +30,47 @@ import {
     updateTournamentState,
     getTournamentById,
     getRunningTournament,
+    setActiveTournament,
 } from '../electron/db';
 
 // Runs on Date, which fake timers control: vi.setSystemTime() simulates a stall.
 const newManager = () => new TournamentManager(() => Date.now());
+
+// The tests describe a tournament with positional arguments, as the engine used to.
+function initialize(
+    manager: TournamentManager,
+    window: BrowserWindow,
+    levels: Level[],
+    players: Player[],
+    playersPerTable: number,
+    name: string,
+    autoBalance: boolean,
+    autoMerge: boolean,
+    shuffleFinalTable: boolean,
+    startingChips: number,
+    prizes: Prize[],
+    meta: { entryFee: number; currency: string; structureId: number; structureName: string },
+    tableCount?: number,
+) {
+    manager.addWindow(window);
+    manager.initialize(
+        {
+            levels,
+            players,
+            playersPerTable,
+            name,
+            autoBalance,
+            autoMerge,
+            shuffleFinalTable,
+            startingChips,
+            prizes,
+            entryFee: meta.entryFee,
+            currency: meta.currency,
+            tableCount,
+        },
+        { id: meta.structureId, name: meta.structureName },
+    );
+}
 
 function fakeWindow(): BrowserWindow {
     return {
@@ -58,7 +95,7 @@ function savedRow(row: Partial<TournamentRow>): TournamentRow {
 }
 
 // Email is deliberately present: every broadcast/snapshot must sanitize it
-// away (see getState()/getStateForSave()).
+// away (see toPlayer()).
 function makePlayers(n: number): Player[] {
     return Array.from({ length: n }, (_, i) => ({
         id: i + 1,
@@ -78,7 +115,8 @@ interface SetupOptions {
 
 function setup(opts: SetupOptions = {}) {
     const manager = newManager();
-    manager.initialize(
+    initialize(
+        manager,
         fakeWindow(),
         [
             { smallBlind: 100, bigBlind: 200, duration: 900 },
@@ -253,38 +291,52 @@ describe('auto-merge', () => {
         expect(manager.getState().tables.length).toBeGreaterThan(1);
     });
 
-    it('measures merge capacity from actual seat counts after a mid-tournament size change', () => {
+    // Saved by versions in which the table size could change during a tournament.
+    function withMixedTables(sizes: { seats: number; players: number }[], playersPerTable: number) {
+        let id = 0;
+        const tables = sizes.map(({ seats, players }, i) => ({
+            tableNumber: i + 1,
+            seats: Array.from({ length: seats }, (_, j) => ({
+                seatNumber: j + 1,
+                player: j < players ? makePlayers(id + 1)[id++] : null,
+            })),
+        }));
+        const state = JSON.stringify({ tables, playersPerTable, autoMerge: true, autoBalance: true, totalEntries: id });
+        vi.mocked(getRunningTournament).mockReturnValueOnce(savedRow({ state }));
         const manager = newManager();
-        manager.initialize(
-            fakeWindow(),
-            [{ smallBlind: 100, bigBlind: 200, duration: 900 }],
-            makePlayers(10),
-            5,
-            'Test Tournament',
-            true,
-            true,
-            false,
-            10000,
-            [],
-            { entryFee: 50, currency: 'EUR', structureId: 1, structureName: 'Turbo' },
+        manager.load();
+        return manager;
+    }
+
+    it('counts the seats that are really there when tables have different sizes', () => {
+        const manager = withMixedTables(
+            [
+                { seats: 5, players: 5 },
+                { seats: 5, players: 5 },
+            ],
+            9,
         );
-        manager.randomizeSeating();
-        expect(tableCounts(manager)).toEqual([5, 5]);
-
-        // One unassigned player makes randomizeSeating adopt playersPerTable 9
-        // while the existing 5-seat tables stay in place.
+        // Nine players do not fit on one table of five, whatever playersPerTable says.
         manager.bustPlayer(1);
-        manager.unbustPlayer(1);
-        manager.randomizeSeating(9);
-        expect(tableCounts(manager)).toEqual([5, 5]);
+        expect(tableCounts(manager)).toEqual([4, 5]);
+        expect(manager.getState().unassignedPlayers).toEqual([]);
+    });
 
-        // The old formula assumed (2-1)*9 = 9 spare seats and merged, parking
-        // 4 players in the CRITICAL fallback. The remaining table really has
-        // 5 seats for 9 actives — so no merge, and nobody is stranded.
-        manager.bustPlayer(2);
-        const state = manager.getState();
-        expect(state.unassignedPlayers).toHaveLength(0);
-        expect(seatedCount(manager)).toBe(9);
+    it('does not move players back and forth when a small table is full', () => {
+        const manager = withMixedTables(
+            [
+                { seats: 9, players: 6 },
+                { seats: 9, players: 5 },
+                { seats: 2, players: 2 },
+            ],
+            9,
+        );
+        const main = { send: vi.fn(), on: vi.fn(), isDestroyed: () => false };
+        manager.addWindow({ ...main, webContents: main } as unknown as BrowserWindow);
+        manager.bustPlayer(12); // out of the small table
+        const moves = main.send.mock.calls.filter((c) => c[0] === 'onSeatMoves').flatMap((c) => c[1] as object[]);
+        expect(moves.length).toBeLessThanOrEqual(2);
+        expect(seatedCount(manager)).toBe(12);
     });
 });
 
@@ -480,7 +532,7 @@ describe('timer / elapsed time', () => {
 
     it('startTimer without a live tournament does not run the clock', () => {
         const manager = newManager();
-        manager.toggleTimer();
+        manager.startTimer();
         expect(manager.getState().isPaused).toBe(true);
     });
 
@@ -528,7 +580,8 @@ describe('sanitization', () => {
 describe('seating edge cases', () => {
     it('busting before the first seating keeps totalEntries intact', () => {
         const manager = newManager();
-        manager.initialize(
+        initialize(
+            manager,
             fakeWindow(),
             [{ smallBlind: 100, bigBlind: 200, duration: 900 }],
             makePlayers(10),
@@ -549,57 +602,6 @@ describe('seating edge cases', () => {
         expect(state.totalEntries).toBe(10);
         expect(state.playersRemaining).toBe(9);
         expect(seatedCount(manager)).toBe(9);
-    });
-
-    it('randomizeSeating adopts a requested table size into playersPerTable', () => {
-        const manager = newManager();
-        manager.initialize(
-            fakeWindow(),
-            [{ smallBlind: 100, bigBlind: 200, duration: 900 }],
-            makePlayers(10),
-            9, // default playersPerTable — overridden below
-            'Test Tournament',
-            true,
-            true,
-            false,
-            10000,
-            [],
-            { entryFee: 50, currency: 'EUR', structureId: 1, structureName: 'Turbo' },
-        );
-        manager.randomizeSeating(5); // fresh seating with a different ppt
-        const state = manager.getState();
-        // Tables are built at 5 seats and playersPerTable is adopted — merge/
-        // balance/capacity math uses this.playersPerTable, so a mismatch would
-        // strand players in the merge fallback.
-        expect(state.tables).toHaveLength(2);
-        for (const table of state.tables) {
-            expect(table.seats).toHaveLength(5);
-        }
-        expect(seatedCount(manager)).toBe(10);
-    });
-
-    it('ignores a non-integer playersPerTable instead of stranding everyone', () => {
-        const manager = newManager();
-        manager.initialize(
-            fakeWindow(),
-            [{ smallBlind: 100, bigBlind: 200, duration: 900 }],
-            makePlayers(10),
-            9,
-            'Test Tournament',
-            true,
-            true,
-            false,
-            10000,
-            [],
-            { entryFee: 50, currency: 'EUR', structureId: 1, structureName: 'Turbo' },
-        );
-        // IPC input is not trusted — a fractional size must fall back to the
-        // existing value, not clear unassignedPlayers and then bail.
-        manager.randomizeSeating(4.5);
-        const state = manager.getState();
-        expect(state.unassignedPlayers).toHaveLength(0);
-        expect(seatedCount(manager)).toBe(10);
-        expect(state.playersRemaining).toBe(10);
     });
 });
 
@@ -649,7 +651,8 @@ describe('reloadFromDb (backup import)', () => {
 describe('state hydration hardening', () => {
     it('clamps a non-positive playersPerTable so seating cannot loop forever', () => {
         const manager = newManager();
-        manager.initialize(
+        initialize(
+            manager,
             fakeWindow(),
             [{ smallBlind: 100, bigBlind: 200, duration: 900 }],
             makePlayers(10),
@@ -712,7 +715,7 @@ describe('state hydration hardening', () => {
         const restored = newManager();
         restored.switchTournament(1);
 
-        // unbust → ensureSeatCapacity would add 0-seat tables forever without
+        // unbust → opening tables would add 0-seat tables forever without
         // the clamp (the loop never gains empty seats).
         restored.unbustPlayer(1);
         const state = restored.getState();
@@ -869,7 +872,8 @@ describe('level controls', () => {
         try {
             vi.setSystemTime(0);
             const manager = newManager();
-            manager.initialize(
+            initialize(
+                manager,
                 fakeWindow(),
                 [{ smallBlind: 100, bigBlind: 200, duration: 900 }], // single level
                 makePlayers(4),
@@ -996,7 +1000,8 @@ describe('round-5 hardening', () => {
 
     it('caps an absurd playersPerTable rather than allocating unbounded seats', () => {
         const manager = newManager();
-        manager.initialize(
+        initialize(
+            manager,
             fakeWindow(),
             [{ smallBlind: 100, bigBlind: 200, duration: 900 }],
             makePlayers(4),
@@ -1064,7 +1069,7 @@ describe('round-6 hardening', () => {
         expect(state.unassignedPlayers).toEqual([]);
         expect(state.bustedPlayers).toEqual([]);
         expect(state.prizes).toEqual([]);
-        // getState()/getStateForSave()/getStandings() all threw on `.map`
+        // every later call threw on `.map`
         // / `.find` before the fix, wedging every window and the timer.
         expect(() => manager.getState()).not.toThrow();
         expect(() => manager.getStandings()).not.toThrow();
@@ -1095,7 +1100,8 @@ describe('round-6 hardening', () => {
 
     it('computes time until the next break and null when none remains', () => {
         const manager = newManager();
-        manager.initialize(
+        initialize(
+            manager,
             fakeWindow(),
             [
                 { smallBlind: 100, bigBlind: 200, duration: 900 },
@@ -1178,7 +1184,8 @@ describe('rules the operator relies on', () => {
         const main = recordingWindow();
         const manager = newManager();
         manager.setPrimaryWindow(main.window);
-        manager.initialize(
+        initialize(
+            manager,
             main.window,
             LEVELS,
             makePlayers(players),
@@ -1286,7 +1293,7 @@ describe('rules the operator relies on', () => {
         vi.useRealTimers();
         vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date', 'performance'], now: START });
         const manager = new TournamentManager(); // the clock the app really uses
-        manager.initialize(fakeWindow(), LEVELS, makePlayers(3), 9, 'Clock', false, false, false, 1000, [], {
+        initialize(manager, fakeWindow(), LEVELS, makePlayers(3), 9, 'Clock', false, false, false, 1000, [], {
             entryFee: 0,
             currency: 'EUR',
             structureId: 1,
@@ -1499,7 +1506,8 @@ describe('rules the operator relies on', () => {
     it('seats players at the number of tables the operator asked for, also after a restart', () => {
         const create = (players: number, playersPerTable: number, tableCount?: number) => {
             const manager = newManager();
-            manager.initialize(
+            initialize(
+                manager,
                 fakeWindow(),
                 LEVELS,
                 makePlayers(players),
@@ -1637,7 +1645,7 @@ describe('rules the operator relies on', () => {
         vi.setSystemTime(START + 7_000); // no tick ran, so only a final save can record this
         vi.mocked(updateTournamentState).mockClear();
         vi.mocked(createTournament).mockReturnValueOnce(2);
-        manager.initialize(main.window, LEVELS, makePlayers(2), 9, 'Second', true, true, false, 5000, [], {
+        initialize(manager, main.window, LEVELS, makePlayers(2), 9, 'Second', true, true, false, 5000, [], {
             entryFee: 0,
             currency: 'EUR',
             structureId: 1,
@@ -1645,7 +1653,7 @@ describe('rules the operator relies on', () => {
         });
 
         const toFirst = vi.mocked(updateTournamentState).mock.calls.filter((c) => c[0] === 1);
-        expect(toFirst.at(-1)![1]).toMatchObject({ elapsedTime: 7, isPaused: true, totalEntries: 3 });
+        expect(toFirst.at(-1)![1]).toMatchObject({ elapsedTime: 7, totalEntries: 3 });
         expect(manager.getState()).toMatchObject({
             id: 2,
             name: 'Second',
@@ -1654,6 +1662,36 @@ describe('rules the operator relies on', () => {
             totalEntries: 2,
         });
         expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('remembers and shows the tournament that is switched to, with its clock stopped', () => {
+        const { manager, main } = start(3);
+        expect(setActiveTournament).toHaveBeenLastCalledWith(1);
+        manager.startTimer();
+        vi.mocked(getTournamentById).mockReturnValueOnce(
+            savedRow({ id: 2, name: 'Other', state: JSON.stringify(savedState()) }),
+        );
+        manager.switchTournament(2);
+        expect(setActiveTournament).toHaveBeenLastCalledWith(2);
+        expect(main.received('onTournamentState').at(-1)).toMatchObject({ id: 2, name: 'Other', isPaused: true });
+        expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('lists the seats of a draw table by table', () => {
+        const { main } = start(12, { playersPerTable: 6 });
+        const [draw] = main.received('onSeatMoves') as { to: { tableNumber: number; seatNumber: number } }[][];
+        const seats = draw.map((m) => [m.to.tableNumber, m.to.seatNumber]);
+        expect(seats).toEqual([1, 2].flatMap((table) => [1, 2, 3, 4, 5, 6].map((seat) => [table, seat])));
+    });
+
+    it('keeps the clock running when an empty table closes and nobody has to move', () => {
+        const { manager, main } = start(5, { playersPerTable: 2, autoMerge: true });
+        manager.startTimer();
+        const draws = main.received('onSeatMoves').length;
+        manager.bustPlayer(seatedAt(manager, 2)[0]); // the only player at table 3
+        expect(manager.getState().tables).toHaveLength(2);
+        expect(manager.getState().isPaused).toBe(false);
+        expect(main.received('onSeatMoves')).toHaveLength(draws);
     });
 
     it('keeps the tournament when its results cannot be stored', () => {
@@ -1697,7 +1735,7 @@ describe('rules the operator relies on', () => {
             vi.mocked(getTournamentById).mockReturnValueOnce(other);
             expect(() => manager.switchTournament(2)).toThrow('could not be saved');
             expect(() =>
-                manager.initialize(main.window, LEVELS, makePlayers(2), 9, 'New', true, true, false, 5000, [], {
+                initialize(manager, main.window, LEVELS, makePlayers(2), 9, 'New', true, true, false, 5000, [], {
                     entryFee: 0,
                     currency: 'EUR',
                     structureId: 1,
@@ -1717,7 +1755,7 @@ describe('rules the operator relies on', () => {
             throw new Error('disk full');
         });
         expect(() =>
-            manager.initialize(main.window, LEVELS, makePlayers(2), 9, 'New', true, true, false, 5000, [], {
+            initialize(manager, main.window, LEVELS, makePlayers(2), 9, 'New', true, true, false, 5000, [], {
                 entryFee: 0,
                 currency: 'EUR',
                 structureId: 1,

@@ -61,10 +61,46 @@ vi.mock('../electron/db', () => ({
 }));
 
 import { TournamentManager } from '../electron/tournament';
-import type { Level, Prize, SeatLocation, SeatMove, TournamentState } from '../shared/types';
+import type { Level, Player, Prize, SeatLocation, SeatMove, TournamentState } from '../shared/types';
 
 // Runs on Date, which fake timers control: vi.setSystemTime() simulates a stall.
 const newManager = () => new TournamentManager(() => Date.now());
+
+// The tests describe a tournament with positional arguments, as the engine used to.
+function initialize(
+    manager: TournamentManager,
+    window: BrowserWindow,
+    levels: Level[],
+    players: Player[],
+    playersPerTable: number,
+    name: string,
+    autoBalance: boolean,
+    autoMerge: boolean,
+    shuffleFinalTable: boolean,
+    startingChips: number,
+    prizes: Prize[],
+    meta: { entryFee: number; currency: string; structureId: number; structureName: string },
+    tableCount?: number,
+) {
+    manager.addWindow(window);
+    manager.initialize(
+        {
+            levels,
+            players,
+            playersPerTable,
+            name,
+            autoBalance,
+            autoMerge,
+            shuffleFinalTable,
+            startingChips,
+            prizes,
+            entryFee: meta.entryFee,
+            currency: meta.currency,
+            tableCount,
+        },
+        { id: meta.structureId, name: meta.structureName },
+    );
+}
 
 // Enough to catch every fault tried so far in about two seconds. For a longer run:
 // RANDOM_PLAYS=5000 npx vitest run tests/tournament.random.test.ts
@@ -162,7 +198,8 @@ function play(seed: number, setup: Setup, operations: Operation[]) {
         }) as unknown as BrowserWindow;
 
     let manager = newManager();
-    manager.initialize(
+    initialize(
+        manager,
         openWindow(),
         setup.levels,
         Array.from({ length: setup.players }, (_, i) => ({ id: i + 1, name: `P${i + 1}` })),
@@ -286,6 +323,8 @@ function play(seed: number, setup: Setup, operations: Operation[]) {
             'playtime',
         ).toEqual(standings.map((r) => (r.isSurvivor ? after.elapsedTime : exits.get(r.playerId)!.playtime)));
 
+        const numbers = after.tables.map((t) => t.tableNumber);
+        expect(new Set(numbers).size, 'table numbers').toBe(numbers.length);
         for (const table of after.tables)
             expect(
                 table.seats.map((s) => s.seatNumber),
