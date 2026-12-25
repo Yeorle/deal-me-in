@@ -168,7 +168,7 @@ const ManagePlayersPanel: React.FC<ManagePlayersPanelProps> = ({
                                                 </div>
                                                 {seat.player && (
                                                     <button
-                                                        onClick={() => setBustTarget(seat.player!)}
+                                                        onClick={() => setBustTarget(seat.player)}
                                                         className="text-micro uppercase text-ink-muted hover:text-danger transition-colors font-medium"
                                                     >
                                                         {t('manage.bust')}

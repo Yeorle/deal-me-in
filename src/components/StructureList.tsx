@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Structure } from '../../shared/types';
+import { Level, Structure } from '../../shared/types';
 import { useSettings } from '../i18n/useSettings';
 
 const StructureList: React.FC = () => {
@@ -21,10 +21,10 @@ const StructureList: React.FC = () => {
     };
 
     useEffect(() => {
-        fetchStructures();
+        void fetchStructures();
         // The main process broadcasts after every structure mutation (saves
         // happen in the separate editor window), so no polling is needed.
-        const removeListener = window.ipcRenderer.on('structures-updated', fetchStructures);
+        const removeListener = window.ipcRenderer.on('structures-updated', () => void fetchStructures());
         return () => removeListener();
     }, []);
 
@@ -49,7 +49,7 @@ const StructureList: React.FC = () => {
                 await window.api.deleteStructure(structureToDelete);
                 setIsDeleteModalOpen(false);
                 setStructureToDelete(null);
-                fetchStructures();
+                void fetchStructures();
             } catch (error) {
                 console.error('Failed to delete structure:', error);
                 // The modal must not just sit there looking hung — say why
@@ -90,7 +90,7 @@ const StructureList: React.FC = () => {
                                 <span className="text-ink tabular">
                                     {(() => {
                                         try {
-                                            return JSON.parse(struct.data || '[]').length;
+                                            return (JSON.parse(struct.data || '[]') as Level[]).length;
                                         } catch {
                                             return '–';
                                         }

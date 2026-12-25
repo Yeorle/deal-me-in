@@ -160,6 +160,19 @@ function reloadAfterCrash(w: BrowserWindow) {
     });
 }
 
+// Loads the interface at one of its routes (see App.tsx).
+function showRoute(w: BrowserWindow, route: string) {
+    const loading = VITE_DEV_SERVER_URL
+        ? w.loadURL(`${VITE_DEV_SERVER_URL}#${route}`)
+        : // loadFile turns the path into a URL (Windows backslashes, special characters);
+          // hand-built file:// strings do not.
+          w.loadFile(path.join(RENDERER_DIST, 'index.html'), { hash: route });
+    loading.catch((e) => {
+        // Closing a window while it loads also ends up here.
+        if (!w.isDestroyed()) console.error(`Failed to load ${route}`, e);
+    });
+}
+
 function broadcastToAllWindows(channel: string, payload?: unknown) {
     for (const w of BrowserWindow.getAllWindows()) {
         if (!w.isDestroyed()) w.webContents.send(channel, payload);
@@ -252,11 +265,7 @@ function createWindow() {
         if (win === created) win = null;
     });
 
-    if (VITE_DEV_SERVER_URL) {
-        created.loadURL(VITE_DEV_SERVER_URL);
-    } else {
-        created.loadFile(path.join(RENDERER_DIST, 'index.html'));
-    }
+    showRoute(created, '/');
 
     // Register the window so it receives `timer-update` / `seat-moves-notification`
     // broadcasts. This must happen for every window we create — including ones
@@ -594,13 +603,7 @@ app.whenReady()
             });
             hardenWindow(created);
 
-            if (VITE_DEV_SERVER_URL) {
-                created.loadURL(`${VITE_DEV_SERVER_URL}#/projector`);
-            } else {
-                // loadFile handles path→URL conversion (Windows backslashes, drive
-                // letters, special characters); hand-built file:// strings do not.
-                created.loadFile(path.join(RENDERER_DIST, 'index.html'), { hash: '/projector' });
-            }
+            showRoute(created, '/projector');
 
             tournamentManager.addWindow(created);
         });
@@ -797,11 +800,7 @@ app.whenReady()
             });
             hardenWindow(created);
 
-            if (VITE_DEV_SERVER_URL) {
-                created.loadURL(`${VITE_DEV_SERVER_URL}#${hash}`);
-            } else {
-                created.loadFile(path.join(RENDERER_DIST, 'index.html'), { hash });
-            }
+            showRoute(created, hash);
         });
 
         ipcMain.on('editor:unsaved-changes', (_event, hasChanges: boolean) => {

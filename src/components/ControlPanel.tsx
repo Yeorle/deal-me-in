@@ -133,12 +133,21 @@ const ControlPanel: React.FC = () => {
         return window.api.onProjectorOpen(setIsProjectorOpen);
     }, []);
 
+    const loadRunningTournaments = async () => {
+        try {
+            const running = await window.api.getRunningTournaments();
+            setRunningTournaments(running);
+        } catch (e) {
+            console.error('Failed to load running tournaments', e);
+        }
+    };
+
     // The running-tournament list only changes on create/switch/finalize, so
     // refresh it when the active tournament id changes — not on every one of
     // the ~1/sec timer-update broadcasts (each refresh is an IPC round-trip +
     // SQLite query).
     useEffect(() => {
-        loadRunningTournaments();
+        void loadRunningTournaments();
     }, [timerState.id, timerState.isActive]);
 
     const handlePlayPause = () => {
@@ -147,7 +156,7 @@ const ControlPanel: React.FC = () => {
     };
 
     const handleToggleProjector = () => {
-        run(() => (isProjectorOpen ? window.api.closeProjector() : window.api.openProjector()));
+        void run(() => (isProjectorOpen ? window.api.closeProjector() : window.api.openProjector()));
     };
 
     const sliderValue = dragTime ?? timerState.remainingTime;
@@ -163,17 +172,8 @@ const ControlPanel: React.FC = () => {
         await window.api.createTournament(config);
     };
 
-    const loadRunningTournaments = async () => {
-        try {
-            const running = await window.api.getRunningTournaments();
-            setRunningTournaments(running);
-        } catch (e) {
-            console.error('Failed to load running tournaments', e);
-        }
-    };
-
     const handleSwitchTournament = (id: number) => {
-        run(() => window.api.switchTournament(id));
+        void run(() => window.api.switchTournament(id));
     };
 
     const hasUnassigned = !!timerState.unassignedPlayers && timerState.unassignedPlayers.length > 0;
@@ -433,7 +433,7 @@ const ControlPanel: React.FC = () => {
                 onClose={() => setIsFinalizeOpen(false)}
                 onFinalized={() => {
                     setIsFinalizeOpen(false);
-                    loadRunningTournaments();
+                    void loadRunningTournaments();
                 }}
             />
         </div>

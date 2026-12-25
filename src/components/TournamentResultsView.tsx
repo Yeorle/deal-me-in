@@ -90,7 +90,7 @@ const TournamentResultsView: React.FC = () => {
                                     <tr
                                         key={r.player_id}
                                         onClick={() => {
-                                            if (!deleted) navigate(`/players/${r.player_id}`);
+                                            if (!deleted) void navigate(`/players/${r.player_id}`);
                                         }}
                                         className={`transition-colors ${deleted ? '' : 'hover:bg-surface-sunken cursor-pointer'}`}
                                     >
