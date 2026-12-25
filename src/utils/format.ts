@@ -52,7 +52,7 @@ export const currencySymbol = (currency: string, language: 'en' | 'fr' = 'en'): 
             currency,
             currencyDisplay: 'narrowSymbol',
         }).formatToParts(0);
-        return parts.find(p => p.type === 'currency')?.value ?? currency;
+        return parts.find((p) => p.type === 'currency')?.value ?? currency;
     } catch {
         return currency;
     }

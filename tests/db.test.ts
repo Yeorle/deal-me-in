@@ -18,8 +18,21 @@ vi.mock('electron', () => ({
 import * as db from '../electron/db';
 import { exportAllData, importAllData } from '../electron/backup';
 
-interface PlayerRow { id: number; name: string; email: string | null; photo_path: string | null; is_deleted: number }
-interface TournamentRow { id: number; status: string; state: string; structure_id: number | null; structure_name: string | null; end_date: string | null }
+interface PlayerRow {
+    id: number;
+    name: string;
+    email: string | null;
+    photo_path: string | null;
+    is_deleted: number;
+}
+interface TournamentRow {
+    id: number;
+    status: string;
+    state: string;
+    structure_id: number | null;
+    structure_name: string | null;
+    end_date: string | null;
+}
 
 const META = { entryFee: 20, currency: 'EUR', structureId: 1, structureName: 'Standard Turbo' };
 const tempDirs: string[] = [];
@@ -53,7 +66,7 @@ function result(playerId: number, place: number, prize = 0, entryFee = 20) {
 }
 
 beforeEach(() => {
-    vi.spyOn(console, 'log').mockImplementation(() => { });
+    vi.spyOn(console, 'log').mockImplementation(() => {});
     openFreshDatabase();
 });
 
@@ -88,11 +101,14 @@ describe('migration from the first schema', () => {
             CREATE TABLE Tournaments (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, start_date TEXT, end_date TEXT, status TEXT DEFAULT 'running', state JSON);
         `);
         old.prepare('INSERT INTO Players (name, email) VALUES (?, ?)').run('Alice', 'alice@example.com');
-        old.prepare('INSERT INTO Tournaments (name, state) VALUES (?, ?)').run('Old Night', JSON.stringify({
-            tables: [{ seats: [{ player: { id: 1, name: 'Alice', email: 'alice@example.com' } }] }],
-            unassignedPlayers: [],
-            bustedPlayers: [],
-        }));
+        old.prepare('INSERT INTO Tournaments (name, state) VALUES (?, ?)').run(
+            'Old Night',
+            JSON.stringify({
+                tables: [{ seats: [{ player: { id: 1, name: 'Alice', email: 'alice@example.com' } }] }],
+                unassignedPlayers: [],
+                bustedPlayers: [],
+            }),
+        );
         old.close();
     }
 
@@ -131,9 +147,9 @@ describe('deletePlayer', () => {
 
         db.deletePlayer(alice.id);
 
-        expect(players().map(p => p.id)).not.toContain(alice.id);
+        expect(players().map((p) => p.id)).not.toContain(alice.id);
         expect(db.getPlayerProfile(alice.id)).toBeNull();
-        const stored = db.getAllRowsForExport().players.find(p => p.id === alice.id);
+        const stored = db.getAllRowsForExport().players.find((p) => p.id === alice.id);
         expect(stored).toMatchObject({ is_deleted: 1, name: '', nickname: null, email: null, photo_path: null });
         expect(db.getTournamentResults(id)?.results).toMatchObject([
             { player_id: alice.id, place: 1, prize: 100, is_deleted: 1 },
@@ -144,7 +160,14 @@ describe('deletePlayer', () => {
     it('removes the player from saved tournament states and corrects the count', () => {
         const [seated, waiting, busted, other] = players();
         const id = createTournament({
-            tables: [{ seats: [{ player: { id: seated.id, name: seated.name } }, { player: { id: other.id, name: other.name } }] }],
+            tables: [
+                {
+                    seats: [
+                        { player: { id: seated.id, name: seated.name } },
+                        { player: { id: other.id, name: other.name } },
+                    ],
+                },
+            ],
             unassignedPlayers: [{ id: waiting.id, name: waiting.name }],
             bustedPlayers: [{ id: busted.id, name: busted.name }],
             bustElapsed: { [busted.id]: 60 },
@@ -164,9 +187,14 @@ describe('deletePlayer', () => {
     });
 
     it('knows which running tournaments a player is in', () => {
-        const [seated, waiting, busted, other] = players().map(p => ({ id: p.id, name: p.name }));
-        const id = createTournament({ tables: [{ seats: [{ player: seated }, { player: null }] }], unassignedPlayers: [waiting], bustedPlayers: [busted] });
-        for (const p of [seated, waiting, busted]) expect(db.getRunningTournamentsWithPlayer(p.id)).toEqual(['Friday Night']);
+        const [seated, waiting, busted, other] = players().map((p) => ({ id: p.id, name: p.name }));
+        const id = createTournament({
+            tables: [{ seats: [{ player: seated }, { player: null }] }],
+            unassignedPlayers: [waiting],
+            bustedPlayers: [busted],
+        });
+        for (const p of [seated, waiting, busted])
+            expect(db.getRunningTournamentsWithPlayer(p.id)).toEqual(['Friday Night']);
         expect(db.getRunningTournamentsWithPlayer(other.id)).toEqual([]);
         db.archiveTournament(id);
         expect(db.getRunningTournamentsWithPlayer(seated.id)).toEqual([]);
@@ -186,13 +214,28 @@ describe('deletePlayer', () => {
 describe('updatePlayer', () => {
     it('also updates the copies in running tournaments, but not in past ones', () => {
         const [alice, bob] = players();
-        const state = { tables: [{ seats: [{ player: { id: alice.id, name: alice.name, photo_path: '/old.jpg' } }, { player: { id: bob.id, name: bob.name } }] }], unassignedPlayers: [], bustedPlayers: [] };
+        const state = {
+            tables: [
+                {
+                    seats: [
+                        { player: { id: alice.id, name: alice.name, photo_path: '/old.jpg' } },
+                        { player: { id: bob.id, name: bob.name } },
+                    ],
+                },
+            ],
+            unassignedPlayers: [],
+            bustedPlayers: [],
+        };
         const [running, past] = [createTournament(state), createTournament(state)];
         db.archiveTournament(past);
 
         db.updatePlayer({ id: alice.id, name: 'Alicia', nickname: 'Al' });
-        const seats = (id: number) => JSON.parse(tournament(id).state).tables[0].seats.map((s: { player: object }) => s.player);
-        expect(seats(running)).toEqual([{ id: alice.id, name: 'Alicia', nickname: 'Al' }, { id: bob.id, name: bob.name }]);
+        const seats = (id: number) =>
+            JSON.parse(tournament(id).state).tables[0].seats.map((s: { player: object }) => s.player);
+        expect(seats(running)).toEqual([
+            { id: alice.id, name: 'Alicia', nickname: 'Al' },
+            { id: bob.id, name: bob.name },
+        ]);
         expect(seats(past)[0].name).toBe(alice.name);
     });
 
@@ -213,7 +256,7 @@ describe('updatePlayer', () => {
 
 describe('photo files', () => {
     it('are the only files ever deleted, whatever path the database holds', () => {
-        const refused = vi.spyOn(console, 'error').mockImplementation(() => { });
+        const refused = vi.spyOn(console, 'error').mockImplementation(() => {});
         const precious = path.join(makeTempDir(), 'thesis.docx');
         fs.writeFileSync(precious, 'x');
         const sneaky = path.join(env.userData, 'photos', '..', 'poker_manager.db');
@@ -237,8 +280,10 @@ describe('finalizeTournament', () => {
         expect(tournament(id)).toMatchObject({ status: 'archived' });
         expect(tournament(id).end_date).toBeTruthy();
         expect(db.getRunningTournaments()).toHaveLength(0);
-        expect(db.getTournamentResults(id)?.results.map(r => (r as { place: number }).place)).toEqual([1, 2]);
-        expect(db.getArchivedTournaments()).toMatchObject([{ id, player_count: 2, prize_pool: 40, winner_name: a.name }]);
+        expect(db.getTournamentResults(id)?.results.map((r) => (r as { place: number }).place)).toEqual([1, 2]);
+        expect(db.getArchivedTournaments()).toMatchObject([
+            { id, player_count: 2, prize_pool: 40, winner_name: a.name },
+        ]);
     });
 
     it('changes nothing when one result cannot be stored', () => {
@@ -288,7 +333,13 @@ describe('getPlayerProfile', () => {
         db.finalizeTournament(chf, [result(b.id, 1), result(a.id, 2, 50, 7.5)]);
 
         const profile = db.getPlayerProfile(a.id)!;
-        expect(profile.stats).toMatchObject({ tournaments: 3, total_playtime: 1800, best_place: 1, wins: 1, cashes: 2 });
+        expect(profile.stats).toMatchObject({
+            tournaments: 3,
+            total_playtime: 1800,
+            best_place: 1,
+            wins: 1,
+            cashes: 2,
+        });
         expect(profile.earnings_by_currency).toEqual([
             { currency: 'EUR', total: 60 },
             { currency: 'CHF', total: 42.5 },
@@ -302,7 +353,10 @@ describe('backup against a real database', () => {
         const photoDir = path.join(env.userData, 'photos');
         fs.mkdirSync(photoDir, { recursive: true });
         fs.writeFileSync(path.join(photoDir, 'zoe.jpg'), 'zoe-photo');
-        const zoe = Number(db.addPlayer({ name: 'Zoé', email: 'zoe@example.com', photo_path: path.join(photoDir, 'zoe.jpg') }).lastInsertRowid);
+        const zoe = Number(
+            db.addPlayer({ name: 'Zoé', email: 'zoe@example.com', photo_path: path.join(photoDir, 'zoe.jpg') })
+                .lastInsertRowid,
+        );
         const [a, b] = players();
         const done = createTournament();
         db.finalizeTournament(done, [result(zoe, 1, 100.5), result(a.id, 2), result(b.id, 3)]);
@@ -322,10 +376,13 @@ describe('backup against a real database', () => {
         importAllData(archive);
 
         const after = db.getAllRowsForExport();
-        const photo = after.players.find(p => p.id === zoe)!.photo_path!;
+        const photo = after.players.find((p) => p.id === zoe)!.photo_path!;
         expect(path.dirname(photo)).toBe(path.join(env.userData, 'photos'));
         expect(fs.readFileSync(photo, 'utf-8')).toBe('zoe-photo');
-        const withoutPhotoPaths = (dump: typeof before) => ({ ...dump, players: dump.players.map(p => ({ ...p, photo_path: null })) });
+        const withoutPhotoPaths = (dump: typeof before) => ({
+            ...dump,
+            players: dump.players.map((p) => ({ ...p, photo_path: null })),
+        });
         expect(withoutPhotoPaths(after)).toEqual(withoutPhotoPaths(before));
     });
 
@@ -352,7 +409,9 @@ describe('backup against a real database', () => {
         const archive = path.join(makeTempDir(), 'full-disk.dmibak');
         fs.writeFileSync(archive, 'the previous backup');
         const write = fs.writeFileSync;
-        vi.spyOn(fs, 'writeFileSync').mockImplementationOnce((file, data, options) => write(file, (data as Buffer).subarray(0, 500), options));
+        vi.spyOn(fs, 'writeFileSync').mockImplementationOnce((file, data, options) =>
+            write(file, (data as Buffer).subarray(0, 500), options),
+        );
         expect(() => exportAllData(archive)).toThrow(/could not be saved/);
         expect(fs.readFileSync(archive, 'utf-8')).toBe('the previous backup');
         expect(fs.readdirSync(path.dirname(archive))).toEqual(['full-disk.dmibak']);
@@ -380,13 +439,14 @@ describe('backup against a real database', () => {
             TournamentResults: dump.tournamentResults[0],
             Settings: dump.settings[0],
         };
-        const tables = db.getDB()
+        const tables = db
+            .getDB()
             .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")
             .all() as { name: string }[];
-        expect(tables.map(t => t.name).sort()).toEqual(Object.keys(exported).sort());
+        expect(tables.map((t) => t.name).sort()).toEqual(Object.keys(exported).sort());
         for (const { name } of tables) {
             const columns = db.getDB().prepare(`PRAGMA table_info(${name})`).all() as { name: string }[];
-            expect(Object.keys(exported[name]).sort(), name).toEqual(columns.map(c => c.name).sort());
+            expect(Object.keys(exported[name]).sort(), name).toEqual(columns.map((c) => c.name).sort());
         }
     });
 });

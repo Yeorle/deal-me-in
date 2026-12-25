@@ -17,7 +17,8 @@ export const en = {
     'common.close': 'Close',
     'common.error': 'Something went wrong. Please try again.',
     'crash.title': 'This screen stopped working',
-    'crash.message': 'Your tournament is safe: it keeps running and is saved separately from this window. Reload to continue.',
+    'crash.message':
+        'Your tournament is safe: it keeps running and is saved separately from this window. Reload to continue.',
     'crash.reload': 'Reload',
     'common.loading': 'Loading…',
     'common.save': 'Save',
@@ -40,7 +41,8 @@ export const en = {
 
     // ControlPanel
     'controlPanel.title': 'Control Panel',
-    'controlPanel.saveFailed': 'Changes are not being saved, for example because the disk is full. Keep the app open: anything since the last save would be lost if it closes. This message goes away once saving works again.',
+    'controlPanel.saveFailed':
+        'Changes are not being saved, for example because the disk is full. Keep the app open: anything since the last save would be lost if it closes. This message goes away once saving works again.',
     'controlPanel.loadFailed': 'The current tournament could not be loaded.',
     'controlPanel.newTournament': 'New Tournament',
     'controlPanel.level': 'Level',
@@ -137,7 +139,8 @@ export const en = {
     'players.noPlayers': 'No players yet.',
     'players.confirmDeletionMessage': 'Are you sure you want to delete this player? This action cannot be undone.',
     'players.confirmDeletionCheckbox': 'I confirm I want to delete this player',
-    'players.deleteInTournament': 'This player is in a running tournament ({names}). End it first, or their place and prize would go to someone else.',
+    'players.deleteInTournament':
+        'This player is in a running tournament ({names}). End it first, or their place and prize would go to someone else.',
     'players.validationName': 'A name is required.',
 
     // StructureList
@@ -146,7 +149,8 @@ export const en = {
     'structureList.startingChips': 'Starting Chips',
     'structureList.levels': 'Levels',
     'structureList.none': 'No structures found. Create one to get started.',
-    'structureList.confirmDeletionMessage': 'Are you sure you want to delete this structure? This action cannot be undone.',
+    'structureList.confirmDeletionMessage':
+        'Are you sure you want to delete this structure? This action cannot be undone.',
     'structureList.confirmDeletionCheckbox': 'I confirm I want to delete this structure',
 
     // StructureEditor
@@ -178,7 +182,8 @@ export const en = {
     'editor.validationWhole': 'Chips, blinds, antes and durations must be whole numbers.',
     'editor.validationName': 'Give the structure a name before saving.',
     'editor.validationNoLevels': 'Add at least one level before saving.',
-    'editor.validationBlinds': 'Level {n}: blinds must be positive and the big blind cannot be smaller than the small blind.',
+    'editor.validationBlinds':
+        'Level {n}: blinds must be positive and the big blind cannot be smaller than the small blind.',
     'editor.validationAnte': 'Level {n}: the ante cannot be negative.',
     'editor.validationDuration': 'Level {n}: duration must be at least 1 minute.',
     'editor.validationStartingChips': 'Starting chips must be a positive number.',
@@ -238,16 +243,19 @@ export const en = {
     'settings.currencyGBP': 'British Pound (£)',
     'settings.currencyCHF': 'Swiss Franc (CHF)',
     'settings.backup': 'Backup',
-    'settings.backupDesc': 'Export all data (players, tournaments, structures, results, settings, photos) to a single backup file, or restore from one. Backups contain player names, emails and photos in the clear.',
+    'settings.backupDesc':
+        'Export all data (players, tournaments, structures, results, settings, photos) to a single backup file, or restore from one. Backups contain player names, emails and photos in the clear.',
     'settings.backupExport': 'Export all data',
     'settings.backupImport': 'Import backup…',
     'settings.backupExportSuccess': 'Backup saved to {path}',
     'settings.backupExportError': 'Export failed: {error}',
     'settings.backupImportConfirmTitle': 'Replace all data?',
-    'settings.backupImportConfirmMessage': 'Importing a backup replaces ALL current data — players, tournaments, structures, results and settings. A safety copy of the current data is saved automatically, and the app will reload.',
+    'settings.backupImportConfirmMessage':
+        'Importing a backup replaces ALL current data — players, tournaments, structures, results and settings. A safety copy of the current data is saved automatically, and the app will reload.',
     'settings.backupImportConfirmCheckbox': 'I understand that all current data will be replaced',
     'settings.backupImportConfirmButton': 'Import and replace',
-    'settings.backupImportReloading': 'Import successful — a safety copy of the previous data was saved to {path}. Reloading…',
+    'settings.backupImportReloading':
+        'Import successful — a safety copy of the previous data was saved to {path}. Reloading…',
     'settings.backupImportError': 'Import failed: {error}',
 
     // Projector Designer
@@ -279,7 +287,8 @@ export const en = {
     'finalize.reorderHint': 'Set the final order of the players still in.',
     'finalize.eliminatedHint': 'Listed by knock-out order. Change it only if players were busted in the wrong order.',
     'finalize.skipTitle': 'Archive without results?',
-    'finalize.skipMessage': 'No places, prizes or playtimes will be recorded for this tournament. This cannot be undone.',
+    'finalize.skipMessage':
+        'No places, prizes or playtimes will be recorded for this tournament. This cannot be undone.',
     'finalize.colPlace': 'Place',
     'finalize.colPlayer': 'Player',
     'finalize.colPlaytime': 'Playtime',
@@ -292,7 +301,8 @@ export const en = {
     'finalize.confirm': 'Save Results & Archive',
     'finalize.skip': 'Archive without results',
     'finalize.saving': 'Saving…',
-    'finalize.saveFailed': 'The tournament could not be archived. It is still open: keep the app running and try again.',
+    'finalize.saveFailed':
+        'The tournament could not be archived. It is still open: keep the app running and try again.',
     'finalize.loadFailed': 'The standings could not be loaded.',
 
     // Tournament History
@@ -319,7 +329,8 @@ export const en = {
     'history.noResults': 'No results were recorded for this tournament.',
     'history.notFound': 'Tournament not found.',
     'history.deleteArchiveTitle': 'Delete Archived Tournament',
-    'history.deleteArchiveMessage': 'Are you sure you want to delete this archived tournament? This record and its results will be permanently removed.',
+    'history.deleteArchiveMessage':
+        'Are you sure you want to delete this archived tournament? This record and its results will be permanently removed.',
     'history.deleteArchiveCheckbox': 'I confirm I want to delete this archive',
     'history.deleteArchiveConfirm': 'Delete Archive',
 
@@ -359,7 +370,8 @@ export const fr: Record<TranslationKey, string> = {
     'common.close': 'Fermer',
     'common.error': 'Une erreur est survenue. Veuillez réessayer.',
     'crash.title': 'Cet écran a cessé de fonctionner',
-    'crash.message': 'Votre tournoi est en sécurité : il continue et est enregistré séparément de cette fenêtre. Rechargez pour continuer.',
+    'crash.message':
+        'Votre tournoi est en sécurité : il continue et est enregistré séparément de cette fenêtre. Rechargez pour continuer.',
     'crash.reload': 'Recharger',
     'common.loading': 'Chargement…',
     'common.save': 'Enregistrer',
@@ -382,8 +394,9 @@ export const fr: Record<TranslationKey, string> = {
 
     // ControlPanel
     'controlPanel.title': 'Panneau de contrôle',
-    'controlPanel.saveFailed': 'Les modifications ne sont pas enregistrées, par exemple parce que le disque est plein. Gardez l\'application ouverte : tout ce qui a changé depuis le dernier enregistrement serait perdu. Ce message disparaît dès que l\'enregistrement fonctionne à nouveau.',
-    'controlPanel.loadFailed': 'Le tournoi en cours n\'a pas pu être chargé.',
+    'controlPanel.saveFailed':
+        "Les modifications ne sont pas enregistrées, par exemple parce que le disque est plein. Gardez l'application ouverte : tout ce qui a changé depuis le dernier enregistrement serait perdu. Ce message disparaît dès que l'enregistrement fonctionne à nouveau.",
+    'controlPanel.loadFailed': "Le tournoi en cours n'a pas pu être chargé.",
     'controlPanel.newTournament': 'Nouveau tournoi',
     'controlPanel.level': 'Niveau',
     'controlPanel.ant': 'ANT',
@@ -392,7 +405,7 @@ export const fr: Record<TranslationKey, string> = {
     'controlPanel.nextLevel': 'Niveau suivant',
     'controlPanel.prevLevel': 'Niveau précédent',
     'controlPanel.adjustTime': 'Ajuster le temps',
-    'controlPanel.assignSeatsFirst': 'Assignez d\'abord les sièges des joueurs',
+    'controlPanel.assignSeatsFirst': "Assignez d'abord les sièges des joueurs",
     'controlPanel.unassignedPlayers': '{n} joueurs non assignés',
     'controlPanel.unassignedPlayer': '{n} joueur non assigné',
     'controlPanel.projector': 'PROJECTEUR',
@@ -426,12 +439,14 @@ export const fr: Record<TranslationKey, string> = {
     'creator.player': '{n} joueur',
     'creator.notEnoughSeats': 'Pas assez de sièges. Augmentez le nombre de tables ou de joueurs par table.',
     'creator.autoBalance': 'Équilibrage auto',
-    'creator.autoBalanceDesc': 'Met en pause et déplace des joueurs quand les tables sont déséquilibrées. Les joueurs déplacés sont tirés au sort',
+    'creator.autoBalanceDesc':
+        'Met en pause et déplace des joueurs quand les tables sont déséquilibrées. Les joueurs déplacés sont tirés au sort',
     'creator.autoMerge': 'Fusion auto des tables',
     'creator.autoMergeDesc': 'Met en pause et ferme une table quand tout le monde tient sur les autres',
     'creator.shuffleFinalTable': 'Mélanger la table finale',
-    'creator.shuffleFinalTableDesc': 'Met en pause et redistribue tous les sièges sur une seule table une fois la table finale atteinte',
-    'creator.entryFee': 'Frais d\'inscription',
+    'creator.shuffleFinalTableDesc':
+        'Met en pause et redistribue tous les sièges sur une seule table une fois la table finale atteinte',
+    'creator.entryFee': "Frais d'inscription",
     'creator.buyInsTotal': 'Total des entrées',
     'creator.prizeDistribution': 'Répartition des prix',
     'creator.total': 'Total',
@@ -443,7 +458,7 @@ export const fr: Record<TranslationKey, string> = {
     'creator.pleaseSelectStructure': 'Veuillez choisir une structure',
     'creator.pleaseSelectPlayers': 'Veuillez sélectionner au moins un joueur',
     'creator.creating': 'Création...',
-    'creator.createFailed': 'Échec de la création du tournoi. Consultez les journaux de l\'application.',
+    'creator.createFailed': "Échec de la création du tournoi. Consultez les journaux de l'application.",
     'creator.create': 'Créer le tournoi',
 
     // ProjectorView
@@ -479,7 +494,8 @@ export const fr: Record<TranslationKey, string> = {
     'players.noPlayers': 'Aucun joueur pour le moment.',
     'players.confirmDeletionMessage': 'Êtes-vous sûr de vouloir supprimer ce joueur ? Cette action est irréversible.',
     'players.confirmDeletionCheckbox': 'Je confirme vouloir supprimer ce joueur',
-    'players.deleteInTournament': 'Ce joueur participe à un tournoi en cours ({names}). Terminez-le d\'abord, sinon sa place et son prix iraient à quelqu\'un d\'autre.',
+    'players.deleteInTournament':
+        "Ce joueur participe à un tournoi en cours ({names}). Terminez-le d'abord, sinon sa place et son prix iraient à quelqu'un d'autre.",
     'players.validationName': 'Un nom est requis.',
 
     // StructureList
@@ -488,7 +504,8 @@ export const fr: Record<TranslationKey, string> = {
     'structureList.startingChips': 'Stack de départ',
     'structureList.levels': 'Niveaux',
     'structureList.none': 'Aucune structure trouvée. Créez-en une pour commencer.',
-    'structureList.confirmDeletionMessage': 'Êtes-vous sûr de vouloir supprimer cette structure ? Cette action est irréversible.',
+    'structureList.confirmDeletionMessage':
+        'Êtes-vous sûr de vouloir supprimer cette structure ? Cette action est irréversible.',
     'structureList.confirmDeletionCheckbox': 'Je confirme vouloir supprimer cette structure',
 
     // StructureEditor
@@ -512,17 +529,19 @@ export const fr: Record<TranslationKey, string> = {
     'editor.addBreak': 'Ajouter une pause',
     'editor.saveAndClose': 'Enregistrer & Fermer',
     'editor.savedAlert': 'Structure enregistrée avec succès !',
-    'editor.saveFailedAlert': 'Échec de l\'enregistrement',
-    'editor.deletedMeanwhile': 'Cette structure a été supprimée entre-temps. Enregistrez à nouveau pour la conserver comme nouvelle structure.',
+    'editor.saveFailedAlert': "Échec de l'enregistrement",
+    'editor.deletedMeanwhile':
+        'Cette structure a été supprimée entre-temps. Enregistrez à nouveau pour la conserver comme nouvelle structure.',
     'editor.discardTitle': 'Abandonner les modifications ?',
     'editor.discardMessage': 'Les modifications de « {name} » ne sont pas enregistrées.',
     'editor.discard': 'Abandonner',
     'editor.validationWhole': 'Les jetons, blindes, antes et durées doivent être des nombres entiers.',
-    'editor.validationName': 'Donnez un nom à la structure avant d\'enregistrer.',
-    'editor.validationNoLevels': 'Ajoutez au moins un niveau avant d\'enregistrer.',
-    'editor.validationBlinds': 'Niveau {n} : les blindes doivent être positives et la grosse blinde ne peut pas être inférieure à la petite blinde.',
-    'editor.validationAnte': 'Niveau {n} : l\'ante ne peut pas être négative.',
-    'editor.validationDuration': 'Niveau {n} : la durée doit être d\'au moins 1 minute.',
+    'editor.validationName': "Donnez un nom à la structure avant d'enregistrer.",
+    'editor.validationNoLevels': "Ajoutez au moins un niveau avant d'enregistrer.",
+    'editor.validationBlinds':
+        'Niveau {n} : les blindes doivent être positives et la grosse blinde ne peut pas être inférieure à la petite blinde.',
+    'editor.validationAnte': "Niveau {n} : l'ante ne peut pas être négative.",
+    'editor.validationDuration': "Niveau {n} : la durée doit être d'au moins 1 minute.",
     'editor.validationStartingChips': 'Les jetons de départ doivent être supérieurs à 0.',
     'editor.notFound': 'La structure demandée est introuvable. Enregistrer créerait une nouvelle structure.',
 
@@ -544,7 +563,8 @@ export const fr: Record<TranslationKey, string> = {
     'manage.bustMessage': 'Êtes-vous sûr de vouloir éliminer {name} ? Il sera retiré de son siège.',
     'manage.bustConfirm': 'Éliminer',
     'manage.unbustTitle': 'Réintégrer le joueur ?',
-    'manage.unbustMessage': '{name} sera de retour dans le tournoi et devra recevoir un siège avant de relancer l\'horloge.',
+    'manage.unbustMessage':
+        "{name} sera de retour dans le tournoi et devra recevoir un siège avant de relancer l'horloge.",
 
     // SeatMovePopup
     'seatMoves.title': 'Mouvements de sièges',
@@ -563,10 +583,10 @@ export const fr: Record<TranslationKey, string> = {
     // Settings
     'settings.title': 'Paramètres',
     'settings.language': 'Langue',
-    'settings.languageDesc': 'Choisissez la langue de l\'interface.',
+    'settings.languageDesc': "Choisissez la langue de l'interface.",
     'settings.languageEnglish': 'English',
     'settings.languageFrench': 'Français',
-    'settings.accentColor': 'Couleur d\'accent',
+    'settings.accentColor': "Couleur d'accent",
     'settings.accentColorDesc': 'Utilisée pour les boutons principaux, surlignages et focus.',
     'settings.accentMoss': 'Mousse',
     'settings.accentSlate': 'Ardoise',
@@ -580,48 +600,54 @@ export const fr: Record<TranslationKey, string> = {
     'settings.currencyGBP': 'Livre Sterling (£)',
     'settings.currencyCHF': 'Franc Suisse (CHF)',
     'settings.backup': 'Sauvegarde',
-    'settings.backupDesc': 'Exportez toutes les données (joueurs, tournois, structures, résultats, paramètres, photos) dans un fichier de sauvegarde unique, ou restaurez-en un. Les sauvegardes contiennent les noms, e-mails et photos des joueurs en clair.',
+    'settings.backupDesc':
+        'Exportez toutes les données (joueurs, tournois, structures, résultats, paramètres, photos) dans un fichier de sauvegarde unique, ou restaurez-en un. Les sauvegardes contiennent les noms, e-mails et photos des joueurs en clair.',
     'settings.backupExport': 'Exporter toutes les données',
     'settings.backupImport': 'Importer une sauvegarde…',
     'settings.backupExportSuccess': 'Sauvegarde enregistrée dans {path}',
-    'settings.backupExportError': 'Échec de l\'export : {error}',
+    'settings.backupExportError': "Échec de l'export : {error}",
     'settings.backupImportConfirmTitle': 'Remplacer toutes les données ?',
-    'settings.backupImportConfirmMessage': 'L\'import d\'une sauvegarde remplace TOUTES les données actuelles — joueurs, tournois, structures, résultats et paramètres. Une copie de sécurité des données actuelles est enregistrée automatiquement, puis l\'application se recharge.',
+    'settings.backupImportConfirmMessage':
+        "L'import d'une sauvegarde remplace TOUTES les données actuelles — joueurs, tournois, structures, résultats et paramètres. Une copie de sécurité des données actuelles est enregistrée automatiquement, puis l'application se recharge.",
     'settings.backupImportConfirmCheckbox': 'Je comprends que toutes les données actuelles seront remplacées',
     'settings.backupImportConfirmButton': 'Importer et remplacer',
-    'settings.backupImportReloading': 'Import réussi — une copie de sécurité des anciennes données a été enregistrée dans {path}. Rechargement…',
-    'settings.backupImportError': 'Échec de l\'import : {error}',
+    'settings.backupImportReloading':
+        'Import réussi — une copie de sécurité des anciennes données a été enregistrée dans {path}. Rechargement…',
+    'settings.backupImportError': "Échec de l'import : {error}",
 
     // Projector Designer
     'projectorDesigner.title': 'Concepteur de projecteur',
     'projectorDesigner.background': 'Arrière-plan',
-    'projectorDesigner.backgroundDesc': 'Utilisez une couleur unie ou une image derrière l\'affichage du projecteur.',
+    'projectorDesigner.backgroundDesc': "Utilisez une couleur unie ou une image derrière l'affichage du projecteur.",
     'projectorDesigner.typeColor': 'Couleur',
     'projectorDesigner.typeImage': 'Image',
-    'projectorDesigner.backgroundColor': 'Couleur d\'arrière-plan',
-    'projectorDesigner.backgroundImage': 'Image d\'arrière-plan',
+    'projectorDesigner.backgroundColor': "Couleur d'arrière-plan",
+    'projectorDesigner.backgroundImage': "Image d'arrière-plan",
     'projectorDesigner.textColor': 'Couleur du texte',
     'projectorDesigner.textColorDesc': 'Couleur de tout le texte affiché sur le projecteur.',
     'projectorDesigner.logo': 'Logo',
     'projectorDesigner.logoDesc': 'Affiché dans le coin supérieur gauche du projecteur.',
     'projectorDesigner.resetLogo': 'Réinitialiser',
     'projectorDesigner.textShadow': 'Ombre du texte',
-    'projectorDesigner.textShadowDesc': 'Halo doux derrière le texte — améliore la lisibilité sur les arrière-plans chargés.',
+    'projectorDesigner.textShadowDesc':
+        'Halo doux derrière le texte — améliore la lisibilité sur les arrière-plans chargés.',
     'projectorDesigner.textOutline': 'Contour du texte',
     'projectorDesigner.textOutlineDesc': 'Dessine un contour autour de chaque caractère.',
     'projectorDesigner.color': 'Couleur',
     'projectorDesigner.strength': 'Intensité',
     'projectorDesigner.width': 'Épaisseur',
     'projectorDesigner.preview': 'Aperçu',
-    'projectorDesigner.previewDesc': 'Approximation de l\'affichage du projecteur.',
+    'projectorDesigner.previewDesc': "Approximation de l'affichage du projecteur.",
 
     // Finalize standings dialog
     'finalize.title': 'Finaliser le classement',
-    'finalize.subtitle': 'Confirmez le classement final avant l\'enregistrement dans l\'historique.',
-    'finalize.reorderHint': 'Définissez l\'ordre final des joueurs encore en lice.',
-    'finalize.eliminatedHint': 'Classés par ordre d\'élimination. Ne le modifiez que si des joueurs ont été éliminés dans le mauvais ordre.',
+    'finalize.subtitle': "Confirmez le classement final avant l'enregistrement dans l'historique.",
+    'finalize.reorderHint': "Définissez l'ordre final des joueurs encore en lice.",
+    'finalize.eliminatedHint':
+        "Classés par ordre d'élimination. Ne le modifiez que si des joueurs ont été éliminés dans le mauvais ordre.",
     'finalize.skipTitle': 'Archiver sans résultats ?',
-    'finalize.skipMessage': 'Aucune place, aucun prix ni temps de jeu ne sera enregistré pour ce tournoi. Cette action est irréversible.',
+    'finalize.skipMessage':
+        'Aucune place, aucun prix ni temps de jeu ne sera enregistré pour ce tournoi. Cette action est irréversible.',
     'finalize.colPlace': 'Place',
     'finalize.colPlayer': 'Joueur',
     'finalize.colPlaytime': 'Temps de jeu',
@@ -634,8 +660,9 @@ export const fr: Record<TranslationKey, string> = {
     'finalize.confirm': 'Enregistrer & archiver',
     'finalize.skip': 'Archiver sans résultats',
     'finalize.saving': 'Enregistrement…',
-    'finalize.saveFailed': 'Le tournoi n\'a pas pu être archivé. Il est toujours ouvert : laissez l\'application ouverte et réessayez.',
-    'finalize.loadFailed': 'Le classement n\'a pas pu être chargé.',
+    'finalize.saveFailed':
+        "Le tournoi n'a pas pu être archivé. Il est toujours ouvert : laissez l'application ouverte et réessayez.",
+    'finalize.loadFailed': "Le classement n'a pas pu être chargé.",
 
     // Tournament History
     'history.title': 'Historique des tournois',
@@ -646,8 +673,8 @@ export const fr: Record<TranslationKey, string> = {
     'history.colStructure': 'Structure',
     'history.colWinner': 'Vainqueur',
     'history.colPrizePool': 'Dotation',
-    'history.back': 'Retour à l\'historique',
-    'history.entryFee': 'Frais d\'inscription',
+    'history.back': "Retour à l'historique",
+    'history.entryFee': "Frais d'inscription",
     'history.prizePool': 'Dotation',
     'history.entrants': 'Participants',
     'history.duration': 'Durée',
@@ -658,12 +685,13 @@ export const fr: Record<TranslationKey, string> = {
     'history.colPlaytime': 'Temps de jeu',
     'history.colPrize': 'Prix',
     'history.colEarnings': 'Gains',
-    'history.noResults': 'Aucun résultat n\'a été enregistré pour ce tournoi.',
+    'history.noResults': "Aucun résultat n'a été enregistré pour ce tournoi.",
     'history.notFound': 'Tournoi introuvable.',
     'history.deleteArchiveTitle': 'Supprimer le tournoi archivé',
-    'history.deleteArchiveMessage': 'Êtes-vous sûr de vouloir supprimer ce tournoi archivé ? Cet enregistrement et ses résultats seront supprimés définitivement.',
+    'history.deleteArchiveMessage':
+        'Êtes-vous sûr de vouloir supprimer ce tournoi archivé ? Cet enregistrement et ses résultats seront supprimés définitivement.',
     'history.deleteArchiveCheckbox': 'Je confirme vouloir supprimer cette archive',
-    'history.deleteArchiveConfirm': 'Supprimer l\'archive',
+    'history.deleteArchiveConfirm': "Supprimer l'archive",
 
     // Player Profile
     'profile.back': 'Retour aux joueurs',
@@ -681,7 +709,7 @@ export const fr: Record<TranslationKey, string> = {
     'profile.colPlaytime': 'Temps de jeu',
     'profile.colPlace': 'Place',
     'profile.colEarnings': 'Gains',
-    'profile.noHistory': 'Ce joueur n\'a encore participé à aucun tournoi.',
+    'profile.noHistory': "Ce joueur n'a encore participé à aucun tournoi.",
     'profile.notFound': 'Joueur introuvable.',
     'profile.saved': 'Enregistré',
 };

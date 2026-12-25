@@ -1,9 +1,6 @@
 /** @type {import('tailwindcss').Config} */
 export default {
-    content: [
-        "./index.html",
-        "./src/**/*.{js,ts,jsx,tsx}",
-    ],
+    content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'],
     theme: {
         extend: {
             colors: {
@@ -41,7 +38,7 @@ export default {
                 sans: ['"DM Sans"', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'sans-serif'],
             },
             fontSize: {
-                'micro': ['11px', { lineHeight: '16px', letterSpacing: '0.04em' }],
+                micro: ['11px', { lineHeight: '16px', letterSpacing: '0.04em' }],
             },
             borderRadius: {
                 DEFAULT: '4px',
@@ -49,4 +46,4 @@ export default {
         },
     },
     plugins: [],
-}
+};

@@ -1,4 +1,4 @@
-import { defineConfig } from 'vitest/config'
+import { defineConfig } from 'vitest/config';
 
 // Launches the built app, so it is separate from the unit tests: run
 // `npx vite build` first. See tests/smoke/app.smoke.ts.
@@ -9,4 +9,4 @@ export default defineConfig({
         testTimeout: 90_000,
         hookTimeout: 30_000,
     },
-})
+});

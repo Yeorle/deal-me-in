@@ -21,7 +21,7 @@ const SeatMovePopup: React.FC = () => {
             // Batches can arrive back-to-back (a merge immediately followed by
             // a balance) — append so the first batch isn't lost before the
             // operator has read it. Closing the popup clears the queue.
-            setMoves(prev => [...prev, ...newMoves]);
+            setMoves((prev) => [...prev, ...newMoves]);
             setIsOpen(true);
         });
 
@@ -48,7 +48,7 @@ const SeatMovePopup: React.FC = () => {
                 <div className="flex justify-between items-center mb-4 border-b border-line pb-3">
                     <h3 className="text-base font-semibold text-ink">{t('seatMoves.title')}</h3>
                     <div className="text-xs text-ink-muted">
-                        {[...new Set(moves.map(m => m.reason))].map(r => t(REASON_KEY[r])).join(' · ')}
+                        {[...new Set(moves.map((m) => m.reason))].map((r) => t(REASON_KEY[r])).join(' · ')}
                     </div>
                 </div>
 

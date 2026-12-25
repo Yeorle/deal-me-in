@@ -7,7 +7,6 @@ import { placeLabel } from '../utils/place';
 import { mediaUrl } from '../utils/media';
 import { defaultAvatar } from '../utils/avatar';
 
-
 const TournamentResultsView: React.FC = () => {
     const { t, language } = useSettings();
     const { id } = useParams<{ id: string }>();
@@ -19,17 +18,22 @@ const TournamentResultsView: React.FC = () => {
         if (!id) return;
         // Ignore a stale response when navigating quickly between tournaments.
         let cancelled = false;
-        window.api.getTournamentResults(Number(id)).then(d => {
-            if (cancelled) return;
-            setData(d);
-            setLoaded(true);
-        }).catch(e => {
-            if (cancelled) return;
-            console.error('Failed to load tournament results', e);
-            setData(null);
-            setLoaded(true);
-        });
-        return () => { cancelled = true; };
+        window.api
+            .getTournamentResults(Number(id))
+            .then((d) => {
+                if (cancelled) return;
+                setData(d);
+                setLoaded(true);
+            })
+            .catch((e) => {
+                if (cancelled) return;
+                console.error('Failed to load tournament results', e);
+                setData(null);
+                setLoaded(true);
+            });
+        return () => {
+            cancelled = true;
+        };
     }, [id]);
 
     if (loaded && !data) {
@@ -79,13 +83,15 @@ const TournamentResultsView: React.FC = () => {
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-line">
-                            {results.map(r => {
+                            {results.map((r) => {
                                 const earnings = r.prize - r.entry_fee;
                                 const deleted = r.is_deleted === 1 || !r.name;
                                 return (
                                     <tr
                                         key={r.player_id}
-                                        onClick={() => { if (!deleted) navigate(`/players/${r.player_id}`); }}
+                                        onClick={() => {
+                                            if (!deleted) navigate(`/players/${r.player_id}`);
+                                        }}
                                         className={`transition-colors ${deleted ? '' : 'hover:bg-surface-sunken cursor-pointer'}`}
                                     >
                                         <td className="px-5 py-3 tabular text-ink-muted">{placeLabel(r.place, t)}</td>
@@ -93,18 +99,28 @@ const TournamentResultsView: React.FC = () => {
                                             <div className="flex items-center gap-2.5">
                                                 <img
                                                     src={r.photo_path ? mediaUrl(r.photo_path) : defaultAvatar}
-                                                    onError={(e) => { (e.target as HTMLImageElement).src = defaultAvatar; }}
+                                                    onError={(e) => {
+                                                        (e.target as HTMLImageElement).src = defaultAvatar;
+                                                    }}
                                                     alt={r.name || ''}
                                                     className="w-8 h-8 rounded-full object-cover border border-line"
                                                 />
-                                                <span className={deleted ? 'text-ink-faint italic' : 'text-ink font-medium'}>
+                                                <span
+                                                    className={
+                                                        deleted ? 'text-ink-faint italic' : 'text-ink font-medium'
+                                                    }
+                                                >
                                                     {r.name || t('common.deletedPlayer')}
                                                 </span>
                                             </div>
                                         </td>
-                                        <td className="px-5 py-3 tabular text-ink-soft">{formatDuration(r.playtime_sec)}</td>
+                                        <td className="px-5 py-3 tabular text-ink-soft">
+                                            {formatDuration(r.playtime_sec)}
+                                        </td>
                                         <td className="px-5 py-3 tabular text-ink-soft text-right">{money(r.prize)}</td>
-                                        <td className={`px-5 py-3 tabular text-right font-medium ${earnings > 0 ? 'text-accent' : earnings < 0 ? 'text-danger' : 'text-ink-muted'}`}>
+                                        <td
+                                            className={`px-5 py-3 tabular text-right font-medium ${earnings > 0 ? 'text-accent' : earnings < 0 ? 'text-danger' : 'text-ink-muted'}`}
+                                        >
                                             {money(earnings)}
                                         </td>
                                     </tr>

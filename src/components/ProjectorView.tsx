@@ -54,7 +54,7 @@ const ProjectorView: React.FC = () => {
         startingChips: 0,
         timeUntilNextBreak: null,
         elapsedTime: 0,
-        prizes: []
+        prizes: [],
     });
     const [currentTime, setCurrentTime] = useState<string>(formatEuropeanTime(new Date()));
 
@@ -81,17 +81,20 @@ const ProjectorView: React.FC = () => {
                 timeUntilNextBreak: state.timeUntilNextBreak ?? null,
                 elapsedTime: state.elapsedTime ?? 0,
                 prizes: state.prizes ?? [],
-                currency: state.currency
+                currency: state.currency,
             });
         };
 
-        window.api.getTournamentState().then(s => {
-            if (!receivedBroadcast) handleStateUpdate(s);
-        }).catch(e => {
-            // A failed initial fetch must not leave an unhandled rejection (and
-            // the projector permanently blank) — same treatment as ControlPanel.
-            console.error('Failed to load tournament state', e);
-        });
+        window.api
+            .getTournamentState()
+            .then((s) => {
+                if (!receivedBroadcast) handleStateUpdate(s);
+            })
+            .catch((e) => {
+                // A failed initial fetch must not leave an unhandled rejection (and
+                // the projector permanently blank) — same treatment as ControlPanel.
+                console.error('Failed to load tournament state', e);
+            });
 
         const removeListener = window.ipcRenderer.on('timer-update', handleStateUpdate);
 
@@ -108,19 +111,23 @@ const ProjectorView: React.FC = () => {
     // Clamp: the engine never sends negatives, but a bad future value must not
     // render as "-1:45" (negative % 60 keeps the sign).
     const total = Math.max(0, Math.floor(timerState.remainingTime || 0));
-    const mins = Math.floor(total / 60).toString().padStart(2, '0');
+    const mins = Math.floor(total / 60)
+        .toString()
+        .padStart(2, '0');
     const secs = (total % 60).toString().padStart(2, '0');
 
     const isCountdown = timerState.remainingTime < 60 && timerState.isRunning;
     // The accent colour draws attention to the last minute, but only where it can be
     // read. Over an image that is unknown, so keep the text colour the operator chose.
     const accent = accentPalettes[accentColor][500];
-    const isAccentReadable = projector.backgroundType === 'color' && contrastRatio(accent, projector.backgroundColor) >= 3;
+    const isAccentReadable =
+        projector.backgroundType === 'color' && contrastRatio(accent, projector.backgroundColor) >= 3;
     const timerColor = isCountdown && isAccentReadable ? 'text-accent' : 'text-[color:var(--proj-ink)]';
 
-    const averageStack = timerState.playersRemaining > 0 && timerState.startingChips > 0
-        ? Math.round((timerState.totalEntries * timerState.startingChips) / timerState.playersRemaining)
-        : 0;
+    const averageStack =
+        timerState.playersRemaining > 0 && timerState.startingChips > 0
+            ? Math.round((timerState.totalEntries * timerState.startingChips) / timerState.playersRemaining)
+            : 0;
 
     const next = timerState.nextBlinds;
     const isBreakNext = !!timerState.nextLevel?.isBreak;
@@ -134,14 +141,15 @@ const ProjectorView: React.FC = () => {
 
     // Match the control panel: a sparse/restored prize snapshot with a 0
     // amount must not render "3rd: €0" on the projector.
-    const sortedPrizes = [...timerState.prizes].filter(p => p.amount > 0).sort((a, b) => a.place - b.place);
+    const sortedPrizes = [...timerState.prizes].filter((p) => p.amount > 0).sort((a, b) => a.place - b.place);
 
     const hiddenPrizes = Math.max(0, sortedPrizes.length - MAX_PRIZE_ROWS);
     const prizeRows = Math.min(sortedPrizes.length, MAX_PRIZE_ROWS) + (hiddenPrizes > 0 ? 1 : 0);
 
-    const background = projector.backgroundType === 'image' && projector.backgroundImage
-        ? `center / cover no-repeat url("${mediaUrl(projector.backgroundImage)}")`
-        : projector.backgroundColor;
+    const background =
+        projector.backgroundType === 'image' && projector.backgroundImage
+            ? `center / cover no-repeat url("${mediaUrl(projector.backgroundImage)}")`
+            : projector.backgroundColor;
 
     // Shadow inherits, but -webkit-text-stroke width does not, so apply both to
     // every text node under the root via a scoped style block.
@@ -158,184 +166,291 @@ const ProjectorView: React.FC = () => {
     return (
         <>
             {textEffectCss && <style>{`.projector-root, .projector-root * { ${textEffectCss} }`}</style>}
-        <div
-            className="projector-root h-screen w-screen grid overflow-hidden"
-            style={{
-                gridTemplateColumns: '20% 60% 20%',
-                // Without this the row grows with the prize list and pushes the rest off-screen.
-                gridTemplateRows: 'minmax(0, 1fr)',
-                cursor: showKeys ? 'default' : 'none',
-                ['--u' as string]: 'min(1vw, 1.78vh)',
-                background,
-                color: projector.textColor,
-                // muted/faint variants via color-mix so the existing visual hierarchy is preserved
-                ['--proj-ink' as string]: projector.textColor,
-                ['--proj-ink-muted' as string]: `color-mix(in srgb, ${projector.textColor} 60%, transparent)`,
-                ['--proj-ink-faint' as string]: `color-mix(in srgb, ${projector.textColor} 38%, transparent)`,
-            }}
-        >
-            {/* Left column */}
-            <aside className="min-h-0 flex flex-col items-center justify-around py-[calc(var(--u)*1.5)] px-[calc(var(--u)*1.2)] text-center">
-                {/* Logo */}
-                <div className="aspect-square min-h-0 flex items-center justify-center" style={{ width: 'calc(var(--u) * 16)' }}>
-                    <img src={projector.logoPath ? mediaUrl(projector.logoPath) : logo} alt="Logo" className="w-full h-full object-contain" />
-                </div>
-
-                {/* Wall clock */}
-                <div className="flex flex-col items-center">
-                    <div className="text-[color:var(--proj-ink-muted)] uppercase tracking-[0.25em] mb-[calc(var(--u)*0.4)]" style={u(1.5)}>{t('projector.time')}</div>
-                    <div className="tabular text-[color:var(--proj-ink)] leading-none" style={u(4)}>
-                        {currentTime}
-                    </div>
-                </div>
-
-                {/* Total elapsed time */}
-                <div className="flex flex-col items-center">
-                    <div className="text-[color:var(--proj-ink-muted)] uppercase tracking-[0.25em] mb-[calc(var(--u)*0.4)]" style={u(1.5)}>{t('projector.totalTime')}</div>
-                    <div className="tabular text-[color:var(--proj-ink)] leading-none" style={u(4)}>
-                        {formatHMS(timerState.elapsedTime)}
-                    </div>
-                </div>
-
-                {/* Time until break */}
-                <div className="flex flex-col items-center">
-                    <div className="text-[color:var(--proj-ink-muted)] uppercase tracking-[0.25em] mb-[calc(var(--u)*0.4)]" style={u(1.5)}>{t('projector.nextBreak')}</div>
-                    <div className="tabular text-[color:var(--proj-ink)] leading-none" style={u(4)}>
-                        {breakLabel}
-                    </div>
-                </div>
-            </aside>
-
-            {/* Center column */}
-            <main
-                className="min-h-0 flex flex-col items-center py-[calc(var(--u)*1.5)] px-[calc(var(--u)*1.2)] border-x"
-                // Themed faint ink — the fixed palette `border-ink-faint` would
-                // clash with a custom dark projector theme.
-                style={{ borderColor: 'var(--proj-ink-faint)' }}
+            <div
+                className="projector-root h-screen w-screen grid overflow-hidden"
+                style={{
+                    gridTemplateColumns: '20% 60% 20%',
+                    // Without this the row grows with the prize list and pushes the rest off-screen.
+                    gridTemplateRows: 'minmax(0, 1fr)',
+                    cursor: showKeys ? 'default' : 'none',
+                    ['--u' as string]: 'min(1vw, 1.78vh)',
+                    background,
+                    color: projector.textColor,
+                    // muted/faint variants via color-mix so the existing visual hierarchy is preserved
+                    ['--proj-ink' as string]: projector.textColor,
+                    ['--proj-ink-muted' as string]: `color-mix(in srgb, ${projector.textColor} 60%, transparent)`,
+                    ['--proj-ink-faint' as string]: `color-mix(in srgb, ${projector.textColor} 38%, transparent)`,
+                }}
             >
-                {/* Tournament name */}
-                {timerState.name && (
-                    <div className="shrink-0 w-full text-center text-[color:var(--proj-ink)] leading-tight tracking-tight font-medium line-clamp-2 break-words" style={u(timerState.name.length > 30 ? 2.2 : 3.5)}>
-                        {timerState.name}
+                {/* Left column */}
+                <aside className="min-h-0 flex flex-col items-center justify-around py-[calc(var(--u)*1.5)] px-[calc(var(--u)*1.2)] text-center">
+                    {/* Logo */}
+                    <div
+                        className="aspect-square min-h-0 flex items-center justify-center"
+                        style={{ width: 'calc(var(--u) * 16)' }}
+                    >
+                        <img
+                            src={projector.logoPath ? mediaUrl(projector.logoPath) : logo}
+                            alt="Logo"
+                            className="w-full h-full object-contain"
+                        />
                     </div>
-                )}
 
-                <div className="flex-1 min-h-0 flex flex-col items-center justify-center">
-
-                {/* Current level label (or break banner) */}
-                <div className="text-[color:var(--proj-ink-muted)] uppercase tracking-[0.25em] mb-[calc(var(--u)*0.6)]" style={u(3)}>
-                    {timerState.isBreak ? t('projector.break') : `${t('projector.level')} ${timerState.level}`}
-                </div>
-
-                {/* Countdown timer */}
-                <div className={`grid items-baseline leading-none mb-[calc(var(--u)*1.2)] tracking-tight font-medium tabular ${timerColor} ${isCountdown ? 'countdown-pulse' : ''}`} style={{ ...u(14), gridTemplateColumns: '1fr auto 1fr' }}>
-                    <span className="text-right">{mins}</span>
-                    <span className="px-[0.05em]">:</span>
-                    <span className="text-left">{secs}</span>
-                </div>
-
-                {/* Current blinds — hidden during a break ("0 / 0" means nothing) */}
-                {!timerState.isBreak && (
-                    <>
-                        <div className="flex justify-center items-start gap-[calc(var(--u)*3)]">
-                            <div className="flex flex-col items-center">
-                                <div className="text-[color:var(--proj-ink-muted)] uppercase tracking-[0.25em] mb-[calc(var(--u)*0.5)]" style={u(2)}>{t('projector.smallBlind')}</div>
-                                <div className="tabular text-[color:var(--proj-ink)] leading-none" style={u(5)}>
-                                    {timerState.smallBlind}
-                                </div>
-                            </div>
-                            <div className="flex flex-col items-center">
-                                <div className="text-[color:var(--proj-ink-muted)] uppercase tracking-[0.25em] mb-[calc(var(--u)*0.5)]" style={u(2)}>{t('projector.bigBlind')}</div>
-                                <div className="tabular text-[color:var(--proj-ink)] leading-none" style={u(5)}>
-                                    {timerState.bigBlind}
-                                </div>
-                            </div>
-                        </div>
-                        {timerState.ante > 0 && (
-                            <div className="text-[color:var(--proj-ink-muted)] mt-[calc(var(--u)*0.4)] tabular" style={u(2)}>
-                                {t('projector.ante')}: {timerState.ante}
-                            </div>
-                        )}
-                    </>
-                )}
-
-                {/* Next blinds */}
-                {isBreakNext && next && (
-                    <div className="text-[color:var(--proj-ink-muted)] uppercase tracking-[0.25em] mt-[calc(var(--u)*1.2)] -mb-[calc(var(--u)*0.8)]" style={u(1.5)}>{t('projector.breakNext')}</div>
-                )}
-                <div className="flex justify-center items-start gap-[calc(var(--u)*3)] mt-[calc(var(--u)*1.2)]">
+                    {/* Wall clock */}
                     <div className="flex flex-col items-center">
-                        <div className="text-[color:var(--proj-ink-muted)] uppercase tracking-[0.25em] mb-[calc(var(--u)*0.4)]" style={u(1.25)}>{t('projector.nextSb')}</div>
-                        <div className="tabular text-[color:var(--proj-ink-muted)] leading-none" style={u(3)}>
-                            {next ? next.smallBlind : '—'}
+                        <div
+                            className="text-[color:var(--proj-ink-muted)] uppercase tracking-[0.25em] mb-[calc(var(--u)*0.4)]"
+                            style={u(1.5)}
+                        >
+                            {t('projector.time')}
+                        </div>
+                        <div className="tabular text-[color:var(--proj-ink)] leading-none" style={u(4)}>
+                            {currentTime}
                         </div>
                     </div>
-                    <div className="flex flex-col items-center">
-                        <div className="text-[color:var(--proj-ink-muted)] uppercase tracking-[0.25em] mb-[calc(var(--u)*0.4)]" style={u(1.25)}>{t('projector.nextBb')}</div>
-                        <div className="tabular text-[color:var(--proj-ink-muted)] leading-none" style={u(3)}>
-                            {next ? next.bigBlind : '—'}
-                        </div>
-                    </div>
-                </div>
-                {next && next.ante && next.ante > 0 ? (
-                    <div className="text-[color:var(--proj-ink-muted)] mt-[calc(var(--u)*0.3)] tabular" style={u(1.25)}>{t('projector.nextAnte')}: {next.ante}</div>
-                ) : null}
-                </div>
-            </main>
 
-            {/* Right column */}
-            <aside className="min-h-0 grid py-[calc(var(--u)*1.5)] px-[calc(var(--u)*1.2)] text-center" style={{ gridTemplateRows: 'minmax(0, 1fr) minmax(0, 1fr)' }}>
-                {/* Prize distribution */}
-                <div
-                    className="flex flex-col items-center justify-center border-b min-h-0 overflow-hidden"
+                    {/* Total elapsed time */}
+                    <div className="flex flex-col items-center">
+                        <div
+                            className="text-[color:var(--proj-ink-muted)] uppercase tracking-[0.25em] mb-[calc(var(--u)*0.4)]"
+                            style={u(1.5)}
+                        >
+                            {t('projector.totalTime')}
+                        </div>
+                        <div className="tabular text-[color:var(--proj-ink)] leading-none" style={u(4)}>
+                            {formatHMS(timerState.elapsedTime)}
+                        </div>
+                    </div>
+
+                    {/* Time until break */}
+                    <div className="flex flex-col items-center">
+                        <div
+                            className="text-[color:var(--proj-ink-muted)] uppercase tracking-[0.25em] mb-[calc(var(--u)*0.4)]"
+                            style={u(1.5)}
+                        >
+                            {t('projector.nextBreak')}
+                        </div>
+                        <div className="tabular text-[color:var(--proj-ink)] leading-none" style={u(4)}>
+                            {breakLabel}
+                        </div>
+                    </div>
+                </aside>
+
+                {/* Center column */}
+                <main
+                    className="min-h-0 flex flex-col items-center py-[calc(var(--u)*1.5)] px-[calc(var(--u)*1.2)] border-x"
+                    // Themed faint ink — the fixed palette `border-ink-faint` would
+                    // clash with a custom dark projector theme.
                     style={{ borderColor: 'var(--proj-ink-faint)' }}
                 >
-                    <div className="text-[color:var(--proj-ink-muted)] uppercase tracking-[0.25em] mb-[calc(var(--u)*0.8)]" style={u(1.5)}>{t('projector.prizeDistribution')}</div>
-                    {sortedPrizes.length > 0 ? (
-                        // The rows share the height that is left under the heading.
-                        <div className="flex flex-col items-stretch w-full" style={{ maxWidth: 'calc(var(--u) * 14)', fontSize: `min(calc(var(--u) * 2.25), ${(20 / prizeRows).toFixed(2)}vh)`, rowGap: '0.3em' }}>
-                            {sortedPrizes.slice(0, MAX_PRIZE_ROWS).map(prize => (
-                                <div key={prize.place} className="flex items-baseline justify-between gap-3 leading-tight">
-                                    <span className="text-[0.8em] text-[color:var(--proj-ink-muted)] tabular">{placeLabel(prize.place, t)}</span>
-                                    <span className="tabular text-[color:var(--proj-ink)]">
-                                        {formatCurrencyWith(prize.amount, timerState.currency ?? settingsCurrency, language)}
-                                    </span>
-                                </div>
-                            ))}
-                            {hiddenPrizes > 0 && (
-                                <div className="text-[0.8em] leading-tight text-[color:var(--proj-ink-muted)]">{t('projector.morePrizes', { n: hiddenPrizes })}</div>
-                            )}
+                    {/* Tournament name */}
+                    {timerState.name && (
+                        <div
+                            className="shrink-0 w-full text-center text-[color:var(--proj-ink)] leading-tight tracking-tight font-medium line-clamp-2 break-words"
+                            style={u(timerState.name.length > 30 ? 2.2 : 3.5)}
+                        >
+                            {timerState.name}
                         </div>
-                    ) : (
-                        <div className="text-[color:var(--proj-ink-faint)] tabular" style={u(2)}>—</div>
                     )}
-                </div>
 
-                {/* Players + average stack */}
-                <div className="flex flex-col items-center justify-around pt-[calc(var(--u)*1)]">
-                    {/* Players remaining */}
-                    <div className="flex flex-col items-center">
-                        <div className="text-[color:var(--proj-ink-muted)] uppercase tracking-[0.25em] mb-[calc(var(--u)*0.4)]" style={u(1.5)}>{t('projector.players')}</div>
-                        <div className="tabular text-[color:var(--proj-ink)] leading-none" style={u(4)}>
-                            {timerState.playersRemaining} <span className="text-[color:var(--proj-ink-faint)]">/</span> {timerState.totalEntries}
+                    <div className="flex-1 min-h-0 flex flex-col items-center justify-center">
+                        {/* Current level label (or break banner) */}
+                        <div
+                            className="text-[color:var(--proj-ink-muted)] uppercase tracking-[0.25em] mb-[calc(var(--u)*0.6)]"
+                            style={u(3)}
+                        >
+                            {timerState.isBreak ? t('projector.break') : `${t('projector.level')} ${timerState.level}`}
                         </div>
+
+                        {/* Countdown timer */}
+                        <div
+                            className={`grid items-baseline leading-none mb-[calc(var(--u)*1.2)] tracking-tight font-medium tabular ${timerColor} ${isCountdown ? 'countdown-pulse' : ''}`}
+                            style={{ ...u(14), gridTemplateColumns: '1fr auto 1fr' }}
+                        >
+                            <span className="text-right">{mins}</span>
+                            <span className="px-[0.05em]">:</span>
+                            <span className="text-left">{secs}</span>
+                        </div>
+
+                        {/* Current blinds — hidden during a break ("0 / 0" means nothing) */}
+                        {!timerState.isBreak && (
+                            <>
+                                <div className="flex justify-center items-start gap-[calc(var(--u)*3)]">
+                                    <div className="flex flex-col items-center">
+                                        <div
+                                            className="text-[color:var(--proj-ink-muted)] uppercase tracking-[0.25em] mb-[calc(var(--u)*0.5)]"
+                                            style={u(2)}
+                                        >
+                                            {t('projector.smallBlind')}
+                                        </div>
+                                        <div className="tabular text-[color:var(--proj-ink)] leading-none" style={u(5)}>
+                                            {timerState.smallBlind}
+                                        </div>
+                                    </div>
+                                    <div className="flex flex-col items-center">
+                                        <div
+                                            className="text-[color:var(--proj-ink-muted)] uppercase tracking-[0.25em] mb-[calc(var(--u)*0.5)]"
+                                            style={u(2)}
+                                        >
+                                            {t('projector.bigBlind')}
+                                        </div>
+                                        <div className="tabular text-[color:var(--proj-ink)] leading-none" style={u(5)}>
+                                            {timerState.bigBlind}
+                                        </div>
+                                    </div>
+                                </div>
+                                {timerState.ante > 0 && (
+                                    <div
+                                        className="text-[color:var(--proj-ink-muted)] mt-[calc(var(--u)*0.4)] tabular"
+                                        style={u(2)}
+                                    >
+                                        {t('projector.ante')}: {timerState.ante}
+                                    </div>
+                                )}
+                            </>
+                        )}
+
+                        {/* Next blinds */}
+                        {isBreakNext && next && (
+                            <div
+                                className="text-[color:var(--proj-ink-muted)] uppercase tracking-[0.25em] mt-[calc(var(--u)*1.2)] -mb-[calc(var(--u)*0.8)]"
+                                style={u(1.5)}
+                            >
+                                {t('projector.breakNext')}
+                            </div>
+                        )}
+                        <div className="flex justify-center items-start gap-[calc(var(--u)*3)] mt-[calc(var(--u)*1.2)]">
+                            <div className="flex flex-col items-center">
+                                <div
+                                    className="text-[color:var(--proj-ink-muted)] uppercase tracking-[0.25em] mb-[calc(var(--u)*0.4)]"
+                                    style={u(1.25)}
+                                >
+                                    {t('projector.nextSb')}
+                                </div>
+                                <div className="tabular text-[color:var(--proj-ink-muted)] leading-none" style={u(3)}>
+                                    {next ? next.smallBlind : '—'}
+                                </div>
+                            </div>
+                            <div className="flex flex-col items-center">
+                                <div
+                                    className="text-[color:var(--proj-ink-muted)] uppercase tracking-[0.25em] mb-[calc(var(--u)*0.4)]"
+                                    style={u(1.25)}
+                                >
+                                    {t('projector.nextBb')}
+                                </div>
+                                <div className="tabular text-[color:var(--proj-ink-muted)] leading-none" style={u(3)}>
+                                    {next ? next.bigBlind : '—'}
+                                </div>
+                            </div>
+                        </div>
+                        {next && next.ante && next.ante > 0 ? (
+                            <div
+                                className="text-[color:var(--proj-ink-muted)] mt-[calc(var(--u)*0.3)] tabular"
+                                style={u(1.25)}
+                            >
+                                {t('projector.nextAnte')}: {next.ante}
+                            </div>
+                        ) : null}
+                    </div>
+                </main>
+
+                {/* Right column */}
+                <aside
+                    className="min-h-0 grid py-[calc(var(--u)*1.5)] px-[calc(var(--u)*1.2)] text-center"
+                    style={{ gridTemplateRows: 'minmax(0, 1fr) minmax(0, 1fr)' }}
+                >
+                    {/* Prize distribution */}
+                    <div
+                        className="flex flex-col items-center justify-center border-b min-h-0 overflow-hidden"
+                        style={{ borderColor: 'var(--proj-ink-faint)' }}
+                    >
+                        <div
+                            className="text-[color:var(--proj-ink-muted)] uppercase tracking-[0.25em] mb-[calc(var(--u)*0.8)]"
+                            style={u(1.5)}
+                        >
+                            {t('projector.prizeDistribution')}
+                        </div>
+                        {sortedPrizes.length > 0 ? (
+                            // The rows share the height that is left under the heading.
+                            <div
+                                className="flex flex-col items-stretch w-full"
+                                style={{
+                                    maxWidth: 'calc(var(--u) * 14)',
+                                    fontSize: `min(calc(var(--u) * 2.25), ${(20 / prizeRows).toFixed(2)}vh)`,
+                                    rowGap: '0.3em',
+                                }}
+                            >
+                                {sortedPrizes.slice(0, MAX_PRIZE_ROWS).map((prize) => (
+                                    <div
+                                        key={prize.place}
+                                        className="flex items-baseline justify-between gap-3 leading-tight"
+                                    >
+                                        <span className="text-[0.8em] text-[color:var(--proj-ink-muted)] tabular">
+                                            {placeLabel(prize.place, t)}
+                                        </span>
+                                        <span className="tabular text-[color:var(--proj-ink)]">
+                                            {formatCurrencyWith(
+                                                prize.amount,
+                                                timerState.currency ?? settingsCurrency,
+                                                language,
+                                            )}
+                                        </span>
+                                    </div>
+                                ))}
+                                {hiddenPrizes > 0 && (
+                                    <div className="text-[0.8em] leading-tight text-[color:var(--proj-ink-muted)]">
+                                        {t('projector.morePrizes', { n: hiddenPrizes })}
+                                    </div>
+                                )}
+                            </div>
+                        ) : (
+                            <div className="text-[color:var(--proj-ink-faint)] tabular" style={u(2)}>
+                                —
+                            </div>
+                        )}
                     </div>
 
-                    {/* Average stack */}
-                    <div className="flex flex-col items-center">
-                        <div className="text-[color:var(--proj-ink-muted)] uppercase tracking-[0.25em] mb-[calc(var(--u)*0.4)]" style={u(1.5)}>{t('projector.avgStack')}</div>
-                        <div className="tabular text-[color:var(--proj-ink)] leading-none" style={u(4)}>
-                            {averageStack > 0 ? averageStack.toLocaleString(language === 'fr' ? 'fr-FR' : 'en-US') : '—'}
+                    {/* Players + average stack */}
+                    <div className="flex flex-col items-center justify-around pt-[calc(var(--u)*1)]">
+                        {/* Players remaining */}
+                        <div className="flex flex-col items-center">
+                            <div
+                                className="text-[color:var(--proj-ink-muted)] uppercase tracking-[0.25em] mb-[calc(var(--u)*0.4)]"
+                                style={u(1.5)}
+                            >
+                                {t('projector.players')}
+                            </div>
+                            <div className="tabular text-[color:var(--proj-ink)] leading-none" style={u(4)}>
+                                {timerState.playersRemaining}{' '}
+                                <span className="text-[color:var(--proj-ink-faint)]">/</span> {timerState.totalEntries}
+                            </div>
+                        </div>
+
+                        {/* Average stack */}
+                        <div className="flex flex-col items-center">
+                            <div
+                                className="text-[color:var(--proj-ink-muted)] uppercase tracking-[0.25em] mb-[calc(var(--u)*0.4)]"
+                                style={u(1.5)}
+                            >
+                                {t('projector.avgStack')}
+                            </div>
+                            <div className="tabular text-[color:var(--proj-ink)] leading-none" style={u(4)}>
+                                {averageStack > 0
+                                    ? averageStack.toLocaleString(language === 'fr' ? 'fr-FR' : 'en-US')
+                                    : '—'}
+                            </div>
                         </div>
                     </div>
-                </div>
-            </aside>
-            {showKeys && (
-                <div className="fixed bottom-4 left-1/2 -translate-x-1/2 rounded bg-black/75 px-4 py-2 text-sm text-white" style={{ WebkitTextStroke: 0, textShadow: 'none' }}>
-                    {t('projector.keysHint', { key: navigator.platform.startsWith('Mac') ? '⌃⌘F' : 'F11' })}
-                </div>
-            )}
-        </div>
+                </aside>
+                {showKeys && (
+                    <div
+                        className="fixed bottom-4 left-1/2 -translate-x-1/2 rounded bg-black/75 px-4 py-2 text-sm text-white"
+                        style={{ WebkitTextStroke: 0, textShadow: 'none' }}
+                    >
+                        {t('projector.keysHint', { key: navigator.platform.startsWith('Mac') ? '⌃⌘F' : 'F11' })}
+                    </div>
+                )}
+            </div>
         </>
     );
 };

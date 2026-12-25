@@ -24,7 +24,7 @@ const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
     checkboxLabel,
     confirmButtonText,
     isDestructive = false,
-    error = null
+    error = null,
 }) => {
     const { t } = useSettings();
     const [hasConfirmed, setHasConfirmed] = useState(false);
@@ -63,13 +63,16 @@ const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
                 tabIndex={-1}
                 className="bg-surface rounded p-6 max-w-sm w-full border border-line text-left outline-none"
             >
-                <h3 id={titleId} className="text-base font-semibold mb-3 text-ink">{title}</h3>
-                <p className="text-sm text-ink-soft mb-5">
-                    {message}
-                </p>
+                <h3 id={titleId} className="text-base font-semibold mb-3 text-ink">
+                    {title}
+                </h3>
+                <p className="text-sm text-ink-soft mb-5">{message}</p>
 
                 {checkboxLabel && (
-                    <label htmlFor={checkboxId} className="flex items-center gap-2 mb-5 text-sm text-ink-soft select-none cursor-pointer">
+                    <label
+                        htmlFor={checkboxId}
+                        className="flex items-center gap-2 mb-5 text-sm text-ink-soft select-none cursor-pointer"
+                    >
                         <input
                             type="checkbox"
                             id={checkboxId}
@@ -97,8 +100,8 @@ const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
                             disabled
                                 ? 'bg-line text-ink-faint cursor-not-allowed'
                                 : isDestructive
-                                    ? 'bg-surface border border-line text-danger hover:bg-danger-soft'
-                                    : 'bg-accent text-white hover:bg-accent-600'
+                                  ? 'bg-surface border border-line text-danger hover:bg-danger-soft'
+                                  : 'bg-accent text-white hover:bg-accent-600'
                         }`}
                     >
                         {confirmButtonText}

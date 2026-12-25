@@ -17,7 +17,8 @@ npm run dev    # Vite dev server + Electron with hot-module reload
 Run the same checks as CI:
 
 ```bash
-npm run check        # lint, type-check, unit tests and production build
+npm run format       # fixes the formatting
+npm run check        # formatting, lint, type-check, unit tests and production build
 npm run test:smoke   # plays a short tournament in the built app (run the check first)
 ```
 

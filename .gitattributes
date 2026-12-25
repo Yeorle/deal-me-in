@@ -1,0 +1,3 @@
+# LF everywhere, on every system. Files with mixed line endings used to make small
+# changes look like rewrites.
+* text=auto eol=lf

@@ -5,7 +5,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Commands
 
 - `npm run dev` — Vite dev server + Electron with HMR (the only command for local development).
-- `npm run check` — everything CI's `checks` job runs: lint, type-check, unit tests, `vite build`. Run it before every commit.
+- `npm run format` — Prettier over the repo (4 spaces, single quotes, semicolons, 120 columns; Markdown is left alone). `npm run check` fails on unformatted files.
+- `npm run check` — everything CI's `checks` job runs: formatting, lint, type-check, unit tests, `vite build`. Run it before every commit.
 - `npm run test:smoke` — launches the built app (`npx vite build` first) and plays a short tournament through the UI, including a forced kill and restart (`tests/smoke/app.smoke.ts`, Playwright + Vitest). Run it after touching `main.ts`, `preload.ts`, IPC, packaging or dependencies: a misspelled channel or a missing native module passes every other check. `SMOKE_APP=<executable>` tests a packaged build instead, which CI does on Linux, Windows and macOS.
 - `npm run build` — `tsc` typecheck → `tsc -p tsconfig.node.json --noEmit` (covers the Vite configs) → `vite build` → `electron-builder` packaging (DMG/NSIS/AppImage configured in `electron-builder.json5`).
 - `npm run lint` — ESLint over the repo (`eslint . --ext ts,tsx` — also covers `tests/` and the Vite configs) with `--max-warnings 0`.

@@ -50,13 +50,15 @@ const ControlPanel: React.FC = () => {
         name: '',
         currentLevelIndex: 0,
         elapsedTime: 0,
-        saveFailed: false
+        saveFailed: false,
     });
     const { error: actionError, run, clearError } = useAction();
     const [loadFailed, setLoadFailed] = useState(false);
     const [isStateLoaded, setIsStateLoaded] = useState(false);
     const [isCreatorOpen, setIsCreatorOpen] = useState(false);
-    const [runningTournaments, setRunningTournaments] = useState<{ id: number; name: string; start_date: string }[]>([]);
+    const [runningTournaments, setRunningTournaments] = useState<{ id: number; name: string; start_date: string }[]>(
+        [],
+    );
 
     const [isProjectorOpen, setIsProjectorOpen] = useState(false);
     const [isFinalizeOpen, setIsFinalizeOpen] = useState(false);
@@ -101,17 +103,20 @@ const ControlPanel: React.FC = () => {
                 elapsedTime: state.elapsedTime,
                 prizes: state.prizes,
                 currency: state.currency,
-                saveFailed: state.saveFailed
+                saveFailed: state.saveFailed,
             });
         };
 
-        window.api.getTournamentState().then(s => {
-            if (!receivedBroadcast) handleStateUpdate(s);
-        }).catch(e => {
-            // The panel would otherwise claim that no tournament is running.
-            console.error('Failed to load tournament state', e);
-            if (!receivedBroadcast) setLoadFailed(true);
-        });
+        window.api
+            .getTournamentState()
+            .then((s) => {
+                if (!receivedBroadcast) handleStateUpdate(s);
+            })
+            .catch((e) => {
+                // The panel would otherwise claim that no tournament is running.
+                console.error('Failed to load tournament state', e);
+                if (!receivedBroadcast) setLoadFailed(true);
+            });
 
         const removeListener = window.ipcRenderer.on('timer-update', handleStateUpdate);
 
@@ -121,7 +126,10 @@ const ControlPanel: React.FC = () => {
     }, []);
 
     useEffect(() => {
-        window.api.isProjectorOpen().then(setIsProjectorOpen).catch(e => console.error('Failed to query the projector', e));
+        window.api
+            .isProjectorOpen()
+            .then(setIsProjectorOpen)
+            .catch((e) => console.error('Failed to query the projector', e));
         return window.api.onProjectorOpen(setIsProjectorOpen);
     }, []);
 
@@ -139,7 +147,7 @@ const ControlPanel: React.FC = () => {
     };
 
     const handleToggleProjector = () => {
-        run(() => isProjectorOpen ? window.api.closeProjector() : window.api.openProjector());
+        run(() => (isProjectorOpen ? window.api.closeProjector() : window.api.openProjector()));
     };
 
     const sliderValue = dragTime ?? timerState.remainingTime;
@@ -162,11 +170,11 @@ const ControlPanel: React.FC = () => {
         } catch (e) {
             console.error('Failed to load running tournaments', e);
         }
-    }
+    };
 
     const handleSwitchTournament = (id: number) => {
         run(() => window.api.switchTournament(id));
-    }
+    };
 
     const hasUnassigned = !!timerState.unassignedPlayers && timerState.unassignedPlayers.length > 0;
     // Unassigned players block *starting* the clock, but you must still be able to
@@ -214,9 +222,12 @@ const ControlPanel: React.FC = () => {
                                         <span className="text-xs uppercase tracking-wider">{t('projector.break')}</span>
                                     ) : (
                                         <>
-                                            {timerState.smallBlind} <span className="text-ink-faint">/</span> {timerState.bigBlind}
+                                            {timerState.smallBlind} <span className="text-ink-faint">/</span>{' '}
+                                            {timerState.bigBlind}
                                             {timerState.ante > 0 && (
-                                                <span className="text-xs text-ink-muted ml-3">{t('controlPanel.ant')}: {timerState.ante}</span>
+                                                <span className="text-xs text-ink-muted ml-3">
+                                                    {t('controlPanel.ant')}: {timerState.ante}
+                                                </span>
                                             )}
                                         </>
                                     )}
@@ -240,7 +251,9 @@ const ControlPanel: React.FC = () => {
 
                         {/* Controls */}
                         <section className="border-t border-line pt-5 mb-6">
-                            <h4 className="text-micro font-medium uppercase text-ink-muted mb-4">{t('controlPanel.controls')}</h4>
+                            <h4 className="text-micro font-medium uppercase text-ink-muted mb-4">
+                                {t('controlPanel.controls')}
+                            </h4>
                             <div className="flex flex-col lg:flex-row lg:items-center gap-6">
                                 <div className="flex items-stretch gap-2 shrink-0">
                                     <button
@@ -254,13 +267,13 @@ const ControlPanel: React.FC = () => {
                                     <button
                                         onClick={handlePlayPause}
                                         disabled={playDisabled}
-                                        title={playDisabled ? t('controlPanel.assignSeatsFirst') : ""}
+                                        title={playDisabled ? t('controlPanel.assignSeatsFirst') : ''}
                                         className={`w-32 py-3 rounded text-sm font-medium transition-colors ${
                                             playDisabled
                                                 ? 'bg-line text-ink-faint cursor-not-allowed'
                                                 : timerState.isRunning
-                                                    ? 'bg-surface border border-line text-ink hover:bg-surface-sunken'
-                                                    : 'bg-accent text-white hover:bg-accent-600'
+                                                  ? 'bg-surface border border-line text-ink hover:bg-surface-sunken'
+                                                  : 'bg-accent text-white hover:bg-accent-600'
                                         }`}
                                     >
                                         {timerState.isRunning ? t('controlPanel.pause') : t('controlPanel.play')}
@@ -300,8 +313,16 @@ const ControlPanel: React.FC = () => {
                                 </div>
 
                                 <div className="flex gap-8 shrink-0">
-                                    <Stat label={t('controlPanel.elapsed')} value={formatDuration(timerState.elapsedTime)} widthCh={6} />
-                                    <Stat label={t('controlPanel.level')} value={timerState.isBreak ? t('projector.break') : `#${timerState.level}`} widthCh={3} />
+                                    <Stat
+                                        label={t('controlPanel.elapsed')}
+                                        value={formatDuration(timerState.elapsedTime)}
+                                        widthCh={6}
+                                    />
+                                    <Stat
+                                        label={t('controlPanel.level')}
+                                        value={timerState.isBreak ? t('projector.break') : `#${timerState.level}`}
+                                        widthCh={3}
+                                    />
                                     <Stat
                                         label={t('controlPanel.timeLeft')}
                                         value={`${formatClock(sliderValue)}/${formatClock(timerState.levelDuration)}`}
@@ -312,7 +333,12 @@ const ControlPanel: React.FC = () => {
 
                             {hasUnassigned && (
                                 <div className="text-xs text-danger mt-3">
-                                    {t(timerState.unassignedPlayers!.length === 1 ? 'controlPanel.unassignedPlayer' : 'controlPanel.unassignedPlayers', { n: timerState.unassignedPlayers!.length })}
+                                    {t(
+                                        timerState.unassignedPlayers!.length === 1
+                                            ? 'controlPanel.unassignedPlayer'
+                                            : 'controlPanel.unassignedPlayers',
+                                        { n: timerState.unassignedPlayers!.length },
+                                    )}
                                 </div>
                             )}
                         </section>
@@ -320,7 +346,7 @@ const ControlPanel: React.FC = () => {
                         {/* Menus */}
                         <section className="border-t border-line pt-5">
                             <div className="flex gap-2 mb-5">
-                                {menus.map(m => (
+                                {menus.map((m) => (
                                     <button
                                         key={m.key}
                                         onClick={() => setActiveMenu(m.key)}
@@ -343,36 +369,46 @@ const ControlPanel: React.FC = () => {
                                 />
                             )}
                             {activeMenu === 'structure' && (
-                                <StructureView levels={timerState.levels || []} currentLevelIndex={timerState.currentLevelIndex} />
+                                <StructureView
+                                    levels={timerState.levels || []}
+                                    currentLevelIndex={timerState.currentLevelIndex}
+                                />
                             )}
                             {activeMenu === 'prizes' && (
                                 <PrizesView prizes={timerState.prizes || []} currency={timerState.currency} />
                             )}
                         </section>
                     </div>
-                ) : isStateLoaded && (
-                    <div className="border border-line rounded bg-surface text-center py-16 text-ink-muted">
-                        <p className="text-sm">{t('controlPanel.noTournamentRunning')}</p>
-                        <p className="text-xs mt-1 text-ink-faint">{t('controlPanel.noTournamentSubtitle')}</p>
-                    </div>
+                ) : (
+                    isStateLoaded && (
+                        <div className="border border-line rounded bg-surface text-center py-16 text-ink-muted">
+                            <p className="text-sm">{t('controlPanel.noTournamentRunning')}</p>
+                            <p className="text-xs mt-1 text-ink-faint">{t('controlPanel.noTournamentSubtitle')}</p>
+                        </div>
+                    )
                 )}
 
                 {/* Until the state has loaded, the live tournament itself would appear in
                     this list, and switching to it would needlessly pause its clock. */}
-                {isStateLoaded && runningTournaments.filter(rt => rt.id !== timerState.id).length > 0 && (
+                {isStateLoaded && runningTournaments.filter((rt) => rt.id !== timerState.id).length > 0 && (
                     <div className="mt-4 bg-surface border border-line rounded overflow-hidden">
                         <div className="px-5 py-3 border-b border-line text-micro uppercase text-ink-muted">
                             {t('controlPanel.otherRunning')}
                         </div>
                         <ul className="divide-y divide-line">
                             {runningTournaments
-                                .filter(rt => rt.id !== timerState.id)
-                                .map(rt => (
-                                    <li key={rt.id} className="flex items-center justify-between px-5 py-3 hover:bg-surface-sunken transition-colors">
+                                .filter((rt) => rt.id !== timerState.id)
+                                .map((rt) => (
+                                    <li
+                                        key={rt.id}
+                                        className="flex items-center justify-between px-5 py-3 hover:bg-surface-sunken transition-colors"
+                                    >
                                         <div className="min-w-0">
                                             <div className="text-sm text-ink font-medium truncate">{rt.name}</div>
                                             <div className="text-xs text-ink-muted tabular">
-                                                {t('controlPanel.startedAt', { date: formatEuropeanDateTime(rt.start_date) })}
+                                                {t('controlPanel.startedAt', {
+                                                    date: formatEuropeanDateTime(rt.start_date),
+                                                })}
                                             </div>
                                         </div>
                                         <button
@@ -389,10 +425,7 @@ const ControlPanel: React.FC = () => {
             </section>
 
             {isCreatorOpen && (
-                <TournamentCreator
-                    onClose={() => setIsCreatorOpen(false)}
-                    onSave={handleCreateTournament}
-                />
+                <TournamentCreator onClose={() => setIsCreatorOpen(false)} onSave={handleCreateTournament} />
             )}
 
             <FinalizeStandingsModal
@@ -411,7 +444,10 @@ const Stat: React.FC<{ label: string; value: string; widthCh?: number }> = ({ la
     <div>
         <div className="text-micro uppercase text-ink-muted mb-1">{label}</div>
         {/* Reserve a fixed width (in ch) so per-second digit changes don't ripple the layout. */}
-        <div className="text-lg font-medium text-ink tabular leading-none" style={widthCh ? { minWidth: `${widthCh}ch` } : undefined}>
+        <div
+            className="text-lg font-medium text-ink tabular leading-none"
+            style={widthCh ? { minWidth: `${widthCh}ch` } : undefined}
+        >
             {value}
         </div>
     </div>
@@ -436,22 +472,30 @@ const StructureView: React.FC<{ levels: Level[]; currentLevelIndex: number }> = 
                         return (
                             <tr
                                 key={idx}
-                                className={isCurrent ? 'bg-accent text-white' : (lvl.isBreak ? 'bg-surface-raised' : '')}
+                                className={isCurrent ? 'bg-accent text-white' : lvl.isBreak ? 'bg-surface-raised' : ''}
                             >
-                                <td className={`px-3 py-2.5 text-center tabular ${isCurrent ? 'text-white' : 'text-ink-muted'}`}>{lvl.isBreak ? '' : levelNumber(levels, idx)}</td>
+                                <td
+                                    className={`px-3 py-2.5 text-center tabular ${isCurrent ? 'text-white' : 'text-ink-muted'}`}
+                                >
+                                    {lvl.isBreak ? '' : levelNumber(levels, idx)}
+                                </td>
                                 <td className="px-3 py-2.5">
                                     {lvl.isBreak ? (
-                                        <span className={`text-xs uppercase tracking-wider ${isCurrent ? 'text-white/90' : 'text-ink-muted'}`}>
+                                        <span
+                                            className={`text-xs uppercase tracking-wider ${isCurrent ? 'text-white/90' : 'text-ink-muted'}`}
+                                        >
                                             {t('editor.breakTime')}
                                         </span>
                                     ) : (
                                         <span className={`tabular ${isCurrent ? 'text-white' : 'text-ink'}`}>
-                                            {lvl.smallBlind} <span className={isCurrent ? 'text-white/60' : 'text-ink-faint'}>/</span> {lvl.bigBlind}
+                                            {lvl.smallBlind}{' '}
+                                            <span className={isCurrent ? 'text-white/60' : 'text-ink-faint'}>/</span>{' '}
+                                            {lvl.bigBlind}
                                         </span>
                                     )}
                                 </td>
                                 <td className={`px-3 py-2.5 tabular ${isCurrent ? 'text-white' : 'text-ink-soft'}`}>
-                                    {lvl.isBreak ? '—' : (lvl.ante || 0)}
+                                    {lvl.isBreak ? '—' : lvl.ante || 0}
                                 </td>
                                 <td className={`px-3 py-2.5 tabular ${isCurrent ? 'text-white' : 'text-ink-soft'}`}>
                                     {Math.round((lvl.duration || 0) / 60)} {t('editor.minutesShort')}
@@ -475,7 +519,7 @@ const StructureView: React.FC<{ levels: Level[]; currentLevelIndex: number }> = 
 const PrizesView: React.FC<{ prizes: Prize[]; currency?: string }> = ({ prizes, currency }) => {
     const { t, language, currency: settingsCurrency } = useSettings();
 
-    const sorted = [...prizes].filter(p => p.amount > 0).sort((a, b) => a.place - b.place);
+    const sorted = [...prizes].filter((p) => p.amount > 0).sort((a, b) => a.place - b.place);
     const total = sorted.reduce((sum, p) => sum + p.amount, 0);
 
     if (sorted.length === 0) {
@@ -493,7 +537,7 @@ const PrizesView: React.FC<{ prizes: Prize[]; currency?: string }> = ({ prizes, 
     return (
         <div className="border border-line rounded overflow-hidden">
             <ul className="divide-y divide-line">
-                {sorted.map(prize => (
+                {sorted.map((prize) => (
                     <li key={prize.place} className="flex items-center justify-between px-5 py-3">
                         <span className="text-sm text-ink-muted">{placeLabel(prize.place, t)}</span>
                         <span className="text-sm text-ink font-medium tabular">{money(prize.amount)}</span>

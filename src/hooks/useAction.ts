@@ -7,17 +7,20 @@ export function useAction() {
     const { t } = useSettings();
     const [error, setError] = useState<string | null>(null);
 
-    const run = useCallback(async (action: () => Promise<unknown>): Promise<boolean> => {
-        setError(null);
-        try {
-            await action();
-            return true;
-        } catch (e) {
-            console.error('Action failed', e);
-            setError(t('common.error'));
-            return false;
-        }
-    }, [t]);
+    const run = useCallback(
+        async (action: () => Promise<unknown>): Promise<boolean> => {
+            setError(null);
+            try {
+                await action();
+                return true;
+            } catch (e) {
+                console.error('Action failed', e);
+                setError(t('common.error'));
+                return false;
+            }
+        },
+        [t],
+    );
 
     const clearError = useCallback(() => setError(null), []);
     return { error, run, clearError };

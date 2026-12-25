@@ -41,13 +41,10 @@ const FinalizeStandingsModal: React.FC<FinalizeStandingsModalProps> = ({ isOpen,
         // leave the clock stopped anyway, in which case the resume is a no-op.
         let wasRunning = false;
         const load = async () => {
-            const [rows, state] = await Promise.all([
-                window.api.getStandings(),
-                window.api.getTournamentState(),
-            ]);
+            const [rows, state] = await Promise.all([window.api.getStandings(), window.api.getTournamentState()]);
             if (cancelled) return;
-            setSurvivors(rows.filter(r => r.isSurvivor).sort((a, b) => a.place - b.place));
-            setEliminated(rows.filter(r => !r.isSurvivor).sort((a, b) => a.place - b.place));
+            setSurvivors(rows.filter((r) => r.isSurvivor).sort((a, b) => a.place - b.place));
+            setEliminated(rows.filter((r) => !r.isSurvivor).sort((a, b) => a.place - b.place));
             setPrizes(state.prizes || []);
             setEntryFee(state.entryFee || 0);
             setCurrency(state.currency ?? null);
@@ -93,7 +90,7 @@ const FinalizeStandingsModal: React.FC<FinalizeStandingsModalProps> = ({ isOpen,
 
     if (!isOpen) return null;
 
-    const prizeForPlace = (place: number) => prizes.find(p => p.place === place)?.amount ?? 0;
+    const prizeForPlace = (place: number) => prizes.find((p) => p.place === place)?.amount ?? 0;
 
     const move = (rows: StandingRow[], setRows: (rows: StandingRow[]) => void, index: number, dir: -1 | 1) => {
         // No reordering while finalize is in flight — the order was already
@@ -112,7 +109,10 @@ const FinalizeStandingsModal: React.FC<FinalizeStandingsModalProps> = ({ isOpen,
         setIsSaving(true);
         setError(null);
         try {
-            await window.api.finalizeTournament(survivors.map(s => s.playerId), eliminated.map(s => s.playerId));
+            await window.api.finalizeTournament(
+                survivors.map((s) => s.playerId),
+                eliminated.map((s) => s.playerId),
+            );
             onFinalized();
         } catch (e) {
             console.error('Failed to finalize tournament', e);
@@ -147,7 +147,7 @@ const FinalizeStandingsModal: React.FC<FinalizeStandingsModalProps> = ({ isOpen,
         place: number,
         index: number,
         rows: StandingRow[],
-        setRows: (rows: StandingRow[]) => void
+        setRows: (rows: StandingRow[]) => void,
     ) => {
         const prize = prizeForPlace(place);
         const earnings = prize - entryFee;
@@ -158,7 +158,9 @@ const FinalizeStandingsModal: React.FC<FinalizeStandingsModalProps> = ({ isOpen,
                     <div className="flex items-center gap-2.5">
                         <img
                             src={row.photoPath ? mediaUrl(row.photoPath) : defaultAvatar}
-                            onError={(e) => { (e.target as HTMLImageElement).src = defaultAvatar; }}
+                            onError={(e) => {
+                                (e.target as HTMLImageElement).src = defaultAvatar;
+                            }}
                             alt={row.name}
                             className="w-7 h-7 rounded-full object-cover border border-line"
                         />
@@ -166,8 +168,12 @@ const FinalizeStandingsModal: React.FC<FinalizeStandingsModalProps> = ({ isOpen,
                     </div>
                 </td>
                 <td className="px-4 py-2.5 tabular text-ink-soft">{formatDuration(row.playtimeSec)}</td>
-                <td className="px-4 py-2.5 tabular text-ink-soft text-right">{formatCurrencyWith(prize, currency ?? settingsCurrency, language)}</td>
-                <td className={`px-4 py-2.5 tabular text-right font-medium ${earningsClass(earnings)}`}>{formatCurrencyWith(earnings, currency ?? settingsCurrency, language)}</td>
+                <td className="px-4 py-2.5 tabular text-ink-soft text-right">
+                    {formatCurrencyWith(prize, currency ?? settingsCurrency, language)}
+                </td>
+                <td className={`px-4 py-2.5 tabular text-right font-medium ${earningsClass(earnings)}`}>
+                    {formatCurrencyWith(earnings, currency ?? settingsCurrency, language)}
+                </td>
                 <td className="px-3 py-2.5 w-20 text-right">
                     <div className="inline-flex gap-1">
                         <button
@@ -177,7 +183,9 @@ const FinalizeStandingsModal: React.FC<FinalizeStandingsModalProps> = ({ isOpen,
                             title={t('finalize.moveUp')}
                             aria-label={`${t('finalize.moveUp')}: ${row.name}`}
                             className="px-1.5 py-0.5 rounded border border-line text-ink-muted hover:text-ink hover:bg-surface-sunken disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-                        >↑</button>
+                        >
+                            ↑
+                        </button>
                         <button
                             type="button"
                             onClick={() => move(rows, setRows, index, 1)}
@@ -185,7 +193,9 @@ const FinalizeStandingsModal: React.FC<FinalizeStandingsModalProps> = ({ isOpen,
                             title={t('finalize.moveDown')}
                             aria-label={`${t('finalize.moveDown')}: ${row.name}`}
                             className="px-1.5 py-0.5 rounded border border-line text-ink-muted hover:text-ink hover:bg-surface-sunken disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-                        >↓</button>
+                        >
+                            ↓
+                        </button>
                     </div>
                 </td>
             </tr>
@@ -212,11 +222,21 @@ const FinalizeStandingsModal: React.FC<FinalizeStandingsModalProps> = ({ isOpen,
                                 <table className="w-full text-sm">
                                     <thead className="text-micro uppercase text-ink-muted">
                                         <tr>
-                                            <th className="px-4 py-2 text-left font-medium">{t('finalize.colPlace')}</th>
-                                            <th className="px-4 py-2 text-left font-medium">{t('finalize.colPlayer')}</th>
-                                            <th className="px-4 py-2 text-left font-medium">{t('finalize.colPlaytime')}</th>
-                                            <th className="px-4 py-2 text-right font-medium">{t('finalize.colPrize')}</th>
-                                            <th className="px-4 py-2 text-right font-medium">{t('finalize.colEarnings')}</th>
+                                            <th className="px-4 py-2 text-left font-medium">
+                                                {t('finalize.colPlace')}
+                                            </th>
+                                            <th className="px-4 py-2 text-left font-medium">
+                                                {t('finalize.colPlayer')}
+                                            </th>
+                                            <th className="px-4 py-2 text-left font-medium">
+                                                {t('finalize.colPlaytime')}
+                                            </th>
+                                            <th className="px-4 py-2 text-right font-medium">
+                                                {t('finalize.colPrize')}
+                                            </th>
+                                            <th className="px-4 py-2 text-right font-medium">
+                                                {t('finalize.colEarnings')}
+                                            </th>
                                             <th className="px-3 py-2"></th>
                                         </tr>
                                     </thead>
@@ -236,16 +256,28 @@ const FinalizeStandingsModal: React.FC<FinalizeStandingsModalProps> = ({ isOpen,
                                 <table className="w-full text-sm">
                                     <thead className="text-micro uppercase text-ink-muted">
                                         <tr>
-                                            <th className="px-4 py-2 text-left font-medium">{t('finalize.colPlace')}</th>
-                                            <th className="px-4 py-2 text-left font-medium">{t('finalize.colPlayer')}</th>
-                                            <th className="px-4 py-2 text-left font-medium">{t('finalize.colPlaytime')}</th>
-                                            <th className="px-4 py-2 text-right font-medium">{t('finalize.colPrize')}</th>
-                                            <th className="px-4 py-2 text-right font-medium">{t('finalize.colEarnings')}</th>
+                                            <th className="px-4 py-2 text-left font-medium">
+                                                {t('finalize.colPlace')}
+                                            </th>
+                                            <th className="px-4 py-2 text-left font-medium">
+                                                {t('finalize.colPlayer')}
+                                            </th>
+                                            <th className="px-4 py-2 text-left font-medium">
+                                                {t('finalize.colPlaytime')}
+                                            </th>
+                                            <th className="px-4 py-2 text-right font-medium">
+                                                {t('finalize.colPrize')}
+                                            </th>
+                                            <th className="px-4 py-2 text-right font-medium">
+                                                {t('finalize.colEarnings')}
+                                            </th>
                                             <th className="px-3 py-2"></th>
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        {eliminated.map((row, i) => renderRow(row, survivors.length + i + 1, i, eliminated, setEliminated))}
+                                        {eliminated.map((row, i) =>
+                                            renderRow(row, survivors.length + i + 1, i, eliminated, setEliminated),
+                                        )}
                                     </tbody>
                                 </table>
                             </div>
@@ -282,7 +314,10 @@ const FinalizeStandingsModal: React.FC<FinalizeStandingsModalProps> = ({ isOpen,
             <ConfirmationModal
                 isOpen={isConfirmingSkip}
                 onClose={() => setIsConfirmingSkip(false)}
-                onConfirm={() => { setIsConfirmingSkip(false); handleSkip(); }}
+                onConfirm={() => {
+                    setIsConfirmingSkip(false);
+                    handleSkip();
+                }}
                 title={t('finalize.skipTitle')}
                 message={t('finalize.skipMessage')}
                 confirmButtonText={t('finalize.skip')}

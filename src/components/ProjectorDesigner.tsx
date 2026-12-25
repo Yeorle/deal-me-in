@@ -33,16 +33,13 @@ const ProjectorDesigner: React.FC = () => {
     const update = (patch: Partial<ProjectorTheme>) => {
         setSaveError(null);
         // A failed save must not be a silent no-op (or an unhandled rejection).
-        void setProjectorTheme({ ...projector, ...patch }).catch(err => {
+        void setProjectorTheme({ ...projector, ...patch }).catch((err) => {
             console.error('Failed to save projector theme', err);
             setSaveError(t('common.error'));
         });
     };
 
-    const handleImagePick = async (
-        e: React.ChangeEvent<HTMLInputElement>,
-        kind: 'background' | 'logo',
-    ) => {
+    const handleImagePick = async (e: React.ChangeEvent<HTMLInputElement>, kind: 'background' | 'logo') => {
         const file = e.target.files?.[0];
         // Reset the input so re-picking the same file fires onChange again.
         e.target.value = '';
@@ -64,9 +61,10 @@ const ProjectorDesigner: React.FC = () => {
         }
     };
 
-    const previewBackground = projector.backgroundType === 'image' && projector.backgroundImage
-        ? `center / cover no-repeat url("${mediaUrl(projector.backgroundImage)}")`
-        : projector.backgroundColor;
+    const previewBackground =
+        projector.backgroundType === 'image' && projector.backgroundImage
+            ? `center / cover no-repeat url("${mediaUrl(projector.backgroundImage)}")`
+            : projector.backgroundColor;
     const previewLogo = projector.logoPath ? mediaUrl(projector.logoPath) : logo;
     const mutedColor = `color-mix(in srgb, ${projector.textColor} 60%, transparent)`;
 
@@ -96,7 +94,7 @@ const ProjectorDesigner: React.FC = () => {
                 <p className="text-xs text-ink-muted mb-4">{t('projectorDesigner.backgroundDesc')}</p>
 
                 <div className="flex flex-wrap gap-2 mb-4">
-                    {backgroundTypes.map(opt => (
+                    {backgroundTypes.map((opt) => (
                         <button
                             key={opt.value}
                             onClick={() => update({ backgroundType: opt.value })}
@@ -118,10 +116,12 @@ const ProjectorDesigner: React.FC = () => {
                             <input
                                 type="color"
                                 value={projector.backgroundColor}
-                                onChange={e => update({ backgroundColor: e.target.value })}
+                                onChange={(e) => update({ backgroundColor: e.target.value })}
                                 className="h-9 w-14 rounded border border-line bg-surface cursor-pointer p-0.5"
                             />
-                            <span className="text-sm text-ink-muted tabular uppercase">{projector.backgroundColor}</span>
+                            <span className="text-sm text-ink-muted tabular uppercase">
+                                {projector.backgroundColor}
+                            </span>
                         </div>
                     </div>
                 ) : (
@@ -131,7 +131,7 @@ const ProjectorDesigner: React.FC = () => {
                             <input
                                 type="file"
                                 accept="image/*"
-                                onChange={e => handleImagePick(e, 'background')}
+                                onChange={(e) => handleImagePick(e, 'background')}
                                 className={fileInputClass}
                             />
                             {projector.backgroundImage && (
@@ -154,7 +154,7 @@ const ProjectorDesigner: React.FC = () => {
                     <input
                         type="color"
                         value={projector.textColor}
-                        onChange={e => update({ textColor: e.target.value })}
+                        onChange={(e) => update({ textColor: e.target.value })}
                         className="h-9 w-14 rounded border border-line bg-surface cursor-pointer p-0.5"
                     />
                     <span className="text-sm text-ink-muted tabular uppercase">{projector.textColor}</span>
@@ -174,7 +174,7 @@ const ProjectorDesigner: React.FC = () => {
                     <input
                         type="file"
                         accept="image/*"
-                        onChange={e => handleImagePick(e, 'logo')}
+                        onChange={(e) => handleImagePick(e, 'logo')}
                         className={fileInputClass}
                     />
                     {projector.logoPath && (
@@ -192,7 +192,7 @@ const ProjectorDesigner: React.FC = () => {
             <section className="bg-surface border border-line rounded p-5 mb-5">
                 <div className="flex items-start justify-between gap-4 mb-1">
                     <h3 className="text-sm font-medium text-ink">{t('projectorDesigner.textShadow')}</h3>
-                    <Toggle on={projector.textShadow} onChange={v => update({ textShadow: v })} />
+                    <Toggle on={projector.textShadow} onChange={(v) => update({ textShadow: v })} />
                 </div>
                 <p className="text-xs text-ink-muted mb-4">{t('projectorDesigner.textShadowDesc')}</p>
                 {projector.textShadow && (
@@ -203,21 +203,25 @@ const ProjectorDesigner: React.FC = () => {
                                 <input
                                     type="color"
                                     value={projector.textShadowColor}
-                                    onChange={e => update({ textShadowColor: e.target.value })}
+                                    onChange={(e) => update({ textShadowColor: e.target.value })}
                                     className="h-9 w-14 rounded border border-line bg-surface cursor-pointer p-0.5"
                                 />
-                                <span className="text-sm text-ink-muted tabular uppercase">{projector.textShadowColor}</span>
+                                <span className="text-sm text-ink-muted tabular uppercase">
+                                    {projector.textShadowColor}
+                                </span>
                             </div>
                         </div>
                         <div className="flex-1 min-w-[12rem]">
-                            <label className={labelClass}>{t('projectorDesigner.strength')} — {projector.textShadowBlur}px</label>
+                            <label className={labelClass}>
+                                {t('projectorDesigner.strength')} — {projector.textShadowBlur}px
+                            </label>
                             <input
                                 type="range"
                                 min={0}
                                 max={40}
                                 step={1}
                                 value={projector.textShadowBlur}
-                                onChange={e => update({ textShadowBlur: Number(e.target.value) })}
+                                onChange={(e) => update({ textShadowBlur: Number(e.target.value) })}
                                 className="w-full accent-accent cursor-pointer"
                             />
                         </div>
@@ -229,7 +233,7 @@ const ProjectorDesigner: React.FC = () => {
             <section className="bg-surface border border-line rounded p-5 mb-5">
                 <div className="flex items-start justify-between gap-4 mb-1">
                     <h3 className="text-sm font-medium text-ink">{t('projectorDesigner.textOutline')}</h3>
-                    <Toggle on={projector.textOutline} onChange={v => update({ textOutline: v })} />
+                    <Toggle on={projector.textOutline} onChange={(v) => update({ textOutline: v })} />
                 </div>
                 <p className="text-xs text-ink-muted mb-4">{t('projectorDesigner.textOutlineDesc')}</p>
                 {projector.textOutline && (
@@ -240,21 +244,25 @@ const ProjectorDesigner: React.FC = () => {
                                 <input
                                     type="color"
                                     value={projector.textOutlineColor}
-                                    onChange={e => update({ textOutlineColor: e.target.value })}
+                                    onChange={(e) => update({ textOutlineColor: e.target.value })}
                                     className="h-9 w-14 rounded border border-line bg-surface cursor-pointer p-0.5"
                                 />
-                                <span className="text-sm text-ink-muted tabular uppercase">{projector.textOutlineColor}</span>
+                                <span className="text-sm text-ink-muted tabular uppercase">
+                                    {projector.textOutlineColor}
+                                </span>
                             </div>
                         </div>
                         <div className="flex-1 min-w-[12rem]">
-                            <label className={labelClass}>{t('projectorDesigner.width')} — {projector.textOutlineWidth}px</label>
+                            <label className={labelClass}>
+                                {t('projectorDesigner.width')} — {projector.textOutlineWidth}px
+                            </label>
                             <input
                                 type="range"
                                 min={0}
                                 max={10}
                                 step={0.5}
                                 value={projector.textOutlineWidth}
-                                onChange={e => update({ textOutlineWidth: Number(e.target.value) })}
+                                onChange={(e) => update({ textOutlineWidth: Number(e.target.value) })}
                                 className="w-full accent-accent cursor-pointer"
                             />
                         </div>
@@ -279,7 +287,9 @@ const ProjectorDesigner: React.FC = () => {
                             >
                                 {t('projector.level')} 4
                             </div>
-                            <div className="text-5xl font-medium tabular leading-none" style={previewTextStyle}>12:34</div>
+                            <div className="text-5xl font-medium tabular leading-none" style={previewTextStyle}>
+                                12:34
+                            </div>
                             <div
                                 className="text-xs uppercase tracking-[0.25em] mt-2"
                                 style={{ color: mutedColor, ...previewTextStyle }}

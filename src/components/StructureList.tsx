@@ -29,11 +29,11 @@ const StructureList: React.FC = () => {
     }, []);
 
     const handleCreateNew = () => {
-        window.api.openStructureEditor().catch(e => console.error('Failed to open structure editor', e));
+        window.api.openStructureEditor().catch((e) => console.error('Failed to open structure editor', e));
     };
 
     const handleEdit = (id: number) => {
-        window.api.openStructureEditor(id).catch(e => console.error('Failed to open structure editor', e));
+        window.api.openStructureEditor(id).catch((e) => console.error('Failed to open structure editor', e));
     };
 
     const confirmDelete = (id: number) => {
@@ -73,22 +73,29 @@ const StructureList: React.FC = () => {
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                 {structures.map((struct) => (
-                    <div key={struct.id} className="bg-surface border border-line rounded p-5 flex flex-col hover:border-line-strong transition-colors">
+                    <div
+                        key={struct.id}
+                        className="bg-surface border border-line rounded p-5 flex flex-col hover:border-line-strong transition-colors"
+                    >
                         <h3 className="text-base font-semibold mb-3 text-ink">{struct.name}</h3>
                         <div className="space-y-1 mb-5 text-sm flex-grow">
                             <div className="flex justify-between">
                                 <span className="text-ink-muted">{t('structureList.startingChips')}</span>
-                                <span className="text-ink tabular">{struct.starting_chips.toLocaleString(language === 'fr' ? 'fr-FR' : 'en-US')}</span>
+                                <span className="text-ink tabular">
+                                    {struct.starting_chips.toLocaleString(language === 'fr' ? 'fr-FR' : 'en-US')}
+                                </span>
                             </div>
                             <div className="flex justify-between">
                                 <span className="text-ink-muted">{t('structureList.levels')}</span>
-                                <span className="text-ink tabular">{(() => {
-                                    try {
-                                        return JSON.parse(struct.data || '[]').length;
-                                    } catch {
-                                        return '–';
-                                    }
-                                })()}</span>
+                                <span className="text-ink tabular">
+                                    {(() => {
+                                        try {
+                                            return JSON.parse(struct.data || '[]').length;
+                                        } catch {
+                                            return '–';
+                                        }
+                                    })()}
+                                </span>
                             </div>
                         </div>
 
@@ -120,11 +127,12 @@ const StructureList: React.FC = () => {
                 <div className="fixed inset-0 bg-ink/30 flex items-center justify-center p-4 z-50">
                     <div className="bg-surface rounded p-6 max-w-sm w-full border border-line">
                         <h3 className="text-base font-semibold mb-3 text-ink">{t('common.confirmDeletion')}</h3>
-                        <p className="text-sm text-ink-soft mb-5">
-                            {t('structureList.confirmDeletionMessage')}
-                        </p>
+                        <p className="text-sm text-ink-soft mb-5">{t('structureList.confirmDeletionMessage')}</p>
 
-                        <label htmlFor="confirmDeleteStruct" className="flex items-center gap-2 mb-5 text-sm text-ink-soft select-none cursor-pointer">
+                        <label
+                            htmlFor="confirmDeleteStruct"
+                            className="flex items-center gap-2 mb-5 text-sm text-ink-soft select-none cursor-pointer"
+                        >
                             <input
                                 type="checkbox"
                                 id="confirmDeleteStruct"
@@ -135,9 +143,7 @@ const StructureList: React.FC = () => {
                             {t('structureList.confirmDeletionCheckbox')}
                         </label>
 
-                        {deleteError && (
-                            <p className="text-xs text-danger mb-4">{t('common.error')}</p>
-                        )}
+                        {deleteError && <p className="text-xs text-danger mb-4">{t('common.error')}</p>}
 
                         <div className="flex justify-end gap-2">
                             <button

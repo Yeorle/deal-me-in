@@ -35,7 +35,10 @@ const Settings: React.FC = () => {
             if (result.ok && result.path) {
                 setBackupStatus({ kind: 'success', text: t('settings.backupExportSuccess', { path: result.path }) });
             } else {
-                setBackupStatus({ kind: 'error', text: t('settings.backupExportError', { error: result.error ?? '' }) });
+                setBackupStatus({
+                    kind: 'error',
+                    text: t('settings.backupExportError', { error: result.error ?? '' }),
+                });
             }
         } catch (e) {
             console.error('Export failed', e);
@@ -57,10 +60,16 @@ const Settings: React.FC = () => {
             }
             if (result.ok) {
                 // Stay busy: the main process reloads every window in a moment.
-                setBackupStatus({ kind: 'reloading', text: t('settings.backupImportReloading', { path: result.backupPath ?? '' }) });
+                setBackupStatus({
+                    kind: 'reloading',
+                    text: t('settings.backupImportReloading', { path: result.backupPath ?? '' }),
+                });
             } else {
                 setBackupBusy(false);
-                setBackupStatus({ kind: 'error', text: t('settings.backupImportError', { error: result.error ?? '' }) });
+                setBackupStatus({
+                    kind: 'error',
+                    text: t('settings.backupImportError', { error: result.error ?? '' }),
+                });
             }
         } catch (e) {
             console.error('Import failed', e);
@@ -98,7 +107,7 @@ const Settings: React.FC = () => {
                 <h3 className="text-sm font-medium text-ink mb-1">{t('settings.language')}</h3>
                 <p className="text-xs text-ink-muted mb-4">{t('settings.languageDesc')}</p>
                 <div className="flex flex-wrap gap-2">
-                    {languageOptions.map(opt => (
+                    {languageOptions.map((opt) => (
                         <button
                             key={opt.value}
                             onClick={() => updateSetting(() => setLanguage(opt.value))}
@@ -118,7 +127,7 @@ const Settings: React.FC = () => {
                 <h3 className="text-sm font-medium text-ink mb-1">{t('settings.accentColor')}</h3>
                 <p className="text-xs text-ink-muted mb-4">{t('settings.accentColorDesc')}</p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                    {accentOptions.map(opt => {
+                    {accentOptions.map((opt) => {
                         const palette = accentPalettes[opt.value];
                         const selected = accentColor === opt.value;
                         return (
@@ -146,7 +155,7 @@ const Settings: React.FC = () => {
                 <h3 className="text-sm font-medium text-ink mb-1">{t('settings.currency')}</h3>
                 <p className="text-xs text-ink-muted mb-4">{t('settings.currencyDesc')}</p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    {currencyOptions.map(opt => (
+                    {currencyOptions.map((opt) => (
                         <button
                             key={opt.value}
                             onClick={() => updateSetting(() => setCurrency(opt.value))}
@@ -190,7 +199,9 @@ const Settings: React.FC = () => {
                     </button>
                 </div>
                 {backupStatus && (
-                    <p className={`text-xs mt-4 break-all ${backupStatus.kind === 'error' ? 'text-danger' : 'text-ink-soft'}`}>
+                    <p
+                        className={`text-xs mt-4 break-all ${backupStatus.kind === 'error' ? 'text-danger' : 'text-ink-soft'}`}
+                    >
                         {backupStatus.text}
                     </p>
                 )}
