@@ -292,7 +292,7 @@ export const en = {
     'finalize.confirm': 'Save Results & Archive',
     'finalize.skip': 'Archive without results',
     'finalize.saving': 'Saving…',
-    'finalize.saveFailed': 'The tournament could not be archived. Nothing was lost: it is still open. Please try again.',
+    'finalize.saveFailed': 'The tournament could not be archived. It is still open: keep the app running and try again.',
     'finalize.loadFailed': 'The standings could not be loaded.',
 
     // Tournament History
@@ -634,7 +634,7 @@ export const fr: Record<TranslationKey, string> = {
     'finalize.confirm': 'Enregistrer & archiver',
     'finalize.skip': 'Archiver sans résultats',
     'finalize.saving': 'Enregistrement…',
-    'finalize.saveFailed': 'Le tournoi n\'a pas pu être archivé. Rien n\'est perdu : il est toujours ouvert. Veuillez réessayer.',
+    'finalize.saveFailed': 'Le tournoi n\'a pas pu être archivé. Il est toujours ouvert : laissez l\'application ouverte et réessayez.',
     'finalize.loadFailed': 'Le classement n\'a pas pu être chargé.',
 
     // Tournament History

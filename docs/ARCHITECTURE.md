@@ -125,7 +125,7 @@ bookkeeping, and the `bustElapsed` map.
 (`startTimer`/`pauseTimer`/`tick` in `electron/tournament.ts`):
 
 - It runs on `performance.now()`, which only moves forward. Correcting the system clock does not affect the tournament. Tests pass their own time source to the constructor.
-- `startTimer()` records when the segment started plus the `timeLeftInLevel`/`elapsedTime` at that instant, then runs a 250 ms `setInterval`. It refuses while anyone is waiting for a seat.
+- `startTimer()` records when the segment started plus the `timeLeftInLevel`/`elapsedTime` at that instant, then runs a 250 ms `setInterval`. The control panel does not offer Play while anyone is waiting for a seat; the engine does not check, because a dialog that paused a running clock must be able to resume it.
 - Each `tick()` recomputes both values from that anchor, so a late tick never loses time.
 - When the computer goes to sleep, `pauseForSleep()` pauses the clock at that moment (`powerMonitor` in `main.ts`). As a fallback, a tick that comes more than a minute after the previous one means the computer slept unannounced, and the clock is paused as of the previous tick.
 - Broadcasts (and therefore SQLite writes) are gated on the whole-second value changing, keeping writes at ~1/sec.

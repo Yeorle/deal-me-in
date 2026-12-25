@@ -1,6 +1,13 @@
 import React from 'react';
 import { useSettings } from '../i18n/useSettings';
 
+// Leave the page that failed, or it would fail again. The projector and the structure
+// editor have only one page.
+function reload() {
+    if (!/^#\/(projector$|structure-editor)/.test(window.location.hash)) window.location.hash = '#/';
+    window.location.reload();
+}
+
 const CrashedScreen: React.FC = () => {
     const { t } = useSettings();
     return (
@@ -9,7 +16,7 @@ const CrashedScreen: React.FC = () => {
             <p className="max-w-md text-sm text-ink-soft">{t('crash.message')}</p>
             <button
                 type="button"
-                onClick={() => window.location.reload()}
+                onClick={reload}
                 className="px-4 py-2 rounded text-sm font-medium bg-accent text-white hover:bg-accent-600 transition-colors"
             >
                 {t('crash.reload')}

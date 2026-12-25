@@ -1210,14 +1210,14 @@ describe('rules the operator relies on', () => {
         expect(manager.getState()).toMatchObject({ isPaused: false, elapsedTime: 20, timeLeftInLevel: 40 });
     });
 
-    it('does not run while someone is waiting for a seat', () => {
+    it('resumes a clock that a dialog paused, even while someone waits for a seat', () => {
         const { manager } = start(3);
+        manager.startTimer();
         manager.bustPlayer(1);
         manager.unbustPlayer(1);
-        manager.startTimer();
-        expect(manager.getState().isPaused).toBe(true);
-        manager.randomizeSeating();
-        manager.startTimer();
+        expect(manager.getState().isPaused).toBe(false);
+        manager.pauseTimer(); // the finalize dialog opens
+        manager.startTimer(); // and is cancelled
         expect(manager.getState().isPaused).toBe(false);
     });
 
@@ -1297,6 +1297,27 @@ describe('rules the operator relies on', () => {
             manager.unbustPlayer(1);
             manager.randomizeSeating();
             expect(tableCounts(manager)).toEqual([5, 5]);
+        });
+
+        it('does not redraw the final table when the wrong player was busted', () => {
+            const { manager, main } = start(10, { playersPerTable: 9, autoMerge: true, autoBalance: true, shuffleFinalTable: true });
+            manager.bustPlayer(1); // a mistake: it was player 2
+            const before = seating(manager);
+            const moves = main.received('seat-moves-notification').length;
+
+            manager.unbustPlayer(1);
+            manager.bustPlayer(2);
+            expect(seating(manager)).toEqual(before.map(table => table.map(id => id === 2 ? null : id)));
+            manager.randomizeSeating();
+            expect(seating(manager)).toEqual(before.map(table => table.map(id => id === 2 ? 1 : id)));
+            expect(main.received('seat-moves-notification')).toHaveLength(moves + 1); // only player 1 sits down
+        });
+
+        it('still draws the final table when the last player of the other table goes out', () => {
+            const { manager, main } = start(10, { playersPerTable: 9, shuffleFinalTable: true });
+            manager.bustPlayer(seatedAt(manager, 1)[0]);
+            const last = main.received('seat-moves-notification').at(-1) as { reason: string }[];
+            expect(last[0].reason).toBe('final-table');
         });
 
         it('saves the order the operator confirms, for eliminated players too', () => {

@@ -55,6 +55,7 @@ contextBridge.exposeInMainWorld('api', {
     ipcRenderer.on('open-structure', subscription);
     return () => ipcRenderer.removeListener('open-structure', subscription);
   },
+  setEditorHasUnsavedChanges: (hasChanges: boolean) => ipcRenderer.send('editor:unsaved-changes', hasChanges),
   createTournament: (config: { structureId: number; playerIds: number[]; tableCount: number; maxPlayersPerTable: number; name: string; autoBalance: boolean; autoMerge: boolean; shuffleFinalTable: boolean; prizes: { place: number; amount: number }[]; entryFee: number }) => ipcRenderer.invoke('tournament:create', config),
   getTournamentState: () => ipcRenderer.invoke('tournament:get-state'),
   getStandings: () => ipcRenderer.invoke('tournament:get-standings'),

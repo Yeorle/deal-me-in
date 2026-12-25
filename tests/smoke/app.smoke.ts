@@ -19,12 +19,14 @@ let dataDir: string;
 let app: ElectronApplication | undefined;
 const problems: string[] = [];
 
-// Without a display, windows can start too small to click in.
-const resize = (urlPart: string) => app!.evaluate(({ BrowserWindow }, part) => {
-    const window = BrowserWindow.getAllWindows().find(w => w.webContents.getURL().includes(part))!;
-    window.setFullScreen(false);
-    window.setContentSize(1280, 900);
-}, urlPart);
+// Without a display, windows can start too small to click in. A new window has no
+// address until its page starts loading, so wait for it.
+const resize = (urlPart: string) => expect.poll(() => app!.evaluate(({ BrowserWindow }, part) => {
+    const window = BrowserWindow.getAllWindows().find(w => w.webContents.getURL().includes(part));
+    window?.setFullScreen(false);
+    window?.setContentSize(1280, 900);
+    return !!window;
+}, urlPart), { timeout: 10_000 }).toBe(true);
 
 async function launch(): Promise<Page> {
     const args = process.env.SMOKE_APP ? [] : [root];
@@ -278,6 +280,10 @@ test('the structure editor never loses or overwrites work', async () => {
     await closeWindow();
     await question.getByRole('button', { name: 'Cancel' }).click();
     expect(await name.inputValue()).toBe('Half done');
+    // So does quitting, and the control panel stays until that is settled.
+    await app!.evaluate(({ app }) => app.quit());
+    await question.getByRole('button', { name: 'Cancel' }).click();
+    expect((await state(page)).isActive).toBe(false); // the control panel still answers
     await closeWindow();
     const closed = editor.waitForEvent('close');
     await question.getByRole('button', { name: 'Discard changes' }).click();
