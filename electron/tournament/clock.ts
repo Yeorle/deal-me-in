@@ -28,11 +28,9 @@ export class Clock {
         return this.segment !== null;
     }
 
-    // Returns false when there is nothing left to run. The operator can still move the
-    // last level back and start again.
+    // Returns false when there is no level to run.
     start(t: Tournament): boolean {
-        const isLastLevel = t.currentLevelIndex === t.levels.length - 1;
-        if (!t.levels[t.currentLevelIndex] || (isLastLevel && t.timeLeftInLevel === 0)) return false;
+        if (!t.levels[t.currentLevelIndex]) return false;
         this.lastTickMs = this.now();
         this.segment = { startMs: this.lastTickMs, timeLeft: t.timeLeftInLevel, elapsed: t.elapsedTime };
         return true;
@@ -72,6 +70,7 @@ export class Clock {
 
         const seconds = Math.floor((now - this.segment.startMs) / 1000);
         const before = t.timeLeftInLevel;
+        const elapsedBefore = t.elapsedTime;
         t.elapsedTime = this.segment.elapsed + seconds;
         let timeLeft = this.segment.timeLeft - seconds;
 
@@ -82,8 +81,9 @@ export class Clock {
         while (timeLeft <= 0) {
             const next = t.levels[t.currentLevelIndex + 1];
             if (!next) {
-                this.stop(t, now); // the last level is over
-                return { changed: true };
+                // Play goes on with the last blinds, and so does the time everyone has played.
+                timeLeft = 0;
+                break;
             }
             t.currentLevelIndex++;
             level = next;
@@ -100,7 +100,10 @@ export class Clock {
         if (hasNewLevel) return { changed: true, cue: level?.isBreak ? 'break-start' : 'level-start' };
         // A late tick can skip the exact second, so check for crossing it.
         const isWarning = before > WARNING_SECONDS && timeLeft <= WARNING_SECONDS;
-        return { changed: timeLeft !== before, cue: isWarning ? 'level-warning' : undefined };
+        return {
+            changed: timeLeft !== before || t.elapsedTime !== elapsedBefore,
+            cue: isWarning ? 'level-warning' : undefined,
+        };
     }
 
     // The operator moves the time left within the level.

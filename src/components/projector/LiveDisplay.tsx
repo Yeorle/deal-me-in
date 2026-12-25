@@ -58,7 +58,7 @@ const CurrentLevel: React.FC<DisplayProps> = ({ state, theme }) => {
     const next = nextBlinds(state.levels, state.currentLevelIndex);
     const name = state.name ?? '';
 
-    const isLastMinute = !state.isPaused && state.timeLeftInLevel < 60;
+    const isLastMinute = !state.isPaused && state.timeLeftInLevel > 0 && state.timeLeftInLevel < 60;
     // The accent colour draws attention to the last minute, but only where it can be read.
     // Over an image that is unknown, so keep the text colour the operator chose.
     const isAccentReadable =
@@ -101,16 +101,21 @@ const CurrentLevel: React.FC<DisplayProps> = ({ state, theme }) => {
                 )}
 
                 <div className="flex flex-col items-center" style={{ marginTop: size(1.2) }}>
-                    {state.nextLevel?.isBreak && next && <Label fontSize={1.5}>{t('projector.breakNext')}</Label>}
-                    <div className="flex" style={{ gap: size(3) }}>
-                        <Figure label={t('projector.nextSb')} labelSize={1.25} valueSize={3} isMuted>
-                            {next?.smallBlind ?? '–'}
-                        </Figure>
-                        <Figure label={t('projector.nextBb')} labelSize={1.25} valueSize={3} isMuted>
-                            {next?.bigBlind ?? '–'}
-                        </Figure>
-                    </div>
-                    <Ante label={t('projector.nextAnte')} amount={next?.ante} fontSize={1.25} />
+                    {!next && !level?.isBreak && <Label fontSize={2}>{t('projector.lastLevel')}</Label>}
+                    {next && (
+                        <>
+                            {state.nextLevel?.isBreak && <Label fontSize={1.5}>{t('projector.breakNext')}</Label>}
+                            <div className="flex" style={{ gap: size(3) }}>
+                                <Figure label={t('projector.nextSb')} labelSize={1.25} valueSize={3} isMuted>
+                                    {next.smallBlind}
+                                </Figure>
+                                <Figure label={t('projector.nextBb')} labelSize={1.25} valueSize={3} isMuted>
+                                    {next.bigBlind}
+                                </Figure>
+                            </div>
+                            <Ante label={t('projector.nextAnte')} amount={next.ante} fontSize={1.25} />
+                        </>
+                    )}
                 </div>
             </div>
         </section>

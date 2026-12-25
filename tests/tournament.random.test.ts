@@ -331,10 +331,9 @@ function play(seed: number, setup: Setup, operations: Operation[]) {
                 'seat numbers',
             ).toEqual(table.seats.map((_, i) => i + 1));
 
-        // Clock: only waiting makes time pass, to the second, until the last level ends.
+        // Clock: only waiting makes time pass, to the second, also after the last level.
         const passed = operation.do === 'wait' && !before.isPaused ? operation.seconds : 0;
-        if (after.isPaused) expect(after.elapsedTime, 'elapsed time').toBeLessThanOrEqual(before.elapsedTime + passed);
-        else expect(after.elapsedTime, 'elapsed time').toBe(before.elapsedTime + passed);
+        expect(after.elapsedTime, 'elapsed time').toBe(before.elapsedTime + passed);
         expect(after.elapsedTime, 'elapsed time never goes back').toBeGreaterThanOrEqual(before.elapsedTime);
         expect(after.timeLeftInLevel).toBeGreaterThanOrEqual(0);
         expect(after.timeLeftInLevel).toBeLessThanOrEqual(setup.levels[after.currentLevelIndex].duration);

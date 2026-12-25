@@ -73,7 +73,7 @@ The clock **cannot be started until every player is seated** — a reminder appe
 On the Control Panel tournament card:
 
 - **Play / Pause** controls the level timer. The current level, time remaining, and blinds are shown.
-- The timer advances levels automatically. When the last level ends, the clock stops.
+- The timer advances levels automatically. After the last level its blinds stay, and the clock keeps counting how long everyone has played until you pause it or end the tournament.
 - If the computer goes to sleep, the clock pauses. Press **Play** when you are back.
 
 > If auto-balance or auto-merge moves players, the clock pauses and a **Seat Movements** popup shows exactly who moved, from where, to where, and why. Resume with **Play** when the room is ready.
