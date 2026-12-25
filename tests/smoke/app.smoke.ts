@@ -230,6 +230,18 @@ test('several tournaments can be open, and ending one leads back to the others',
     projector.setDefaultTimeout(10_000);
     await projector.getByText('Main Event').waitFor();
     expect(await projector.locator('body').innerText()).toMatch(/small blind/i);
+    // After the last level the blinds stay, and there is nothing to announce as next.
+    await page.evaluate(async () => {
+        const { levels, currentLevelIndex } = await window.api.getTournamentState();
+        for (let i = currentLevelIndex; i < levels.length - 1; i++) await window.api.nextLevel();
+        await window.api.setTimeLeft(1);
+        await window.api.startTimer();
+    });
+    await expect.poll(async () => (await state(page)).elapsedTime, { timeout: 10_000 }).toBeGreaterThanOrEqual(3);
+    expect(await state(page)).toMatchObject({ isPaused: false, timeLeftInLevel: 0 });
+    const text = await projector.locator('body').innerText();
+    expect(text).toMatch(/last level/i);
+    expect(text).toContain('00:00');
     await page.evaluate(() => window.api.stopTournament());
     await projector.getByText('Main Event').waitFor({ state: 'detached' });
     await projector.getByText(/^\d\d:\d\d$/).waitFor(); // the time of day

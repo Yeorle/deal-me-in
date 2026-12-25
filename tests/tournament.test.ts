@@ -546,26 +546,36 @@ describe('timer / elapsed time', () => {
         expect(manager.getState().isPaused).toBe(true);
     });
 
-    it('refuses to restart a finished tournament (final level exhausted)', () => {
+    it('goes on after the last level, so later eliminations get their own playtime', () => {
         vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
         try {
             vi.setSystemTime(0);
-            const manager = setup({ players: 4, playersPerTable: 9 });
+            const manager = setup({ players: 4, playersPerTable: 9 }); // two levels of 900 s
+            const playtime = (id: number) => manager.getStandings().find((r) => r.playerId === id)!.playtimeSec;
             manager.startTimer();
-            // Both 900s levels exhausted → the final-level branch auto-pauses.
-            vi.advanceTimersByTime(1_800_000);
-            expect(manager.getState().isPaused).toBe(true);
-            expect(manager.getState().timeLeftInLevel).toBe(0);
-            const elapsed = manager.getState().elapsedTime;
+            vi.advanceTimersByTime(1_860_000);
+            expect(manager.getState()).toMatchObject({ isPaused: false, timeLeftInLevel: 0, elapsedTime: 1860 });
+            manager.bustPlayer(1);
+            vi.advanceTimersByTime(60_000);
+            manager.bustPlayer(2);
+            expect([playtime(1), playtime(2)]).toEqual([1860, 1920]);
 
-            // A stray start (e.g. the finalize modal's cleanup racing an
-            // operator click) must not reconcile wall-clock time into
-            // elapsedTime while the display sits frozen at 0.
-            vi.setSystemTime(60_000_000);
+            // A pause does not count, and neither the level nor its time changes.
+            manager.pauseTimer();
+            vi.advanceTimersByTime(600_000);
             manager.startTimer();
-            vi.advanceTimersByTime(1000);
-            expect(manager.getState().isPaused).toBe(true);
-            expect(manager.getState().elapsedTime).toBe(elapsed);
+            vi.advanceTimersByTime(5_000);
+            expect(manager.getState()).toMatchObject({
+                isPaused: false,
+                timeLeftInLevel: 0,
+                elapsedTime: 1925,
+                currentLevelIndex: 1,
+            });
+
+            // The operator can still give the last level more time.
+            manager.setTimeLeftInLevel(300);
+            vi.advanceTimersByTime(10_000);
+            expect(manager.getState()).toMatchObject({ timeLeftInLevel: 290, elapsedTime: 1935 });
         } finally {
             vi.useRealTimers();
         }
@@ -875,38 +885,6 @@ describe('level controls', () => {
         expect(manager.getState().timeLeftInLevel).toBe(0);
         manager.setTimeLeftInLevel(10_000);
         expect(manager.getState().timeLeftInLevel).toBe(900);
-    });
-
-    it('auto-pauses when the final level runs out', () => {
-        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
-        try {
-            vi.setSystemTime(0);
-            const manager = newManager();
-            initialize(
-                manager,
-                fakeWindow(),
-                [{ smallBlind: 100, bigBlind: 200, duration: 900 }], // single level
-                makePlayers(4),
-                9,
-                'Test Tournament',
-                true,
-                true,
-                false,
-                10000,
-                [],
-                { entryFee: 50, currency: 'EUR', structureId: 1, structureName: 'Turbo' },
-            );
-            manager.randomizeSeating();
-            manager.startTimer();
-            vi.advanceTimersByTime(900_000 + 1_000);
-
-            const state = manager.getState();
-            expect(state.isPaused).toBe(true);
-            expect(state.timeLeftInLevel).toBe(0);
-            expect(state.elapsedTime).toBe(900);
-        } finally {
-            vi.useRealTimers();
-        }
     });
 
     it('resumes cleanly after a pause, counting only the running segments', () => {
