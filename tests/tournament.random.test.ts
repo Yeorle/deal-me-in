@@ -62,6 +62,7 @@ vi.mock('../electron/db', () => ({
 
 import { TournamentManager } from '../electron/tournament';
 import type { Level, Player, Prize, SeatLocation, SeatMove, TournamentState } from '../shared/types';
+import { bustedPlaces } from '../src/utils/place';
 
 // Runs on Date, which fake timers control: vi.setSystemTime() simulates a stall.
 const newManager = () => new TournamentManager(() => Date.now());
@@ -316,6 +317,10 @@ function play(seed: number, setup: Setup, operations: Operation[]) {
             standings.map((r) => r.prize),
             'prizes',
         ).toEqual(standings.map((r) => prizeFor(r.place)));
+        expect(
+            bustedPlaces(after).map(({ player, place }) => [player.id, place]),
+            'places on the control panel',
+        ).toEqual(standings.filter((r) => !r.isSurvivor).map((r) => [r.playerId, r.place]));
         const playtimes = standings.map((r) => r.playtimeSec);
         expect(playtimes, 'nobody outlasts someone who placed higher').toEqual([...playtimes].sort((a, b) => b - a));
         expect(

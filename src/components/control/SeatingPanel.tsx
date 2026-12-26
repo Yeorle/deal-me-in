@@ -1,19 +1,23 @@
 import React, { useState } from 'react';
-import type { Player, Table, TournamentState } from '../../../shared/types';
+import type { Player, Seat, TournamentState } from '../../../shared/types';
 import { useAction } from '../../hooks/useAction';
 import { useSettings } from '../../i18n/useSettings';
+import Avatar from '../../ui/Avatar';
 import Button from '../../ui/Button';
 import ConfirmationModal from '../../ui/ConfirmationModal';
 import ErrorBanner from '../../ui/ErrorBanner';
+import SectionTitle from '../../ui/SectionTitle';
+import { bustedPlaces, placeLabel } from '../../utils/place';
 import SeatPicker from './SeatPicker';
 
-const GRID = 'grid grid-cols-1 gap-2 md:grid-cols-2 lg:grid-cols-3';
+// What can be used is raised.
+const ROW = 'flex min-h-11 items-center gap-2.5 rounded bg-surface py-1 pr-1 text-ink-muted shadow-raised';
 
 // The dialog that is open, with the player it is about.
 type Dialog = { kind: 'bust' | 'unbust' | 'seat'; player: Player };
 
 const SeatingPanel: React.FC<{ state: TournamentState; search: string }> = ({ state, search }) => {
-    const { t } = useSettings();
+    const { t, tn } = useSettings();
     const { error, run, clearError } = useAction();
     const [dialog, setDialog] = useState<Dialog | null>(null);
     const [draggedId, setDraggedId] = useState<number | null>(null);
@@ -22,11 +26,14 @@ const SeatingPanel: React.FC<{ state: TournamentState; search: string }> = ({ st
     const isFound = ({ name, nickname }: Player) =>
         name.toLowerCase().includes(term) || !!nickname?.toLowerCase().includes(term);
     const waiting = state.unassignedPlayers.filter(isFound);
-    const busted = state.bustedPlayers.filter(isFound);
+    // Places first: they count everyone who is out, not only who was found.
+    const busted = bustedPlaces(state).filter(({ player }) => isFound(player));
     // A search leaves out empty seats, unless someone it found is waiting for one.
     const tables = state.tables
         .map((table) => ({
-            ...table,
+            tableNumber: table.tableNumber,
+            seatCount: table.seats.length,
+            playerCount: table.seats.filter((seat) => seat.player).length,
             seats: table.seats.filter((seat) =>
                 seat.player ? isFound(seat.player) : term === '' || waiting.length > 0,
             ),
@@ -47,8 +54,8 @@ const SeatingPanel: React.FC<{ state: TournamentState; search: string }> = ({ st
         return (
             <Button
                 size="sm"
-                variant="quiet"
-                className={kind === 'bust' ? 'hover:!text-danger' : ''}
+                variant={kind === 'bust' ? 'quietDanger' : 'quietAccent'}
+                className="shrink-0"
                 aria-label={`${label}: ${player.name}`}
                 onClick={() => {
                     clearError();
@@ -63,41 +70,32 @@ const SeatingPanel: React.FC<{ state: TournamentState; search: string }> = ({ st
     return (
         <div>
             {!dialog && <ErrorBanner message={error} onDismiss={clearError} />}
-            <div className="space-y-6">
-                {tables.map((table) => (
-                    <TableCard
-                        key={table.tableNumber}
-                        table={table}
-                        isDragging={draggedId !== null}
-                        onDrop={(seatNumber) => {
-                            if (draggedId === null) return;
-                            setDraggedId(null);
-                            void run(() => window.api.seatPlayer(draggedId, table.tableNumber, seatNumber));
-                        }}
-                        renderAction={(player) => actionButton('bust', player)}
-                    />
-                ))}
-
-                {waiting.length > 0 && (
-                    <section className="border-t border-line pt-5">
-                        <div className="mb-3 flex items-center justify-between gap-4">
-                            <h3 className="text-micro font-medium uppercase text-ink-muted">
-                                {t('manage.unassigned')} ({waiting.length}){' '}
-                                {state.tables.length > 0 && (
-                                    <span className="font-normal normal-case tracking-normal">
-                                        {t('manage.dragOnto')}
-                                    </span>
+            {/* The night cannot go on while anyone waits, so this shows during a search as well. */}
+            {state.unassignedPlayers.length > 0 && (
+                <section className="mb-6 rounded-lg bg-accent-200 p-4">
+                    <div className="flex items-center justify-between gap-4">
+                        <div>
+                            <h3 className="text-lg font-bold tracking-tight">
+                                {tn(
+                                    state.unassignedPlayers.length,
+                                    'manage.playerNeedsSeat',
+                                    'manage.playersNeedSeats',
                                 )}
                             </h3>
-                            <Button
-                                size="sm"
-                                variant="primary"
-                                onClick={() => run(() => window.api.randomizeSeating())}
-                            >
-                                {t('manage.randomize')}
-                            </Button>
+                            <p className="mt-0.5 text-xs text-ink-soft">
+                                {t('manage.needSeatsHint')} {state.tables.length > 0 && t('manage.dragHint')}
+                            </p>
                         </div>
-                        <ul className={GRID}>
+                        <Button
+                            variant="primary"
+                            className="shrink-0"
+                            onClick={() => run(() => window.api.randomizeSeating())}
+                        >
+                            {t('manage.randomize')}
+                        </Button>
+                    </div>
+                    {waiting.length > 0 && (
+                        <ul className="mt-4 grid grid-cols-[repeat(auto-fill,minmax(17rem,1fr))] gap-x-4 gap-y-1.5">
                             {waiting.map((player) => (
                                 <li
                                     key={player.id}
@@ -108,34 +106,65 @@ const SeatingPanel: React.FC<{ state: TournamentState; search: string }> = ({ st
                                         setDraggedId(player.id);
                                     }}
                                     onDragEnd={() => setDraggedId(null)}
-                                    className={`flex cursor-grab items-center gap-1 rounded border border-line bg-surface px-3 py-1.5 transition-colors hover:border-line-strong active:cursor-grabbing ${draggedId === player.id ? 'opacity-40' : ''}`}
+                                    className={`${ROW} cursor-grab pl-2 active:cursor-grabbing ${draggedId === player.id ? 'opacity-40' : ''}`}
                                 >
-                                    <span className="mr-auto truncate text-sm font-medium" title={player.name}>
-                                        {player.name}
+                                    <PlayerName player={player} />
+                                    <span className="flex shrink-0">
+                                        {state.tables.length > 0 && actionButton('seat', player)}
+                                        {actionButton('bust', player)}
                                     </span>
-                                    {state.tables.length > 0 && actionButton('seat', player)}
-                                    {actionButton('bust', player)}
                                 </li>
                             ))}
                         </ul>
-                    </section>
+                    )}
+                </section>
+            )}
+
+            {/* Busted players are next to the tables, or below when two tables would not fit
+                next to each other anymore. */}
+            <div className="flex flex-wrap items-start gap-6">
+                {tables.length > 0 && (
+                    <div
+                        className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(18rem,1fr))] items-start gap-6"
+                        style={{
+                            flex: `999 1 ${tables.length === 1 ? 18 : 37.5}rem`,
+                            maxWidth: `${tables.length * 32}rem`, // or Bust is too far from the name
+                        }}
+                    >
+                        {tables.map((table) => (
+                            <TableSeats
+                                key={table.tableNumber}
+                                {...table}
+                                isDragging={draggedId !== null}
+                                onDrop={(seatNumber) => {
+                                    if (draggedId === null) return;
+                                    setDraggedId(null);
+                                    void run(() => window.api.seatPlayer(draggedId, table.tableNumber, seatNumber));
+                                }}
+                                renderAction={(player) => actionButton('bust', player)}
+                            />
+                        ))}
+                    </div>
                 )}
 
                 {busted.length > 0 && (
-                    <section className="border-t border-line pt-5">
-                        <h3 className="mb-3 text-micro font-medium uppercase text-ink-muted">
-                            {t('manage.busted')} ({busted.length})
-                        </h3>
-                        <ul className={GRID}>
-                            {busted.map((player) => (
+                    <section className="min-w-0 flex-[1_1_16rem]">
+                        <SectionTitle
+                            className="mb-1"
+                            aside={t('manage.playersLeft', { n: state.playersRemaining, total: state.totalEntries })}
+                        >
+                            {t('manage.busted')}
+                        </SectionTitle>
+                        <ul className="grid grid-cols-[repeat(auto-fill,minmax(16rem,1fr))] gap-x-6">
+                            {busted.map(({ player, place }) => (
                                 <li
                                     key={player.id}
-                                    className="flex items-center gap-2 rounded border border-line bg-surface-raised px-3 py-1.5"
+                                    className="flex min-h-11 items-center gap-2 border-b border-line-strong text-sm"
                                 >
-                                    <span
-                                        className="mr-auto truncate text-sm text-ink-muted line-through"
-                                        title={player.name}
-                                    >
+                                    <span className="min-w-9 shrink-0 text-xs text-ink-muted tabular">
+                                        {placeLabel(place, t)}
+                                    </span>
+                                    <span className="mr-auto truncate font-medium" title={player.name}>
                                         {player.name}
                                     </span>
                                     {actionButton('unbust', player)}
@@ -144,13 +173,13 @@ const SeatingPanel: React.FC<{ state: TournamentState; search: string }> = ({ st
                         </ul>
                     </section>
                 )}
-
-                {tables.length + waiting.length + busted.length === 0 && (
-                    <p className="py-16 text-center text-sm text-ink-muted">
-                        {term ? t('manage.noPlayersFound', { q: search }) : t('manage.noPlayersSeated')}
-                    </p>
-                )}
             </div>
+
+            {tables.length + waiting.length + busted.length === 0 && (
+                <p className="py-16 text-center text-sm text-ink-muted">
+                    {term ? t('manage.noPlayersFound', { q: search }) : t('manage.noPlayersSeated')}
+                </p>
+            )}
 
             {dialog?.kind === 'bust' && (
                 <ConfirmationModal
@@ -188,40 +217,48 @@ const SeatingPanel: React.FC<{ state: TournamentState; search: string }> = ({ st
     );
 };
 
-interface TableCardProps {
-    table: Table;
+interface TableSeatsProps {
+    tableNumber: number;
+    seatCount: number;
+    playerCount: number;
+    seats: Seat[]; // the ones to show
     isDragging: boolean; // someone is being dragged: show where they can be dropped
     onDrop: (seatNumber: number) => void;
     renderAction: (player: Player) => React.ReactNode;
 }
 
-const TableCard: React.FC<TableCardProps> = ({ table, isDragging, onDrop, renderAction }) => {
+const TableSeats: React.FC<TableSeatsProps> = ({
+    tableNumber,
+    seatCount,
+    playerCount,
+    seats,
+    isDragging,
+    onDrop,
+    renderAction,
+}) => {
     const { t } = useSettings();
     const [seatUnderMouse, setSeatUnderMouse] = useState<number | null>(null);
+    const title = `${t('manage.table')} ${tableNumber}`;
+
+    const emptySeatClass = (seatNumber: number) => {
+        if (!isDragging) return 'bg-surface-well text-ink-muted shadow-well';
+        return seatNumber === seatUnderMouse
+            ? 'bg-accent font-semibold text-white'
+            : 'bg-accent-100 font-semibold text-accent-700 ring-2 ring-inset ring-accent';
+    };
 
     return (
-        <section className="rounded border border-line bg-surface-raised p-4">
-            <h3 className="mb-3 text-micro font-medium uppercase text-ink-muted">
-                {t('manage.table')} {table.tableNumber}
-            </h3>
-            <ul className={GRID}>
-                {table.seats.map(({ seatNumber, player }) => {
-                    if (player) {
-                        return (
-                            <li
-                                key={seatNumber}
-                                className="flex items-center gap-2 rounded border border-line bg-surface px-3 py-1.5"
-                            >
-                                <SeatNumber n={seatNumber} />
-                                <span className="mr-auto truncate text-sm font-medium" title={player.name}>
-                                    {player.name}
-                                </span>
-                                {renderAction(player)}
-                            </li>
-                        );
-                    }
-                    const isTarget = isDragging && seatUnderMouse === seatNumber;
-                    return (
+        <section className="min-w-0">
+            <SectionTitle aside={t('manage.seatsTaken', { n: playerCount, total: seatCount })}>{title}</SectionTitle>
+            <ul aria-label={title} className="space-y-1.5">
+                {seats.map(({ seatNumber, player }) =>
+                    player ? (
+                        <li key={seatNumber} className={`${ROW} pl-3`}>
+                            <SeatNumber n={seatNumber} />
+                            <PlayerName player={player} />
+                            {renderAction(player)}
+                        </li>
+                    ) : (
                         <li
                             key={seatNumber}
                             onDragOver={(e) => {
@@ -236,24 +273,28 @@ const TableCard: React.FC<TableCardProps> = ({ table, isDragging, onDrop, render
                                 setSeatUnderMouse(null);
                                 onDrop(seatNumber);
                             }}
-                            className={`flex min-h-[2.75rem] items-center gap-2 rounded border border-dashed px-3 py-1.5 transition-colors ${
-                                isDragging ? 'border-accent' : 'border-line-strong'
-                            } ${isTarget ? 'bg-accent-50' : 'bg-surface'}`}
+                            className={`flex min-h-11 items-center gap-2.5 rounded px-3 text-sm ${emptySeatClass(seatNumber)}`}
                         >
                             <SeatNumber n={seatNumber} />
-                            <span className="text-sm text-ink-muted">
-                                {t(isDragging ? 'manage.dropHere' : 'manage.empty')}
-                            </span>
+                            {t(isDragging ? 'manage.dropHere' : 'manage.empty')}
                         </li>
-                    );
-                })}
+                    ),
+                )}
             </ul>
         </section>
     );
 };
 
-const SeatNumber: React.FC<{ n: number }> = ({ n }) => (
-    <span className="w-5 text-micro text-ink-muted tabular">{n}</span>
+const SeatNumber: React.FC<{ n: number }> = ({ n }) => <span className="w-5 shrink-0 text-xs tabular">{n}</span>;
+
+const PlayerName: React.FC<{ player: Player }> = ({ player }) => (
+    <>
+        {/* A photo under the mouse would be dragged instead of the player. */}
+        <Avatar name={player.name} photoPath={player.photo_path} className="pointer-events-none h-7 w-7 text-[11px]" />
+        <span className="mr-auto truncate text-sm font-semibold text-ink" title={player.name}>
+            {player.name}
+        </span>
+    </>
 );
 
 export default SeatingPanel;
