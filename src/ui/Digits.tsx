@@ -9,7 +9,7 @@ const Digits: React.FC<{ children: string }> = ({ children }) => {
         <span className="whitespace-nowrap">
             {children.slice(0, children.length - seconds.length)}
             {[...seconds].map((digit, i) => (
-                <span key={i} className="inline-flex w-[0.66em] justify-center">
+                <span key={i} className="inline-flex w-[0.64em] justify-center">
                     {digit}
                 </span>
             ))}
