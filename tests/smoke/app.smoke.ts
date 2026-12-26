@@ -43,7 +43,7 @@ async function launch(appFolder = root): Promise<Page> {
         if (m.type() === 'error') problems.push(`console error: ${m.text()}`);
     });
     await resize('index.html');
-    await page.getByRole('heading', { name: 'Control Panel' }).waitFor();
+    await button(page, 'New Tournament').waitFor(); // with and without a tournament
     return page;
 }
 
@@ -87,17 +87,23 @@ test('a tournament can be created, played, resumed after a crash and saved', asy
     await page.getByLabel('Prize: 1st').fill('75');
     await button(page, 'Create Tournament').click();
 
+    // The clock cannot start while anyone needs a seat, and the button says so.
+    await button(page, 'Randomize').waitFor();
+    expect(await button(page, 'Play').isDisabled()).toBe(true);
+    const reason = (await button(page, 'Play').getAttribute('aria-describedby'))!;
+    expect(await page.locator(`[id="${reason}"]`).innerText()).toBe('10 players need a seat');
+
     // Seat everyone and start the clock.
     await button(page, 'Randomize').click();
     await button(page, 'OK').click();
-    await button(page, 'PLAY').click();
+    await button(page, 'Play').click();
     await expect.poll(async () => (await state(page)).elapsedTime, { timeout: 10_000 }).toBeGreaterThanOrEqual(2);
 
     // Closing the laptop pauses the clock.
     await app!.evaluate(({ powerMonitor }) => {
         powerMonitor.emit('suspend');
     });
-    await button(page, 'PLAY').click();
+    await button(page, 'Play').click();
 
     await bustFirstSeatedPlayer(page);
     await expect.poll(async () => (await state(page)).playersRemaining).toBe(9);
@@ -136,21 +142,21 @@ test('a tournament can be created, played, resumed after a crash and saved', asy
     process.kill(await app!.evaluate(() => process.pid), 'SIGKILL');
     await exited;
     page = await launch();
-    await button(page, 'PLAY').waitFor();
+    await button(page, 'Play').waitFor();
     const afterCrash = await state(page);
     expect(afterCrash).toMatchObject({ name: 'Smoke Night', playersRemaining: 9, isPaused: true });
     expect(seating(afterCrash)).toEqual(seating(beforeCrash));
     expect(afterCrash.bustedPlayers.map((p) => p.id)).toEqual(beforeCrash.bustedPlayers.map((p) => p.id));
 
     // The projector opens in its own window.
-    const [projector] = await Promise.all([app!.waitForEvent('window'), button(page, 'PROJECTOR').click()]);
+    const [projector] = await Promise.all([app!.waitForEvent('window'), button(page, 'Open Projector').click()]);
     await resize('#/projector');
     await projector.getByText('Smoke Night').waitFor();
-    await button(page, 'CLOSE PROJECTOR').click();
-    await button(page, 'PROJECTOR').waitFor();
+    await button(page, 'Close Projector').click();
+    await button(page, 'Open Projector').waitFor();
 
     // Save the results and read them back from the history.
-    await button(page, 'TERMINATE').click();
+    await button(page, 'Terminate').click();
     await button(page, 'Save Results & Archive').click();
     await page.getByText('No tournament currently running.').waitFor();
     await page.getByRole('link', { name: 'History' }).click();
@@ -194,7 +200,7 @@ test('several tournaments can be open, and ending one leads back to the others',
     expect((await state(page)).tables).toHaveLength(3);
 
     await create('Side Event', '2');
-    await button(page, 'TERMINATE').click();
+    await button(page, 'Terminate').click();
     await button(page, 'Archive without results').click();
     await page
         .getByRole('dialog', { name: 'Archive without results?' })
@@ -207,7 +213,7 @@ test('several tournaments can be open, and ending one leads back to the others',
     expect((await state(page)).tables).toHaveLength(3);
 
     // The projector stays open after the last tournament, without a clock at zero.
-    const [projector] = await Promise.all([app!.waitForEvent('window'), button(page, 'PROJECTOR').click()]);
+    const [projector] = await Promise.all([app!.waitForEvent('window'), button(page, 'Open Projector').click()]);
     await resize('#/projector');
     projector.setDefaultTimeout(10_000);
     await projector.getByText('Main Event').waitFor();
@@ -243,11 +249,11 @@ test('failures are shown, and a broken window recovers', async () => {
     const db = new Database(path.join(dataDir, 'poker_manager.db'));
     db.exec("CREATE TRIGGER broken BEFORE UPDATE ON Tournaments BEGIN SELECT RAISE(ABORT, 'disk full'); END");
     const warning = page.getByText('Changes are not being saved', { exact: false });
-    await button(page, 'PLAY').click();
+    await button(page, 'Play').click();
     await warning.waitFor();
-    await button(page, 'PAUSE').click();
+    await button(page, 'Pause').click();
 
-    await button(page, 'TERMINATE').click();
+    await button(page, 'Terminate').click();
     await button(page, 'Save Results & Archive').click();
     await page.getByText('The tournament could not be archived.', { exact: false }).waitFor();
     expect((await state(page)).isActive).toBe(true);
@@ -255,7 +261,7 @@ test('failures are shown, and a broken window recovers', async () => {
     db.exec('DROP TRIGGER broken');
     db.close();
     await button(page, 'Cancel').click();
-    await button(page, 'PLAY').click();
+    await button(page, 'Play').click();
     await warning.waitFor({ state: 'detached' });
 
     // A screen that cannot render says so and can be reloaded.
@@ -434,8 +440,8 @@ test('a form shows errors in view, and Escape does not throw away what was enter
     // The order of the players still in is kept as well, and the clock waits.
     await button(page, 'Randomize').click();
     await button(page, 'OK').click();
-    await button(page, 'PLAY').click();
-    await button(page, 'TERMINATE').click();
+    await button(page, 'Play').click();
+    await button(page, 'Terminate').click();
     const finalize = page.getByRole('dialog', { name: 'Finalize Standings' });
     await finalize
         .getByRole('button', { name: /^Move down:/ })

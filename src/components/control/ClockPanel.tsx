@@ -1,0 +1,211 @@
+import React, { useId, useState } from 'react';
+import type { TournamentState } from '../../../shared/types';
+import { useAction } from '../../hooks/useAction';
+import { useSettings } from '../../i18n/useSettings';
+import Digits from '../../ui/Digits';
+import ErrorBanner from '../../ui/ErrorBanner';
+import { CLOCK_COLORS, type ClockColors, clockLabel, clockPhase } from '../../utils/clock';
+import { formatClock, formatDuration, formatHMS } from '../../utils/format';
+import { blindsToShow } from '../../utils/levels';
+import TimeSlider from './TimeSlider';
+
+// While nothing asks for attention: the accent colour.
+const CALM: ClockColors = {
+    panel: 'var(--accent-panel)',
+    text: '#ffffff',
+    soft: 'var(--accent-panelSoft)',
+    raised: 'var(--accent-panelRaised)',
+    track: 'rgb(255 255 255 / 0.25)',
+};
+
+const ClockPanel: React.FC<{ state: TournamentState }> = ({ state }) => {
+    const { t, tn } = useSettings();
+    const { error, run, clearError } = useAction();
+    const waitingId = useId();
+    // What the slider shows while the operator drags it. It means nothing anymore once the
+    // level has changed.
+    const [drag, setDrag] = useState<{ level: number; timeLeft: number } | null>(null);
+
+    const isRunning = !state.isPaused;
+    const waiting = state.unassignedPlayers.length;
+    // Everyone needs a seat before the clock starts, but a running clock can always be paused.
+    const isPlayDisabled = waiting > 0 && !isRunning;
+    const duration = state.currentLevel?.duration ?? 0;
+    const timeLeft = drag?.level === state.currentLevelIndex ? drag.timeLeft : state.timeLeftInLevel;
+    const isBreak = !!state.currentLevel?.isBreak;
+    const { main, following } = blindsToShow(state.levels, state.currentLevelIndex);
+    // Null without another break, and 0 during one.
+    const untilBreak = state.timeUntilNextBreak
+        ? state.timeUntilNextBreak + timeLeft - state.timeLeftInLevel
+        : undefined;
+
+    // Once on release, not for every step: each change is saved and sent to all windows.
+    const commitDrag = () => {
+        if (drag?.level === state.currentLevelIndex) void run(() => window.api.setTimeLeft(drag.timeLeft));
+        setDrag(null);
+    };
+
+    const phase = clockPhase(state);
+    const colors = CLOCK_COLORS[phase] ?? CALM;
+    const style = {
+        backgroundColor: colors.panel,
+        color: colors.text,
+        '--clock-text': colors.text,
+        '--clock-soft': colors.soft,
+        '--clock-raised': colors.raised,
+        '--clock-track': colors.track,
+    } as React.CSSProperties;
+
+    return (
+        <>
+            <ErrorBanner message={error} onDismiss={clearError} />
+            <section
+                // The outline of the focus is the accent colour elsewhere, which vanishes here.
+                className="mb-4 rounded-xl px-5 pb-3 pt-3.5 shadow-panel min-[1260px]:px-7 min-[1260px]:pb-4 min-[1260px]:pt-5 [&_:focus-visible]:outline-offset-[3px] [&_:focus-visible]:outline-[color:var(--clock-text)]"
+                style={style}
+            >
+                <div className="flex items-baseline justify-between gap-4 text-[color:var(--clock-soft)]">
+                    <h3 className="text-sm font-bold min-[1260px]:text-base">{clockLabel(state, t)}</h3>
+                    <span className="text-xs min-[1260px]:text-sm">
+                        <Digits>{t('controlPanel.elapsed', { time: formatDuration(state.elapsedTime) })}</Digits>
+                    </span>
+                </div>
+
+                {/* One row if there is room. Otherwise the blinds go below the time and the buttons. */}
+                <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-1.5 min-[1260px]:flex-nowrap">
+                    <div
+                        className="whitespace-nowrap text-[64px] font-semibold leading-none tracking-tight min-[1260px]:text-[length:min(88px,430px/var(--length))]"
+                        // The whole level counts, or the size would change when 100:00 becomes 99:59.
+                        style={{ '--length': formatClock(duration).length } as React.CSSProperties}
+                    >
+                        <Digits>{formatClock(timeLeft)}</Digits>
+                    </div>
+
+                    <div className="order-last flex basis-full gap-x-12 min-[1260px]:contents">
+                        {main && (
+                            <Blinds
+                                label={t(isBreak ? 'clock.afterBreak' : 'clock.blinds')}
+                                blinds={main}
+                                size="text-[length:min(34px,560px/var(--length))] min-[1260px]:text-[length:min(46px,450px/var(--length))]"
+                            />
+                        )}
+                        {following ? (
+                            <Blinds
+                                label={t(isBreak ? 'clock.then' : 'clock.next')}
+                                blinds={following}
+                                size="text-[length:min(22px,380px/var(--length))] min-[1260px]:text-[length:min(26px,312px/var(--length))]"
+                                untilBreak={untilBreak}
+                            />
+                        ) : (
+                            <div className="self-center">
+                                <p className="text-lg font-semibold">{t('clock.lastLevel')}</p>
+                                <UntilBreak seconds={untilBreak} />
+                            </div>
+                        )}
+                    </div>
+
+                    <div className="flex w-52 shrink-0 flex-col items-center gap-2 min-[1260px]:w-[216px]">
+                        <div className="flex w-full gap-2">
+                            <SkipButton
+                                label={t('controlPanel.prevLevel')}
+                                onClick={() => run(() => window.api.previousLevel())}
+                                iconClass="rotate-180"
+                            />
+                            <button
+                                type="button"
+                                onClick={() =>
+                                    run(() => (isRunning ? window.api.pauseTimer() : window.api.startTimer()))
+                                }
+                                disabled={isPlayDisabled}
+                                aria-describedby={waiting > 0 ? waitingId : undefined}
+                                className={`min-h-12 flex-1 rounded-lg text-base font-bold transition-colors disabled:cursor-not-allowed disabled:bg-black/15 disabled:text-[color:var(--clock-soft)] disabled:shadow-well min-[1260px]:min-h-[60px] ${
+                                    phase === 'paused'
+                                        ? 'bg-ink text-white shadow-raised enabled:hover:bg-ink-soft'
+                                        : 'bg-surface text-ink shadow-raised enabled:hover:bg-line-soft'
+                                }`}
+                            >
+                                {t(isRunning ? 'controlPanel.pause' : 'controlPanel.play')}
+                            </button>
+                            <SkipButton
+                                label={t('controlPanel.nextLevel')}
+                                onClick={() => run(() => window.api.nextLevel())}
+                            />
+                        </div>
+                        {waiting > 0 && (
+                            <p
+                                id={waitingId}
+                                className="rounded bg-surface px-2.5 py-1 text-center text-xs font-semibold text-danger"
+                            >
+                                {tn(waiting, 'manage.playerNeedsSeat', 'manage.playersNeedSeats')}
+                            </p>
+                        )}
+                    </div>
+                </div>
+
+                <TimeSlider
+                    label={t('controlPanel.adjustTime')}
+                    duration={duration}
+                    timeLeft={timeLeft}
+                    onChange={(timeLeft) => setDrag({ level: state.currentLevelIndex, timeLeft })}
+                    onRelease={commitDrag}
+                />
+            </section>
+        </>
+    );
+};
+
+interface BlindsProps {
+    label: string;
+    blinds: { smallBlind: number; bigBlind: number; ante?: number };
+    size: string; // can depend on --length, the number of characters
+    untilBreak?: number;
+}
+
+const Blinds: React.FC<BlindsProps> = ({ label, blinds, size, untilBreak }) => {
+    const { t, formatNumber } = useSettings();
+    const text = `${formatNumber(blinds.smallBlind)} / ${formatNumber(blinds.bigBlind)}`;
+    return (
+        <div className="whitespace-nowrap text-xs text-[color:var(--clock-soft)] min-[1260px]:text-sm">
+            <p className="font-semibold">{label}</p>
+            <p
+                className={`font-semibold leading-tight tracking-tight text-[color:var(--clock-text)] ${size}`}
+                style={{ '--length': text.length } as React.CSSProperties}
+            >
+                {text}
+            </p>
+            {!!blinds.ante && <p>{t('controlPanel.ante', { amount: formatNumber(blinds.ante) })}</p>}
+            <UntilBreak seconds={untilBreak} />
+        </div>
+    );
+};
+
+const UntilBreak: React.FC<{ seconds?: number }> = ({ seconds }) => {
+    const { t } = useSettings();
+    if (seconds === undefined) return null;
+    return (
+        <p>
+            <Digits>{t('controlPanel.breakIn', { time: formatHMS(seconds) })}</Digits>
+        </p>
+    );
+};
+
+// The icon is drawn here: the characters ⏮ and ⏭ look different on every system, some in orange.
+const SkipButton: React.FC<{ label: string; onClick: () => void; iconClass?: string }> = ({
+    label,
+    onClick,
+    iconClass = '',
+}) => (
+    <button
+        type="button"
+        title={label}
+        aria-label={label}
+        onClick={onClick}
+        className="flex w-12 shrink-0 items-center justify-center rounded-lg bg-[color:var(--clock-raised)] shadow-raised hover:brightness-110"
+    >
+        <svg aria-hidden viewBox="0 0 16 16" fill="currentColor" className={`h-[18px] w-[18px] ${iconClass}`}>
+            <path d="M2 3v10l9-5zM12 3h2v10h-2z" />
+        </svg>
+    </button>
+);
+
+export default ClockPanel;

@@ -9,3 +9,9 @@ export function levelNumber(levels: { duration: unknown; isBreak?: boolean }[], 
 export function nextBlinds(levels: Level[], index: number): Level | undefined {
     return levels.slice(index + 1).find((l) => !l.isBreak);
 }
+
+// A break has no blinds. What counts then is what play goes on with, and what comes after that.
+export function blindsToShow(levels: Level[], index: number): { main?: Level; following?: Level } {
+    const main = levels[index]?.isBreak ? nextBlinds(levels, index) : levels[index];
+    return { main, following: main && nextBlinds(levels, levels.indexOf(main)) };
+}

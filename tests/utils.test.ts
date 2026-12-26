@@ -8,7 +8,7 @@ import { CLOCK_COLORS, clockLabel, clockPhase } from '../src/utils/clock';
 import { contrastRatio } from '../src/utils/contrast';
 import { currencySymbol, formatMoney } from '../src/utils/format';
 import { initials } from '../src/utils/initials';
-import { levelNumber, nextBlinds } from '../src/utils/levels';
+import { blindsToShow, levelNumber, nextBlinds } from '../src/utils/levels';
 
 describe('levels', () => {
     const level = (smallBlind: number) => ({ smallBlind, bigBlind: smallBlind * 2, duration: 600 });
@@ -86,6 +86,22 @@ describe('the clock', () => {
     ])('is %s: %s', (phase, label, over) => {
         expect(clockPhase(state(over))).toBe(phase);
         expect(clockLabel(state(over), t)).toBe(label);
+    });
+});
+
+describe('the blinds on the control panel', () => {
+    const blinds = (smallBlind: number) => ({ smallBlind, bigBlind: smallBlind * 2, duration: 600 });
+    const pause = { smallBlind: 0, bigBlind: 0, duration: 300, isBreak: true };
+    const levels = [blinds(100), pause, pause, blinds(200), blinds(300), pause];
+
+    it.each([
+        ['before a break', 0, 100, 200],
+        ['during a break', 1, 200, 300],
+        ['in the last level with blinds', 4, 300, undefined],
+        ['during a break at the end', 5, undefined, undefined],
+    ])('%s', (_when, index, main, following) => {
+        const shown = blindsToShow(levels, index);
+        expect([shown.main?.smallBlind, shown.following?.smallBlind]).toEqual([main, following]);
     });
 });
 
