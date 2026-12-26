@@ -12,6 +12,7 @@ afterwards, so correctness and visible failures come before everything else.
 - `npm run dev`: the app with hot reload, in its own data folder.
 - `npm run check`: everything CI's `checks` job runs (formatting, lint, types, unit tests, `vite build`). Run it before every commit. `npm run format` fixes the formatting.
 - `npm run test:smoke`: plays tournaments in the built app (`npx vite build` first). Run it after touching `electron/`, IPC, dialogs, packaging or dependencies: a missing native module passes every other check. `SMOKE_APP=<executable>` tests a packaged app.
+- `npm run screens`: saves a picture of every screen of the built app in `screens/` (`npx vite build` first), to compare before and after a change of the design. `ONLY=projector ACCENT=slate npm run screens` takes only the pictures with that word in their path, in that accent colour.
 - `npx vitest run tests/tournament.test.ts -t "part of a name"`: one test. `RANDOM_PLAYS=5000 npx vitest run tests/tournament.random.test.ts`: more random tournaments; a failure prints the seed and the shortest sequence of actions.
 - `npm run build`: the installer for this system, in `release/<version>/`. **A packaged app opens the user's real data and converts it.** Set `DEAL_ME_IN_DATA_DIR` to an empty folder whenever you start one.
 

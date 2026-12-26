@@ -1,11 +1,11 @@
 import { test, expect, beforeEach, afterEach } from 'vitest';
-import { _electron, type ElectronApplication, type Locator, type Page } from 'playwright-core';
-import { createRequire } from 'node:module';
+import type { ElectronApplication, Locator, Page } from 'playwright-core';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import Database from 'better-sqlite3';
 import type { TournamentState } from '../../shared/types';
+import { launchApp, quitApp, root } from '../launch';
 
 // Plays a short tournament in the real app, through the real interface. It covers
 // what the unit tests cannot see: startup, the preload bridge, IPC, SQLite and the
@@ -14,7 +14,6 @@ import type { TournamentState } from '../../shared/types';
 // By default it runs the build in dist-electron/. Set SMOKE_APP to the executable
 // of a packaged build to test that instead, as CI does.
 
-const root = path.resolve(import.meta.dirname, '../..');
 let dataDir: string;
 let app: ElectronApplication | undefined;
 const problems: string[] = [];
@@ -36,19 +35,7 @@ const resize = (urlPart: string) =>
         .toBe(true);
 
 async function launch(appFolder = root): Promise<Page> {
-    const isPackaged = !!process.env.SMOKE_APP;
-    const args = isPackaged ? [] : [appFolder];
-    if (process.platform === 'linux') {
-        args.push('--no-sandbox'); // needs a setuid helper that CI does not have
-        if (!process.env.DISPLAY && !process.env.WAYLAND_DISPLAY) args.push('--ozone-platform=headless');
-    }
-    const env = { ...process.env, DEAL_ME_IN_DATA_DIR: dataDir } as Record<string, string>;
-    delete env.ELECTRON_RUN_AS_NODE;
-    app = await _electron.launch({
-        executablePath: process.env.SMOKE_APP ?? (createRequire(import.meta.url)('electron') as string),
-        args,
-        env,
-    });
+    app = await launchApp(dataDir, appFolder);
     const page = await app.firstWindow();
     page.setDefaultTimeout(10_000);
     page.on('pageerror', (e) => problems.push(`page error: ${e.message}`));
@@ -79,12 +66,7 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
-    // Not app.close(): a window with unsaved changes would stay open and ask.
-    if (app && app.process().exitCode === null) {
-        const exited = new Promise((resolve) => app!.process().once('exit', resolve));
-        await app.evaluate(({ app }) => app.exit(0)).catch(() => {});
-        await exited;
-    }
+    if (app) await quitApp(app);
     fs.rmSync(dataDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 });
 
