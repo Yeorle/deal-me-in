@@ -14,7 +14,7 @@ import RowName from './RowName';
 const loadTournaments = () => window.api.getArchivedTournaments();
 
 const TournamentHistory: React.FC = () => {
-    const { t, formatMoney } = useSettings();
+    const { t, tn, formatMoney } = useSettings();
     const tournaments = useLoad(loadTournaments);
     const [idToDelete, setIdToDelete] = useState<number | null>(null);
     const { error, run, clearError } = useAction();
@@ -53,7 +53,7 @@ const TournamentHistory: React.FC = () => {
                                             title={[at.name, at.structure_name].filter(Boolean).join('\n')}
                                             note={
                                                 <div className="flex flex-wrap gap-x-4">
-                                                    <span className="tabular">
+                                                    <span className="w-28">
                                                         {formatEuropeanDateTime(at.start_date)}
                                                     </span>
                                                     <span className="truncate">{at.structure_name}</span>
@@ -80,14 +80,7 @@ const TournamentHistory: React.FC = () => {
                                         <>
                                             {formatMoney(at.prize_pool, at.currency)}
                                             <div className="text-xs text-ink-muted">
-                                                {t(
-                                                    at.player_count === 1
-                                                        ? 'history.playerCount'
-                                                        : 'history.playersCount',
-                                                    {
-                                                        n: at.player_count,
-                                                    },
-                                                )}
+                                                {tn(at.player_count, 'history.playerCount', 'history.playersCount')}
                                             </div>
                                         </>
                                     ) : (
@@ -98,7 +91,7 @@ const TournamentHistory: React.FC = () => {
                                     <Button
                                         variant="quiet"
                                         size="sm"
-                                        className="relative hover:!text-danger"
+                                        className="relative -mr-3 hover:!text-danger"
                                         aria-label={`${t('common.delete')}: ${at.name}`}
                                         onClick={() => setIdToDelete(at.id)}
                                     >

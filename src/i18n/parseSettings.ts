@@ -20,8 +20,10 @@ function normalizeHex(value: string): string {
     return value;
 }
 
+const isColor = (value: unknown): value is string => typeof value === 'string' && HEX_COLOR.test(value);
+
 function parseColor(value: unknown, fallback: string): string {
-    return typeof value === 'string' && HEX_COLOR.test(value) ? normalizeHex(value) : fallback;
+    return isColor(value) ? normalizeHex(value) : fallback;
 }
 
 function parseNumber(value: unknown, fallback: number, max: number): number {
@@ -32,11 +34,14 @@ function parseProjectorTheme(raw: string | undefined): ProjectorTheme {
     if (!raw) return DEFAULT_PROJECTOR_THEME;
     try {
         const obj = JSON.parse(raw) as Partial<ProjectorTheme>;
+        // Both or none: a default text on their background could be invisible.
+        const { backgroundColor, textColor } = obj;
+        const hasColors = isColor(backgroundColor) && isColor(textColor);
         return {
             backgroundType: obj.backgroundType === 'image' ? 'image' : 'color',
-            backgroundColor: parseColor(obj.backgroundColor, DEFAULT_PROJECTOR_THEME.backgroundColor),
+            backgroundColor: hasColors ? normalizeHex(backgroundColor) : DEFAULT_PROJECTOR_THEME.backgroundColor,
             backgroundImage: typeof obj.backgroundImage === 'string' ? obj.backgroundImage : null,
-            textColor: parseColor(obj.textColor, DEFAULT_PROJECTOR_THEME.textColor),
+            textColor: hasColors ? normalizeHex(textColor) : DEFAULT_PROJECTOR_THEME.textColor,
             logoPath: typeof obj.logoPath === 'string' ? obj.logoPath : null,
             textShadow: typeof obj.textShadow === 'boolean' ? obj.textShadow : DEFAULT_PROJECTOR_THEME.textShadow,
             textShadowColor: parseColor(obj.textShadowColor, DEFAULT_PROJECTOR_THEME.textShadowColor),

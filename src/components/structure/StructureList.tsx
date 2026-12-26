@@ -110,7 +110,7 @@ const StructureCard: React.FC<StructureCardProps> = ({ structure, onEdit, onDele
                 <Button size="sm" className="flex-1" onClick={onEdit}>
                     {t('common.edit')}
                 </Button>
-                <Button size="sm" variant="danger" className="flex-1" onClick={onDelete}>
+                <Button size="sm" variant="quiet" className="flex-1 hover:!text-danger" onClick={onDelete}>
                     {t('common.delete')}
                 </Button>
             </div>

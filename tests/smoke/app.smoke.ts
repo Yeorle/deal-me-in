@@ -158,7 +158,7 @@ test('a tournament can be created, played, resumed after a crash and saved', asy
     // Save the results and read them back from the history.
     await button(page, 'Terminate').click();
     await button(page, 'Save results & archive').click();
-    await page.getByText('No tournament currently running.').waitFor();
+    await page.getByText('No tournament is open.').waitFor();
     await page.getByRole('link', { name: 'History' }).click();
     await page.getByText('Smoke Night').click();
     await page.getByText('Standings', { exact: false }).waitFor();
@@ -206,9 +206,9 @@ test('several tournaments can be open, and ending one leads back to the others',
         .getByRole('dialog', { name: 'Archive without results?' })
         .getByRole('button', { name: 'Archive without results' })
         .click();
-    await page.getByText('No tournament currently running.').waitFor();
+    await page.getByText('No tournament is open.').waitFor();
 
-    await buttonsFor(page, 'Switch to').click();
+    await buttonsFor(page, 'Open').click();
     await expect.poll(async () => (await state(page)).name).toBe('Main Event');
     expect((await state(page)).tables).toHaveLength(3);
 

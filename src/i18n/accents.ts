@@ -1,7 +1,6 @@
 import { AccentName } from '../../shared/types';
 
 export interface AccentPalette {
-    50: string;
     100: string;
     200: string;
     500: string;
@@ -18,7 +17,6 @@ export interface AccentPalette {
 // are mixed from 500. Every text must be easy to read on them (tests/utils.test.ts).
 export const accentPalettes: Record<AccentName, AccentPalette> = {
     slate: {
-        50: '#eef2f6',
         100: '#d9e2ec',
         200: '#bcccdc',
         500: '#486581',
@@ -31,7 +29,6 @@ export const accentPalettes: Record<AccentName, AccentPalette> = {
         panelSoft: '#b6c2ce',
     },
     pine: {
-        50: '#eef3f0',
         100: '#d4e0db',
         200: '#afc5bc',
         500: '#2f6b57',
@@ -44,7 +41,6 @@ export const accentPalettes: Record<AccentName, AccentPalette> = {
         panelSoft: '#afc5bc',
     },
     terracotta: {
-        50: '#fbf2ee',
         100: '#f5d9c8',
         200: '#ecbb9f',
         500: '#a45a33',
@@ -57,7 +53,6 @@ export const accentPalettes: Record<AccentName, AccentPalette> = {
         panelSoft: '#dfbfb0',
     },
     plum: {
-        50: '#f4eef4',
         100: '#e2cee2',
         200: '#c89dc8',
         500: '#7a4f7a',
@@ -70,7 +65,6 @@ export const accentPalettes: Record<AccentName, AccentPalette> = {
         panelSoft: '#ccb9cb',
     },
     charcoal: {
-        50: '#f0f0f1',
         100: '#d8d8db',
         200: '#b0b0b6',
         500: '#4a4a52',

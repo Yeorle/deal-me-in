@@ -21,7 +21,7 @@ const PlayerProfile: React.FC = () => {
     const profile = useLoad(useCallback(() => window.api.getPlayerProfile(id), [id]));
 
     return (
-        <Page width="medium" back={{ to: '/players', label: t('profile.back') }}>
+        <Page back={{ to: '/players', label: t('profile.back') }}>
             {profile.status === 'failed' && <LoadError onRetry={profile.reload} />}
             {profile.status === 'ready' && !profile.data && (
                 <p className="text-lg font-semibold">{t('profile.notFound')}</p>

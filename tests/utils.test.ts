@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { chooseProjectorDisplay } from '../electron/display';
 import tailwind from '../tailwind.config';
 import { accentPalettes } from '../src/i18n/accents';
+import { DEFAULT_PROJECTOR_THEME } from '../src/i18n/defaults';
 import { parseSettings } from '../src/i18n/parseSettings';
 import { dictionaries, isOne, translate, type TranslationKey } from '../src/i18n/translations';
 import { CLOCK_COLORS, clockLabel, clockPhase } from '../src/utils/clock';
@@ -131,6 +132,11 @@ describe('stored settings', () => {
         expect(parseSettings({}).accentColor).toBe('slate');
         expect(parseSettings({ accentColor: 'plum' }).accentColor).toBe('plum');
         expect(parseSettings({ accentColor: 'nonsense' }).accentColor).toBe('slate');
+    });
+
+    it('never mix a color of a damaged projector design with a default one', () => {
+        const projector = { backgroundColor: '#ffffff', textColor: 5 };
+        expect(parseSettings({ projectorTheme: JSON.stringify(projector) }).projector).toEqual(DEFAULT_PROJECTOR_THEME);
     });
 
     it('show pine to whoever chose moss, which no longer exists', () => {

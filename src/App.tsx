@@ -69,7 +69,7 @@ const AppContent: React.FC = () => {
                 </nav>
             )}
 
-            <main className="flex-1 overflow-auto bg-surface-sunken text-ink relative">
+            <main className={`relative flex-1 overflow-auto ${isProjector ? '' : '[scrollbar-gutter:stable]'}`}>
                 <Routes>
                     <Route path="/" element={<ControlPanel />} />
                     <Route path="/players" element={<PlayerManagement />} />

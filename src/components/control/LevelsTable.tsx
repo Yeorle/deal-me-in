@@ -25,7 +25,7 @@ const LevelsTable: React.FC<{ levels: Level[]; currentIndex: number }> = ({ leve
                 return (
                     <tr key={i} aria-current={isCurrent || undefined} className={`tabular ${color}`}>
                         <td>{level.isBreak ? '' : levelNumber(levels, i)}</td>
-                        <td>
+                        <td className={level.isBreak ? 'font-semibold' : ''}>
                             {level.isBreak
                                 ? t('editor.breakTime')
                                 : `${formatNumber(level.smallBlind)} / ${formatNumber(level.bigBlind)}`}

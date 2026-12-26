@@ -72,7 +72,7 @@ const SeatingPanel: React.FC<{ state: TournamentState; search: string }> = ({ st
             {!dialog && <ErrorBanner message={error} onDismiss={clearError} />}
             {/* The night cannot go on while anyone waits, so this shows during a search as well. */}
             {state.unassignedPlayers.length > 0 && (
-                <section className="mb-6 rounded-lg bg-accent-200 p-4">
+                <section className="mb-6 rounded-lg bg-accent-100 p-4 ring-1 ring-inset ring-accent-200">
                     <div className="flex items-center justify-between gap-4">
                         <div>
                             <h3 className="text-lg font-bold tracking-tight">
@@ -150,7 +150,6 @@ const SeatingPanel: React.FC<{ state: TournamentState; search: string }> = ({ st
                 {busted.length > 0 && (
                     <section className="min-w-0 flex-[1_1_16rem]">
                         <SectionTitle
-                            className="mb-1"
                             aside={t('manage.playersLeft', { n: state.playersRemaining, total: state.totalEntries })}
                         >
                             {t('manage.busted')}
@@ -159,7 +158,7 @@ const SeatingPanel: React.FC<{ state: TournamentState; search: string }> = ({ st
                             {busted.map(({ player, place }) => (
                                 <li
                                     key={player.id}
-                                    className="flex min-h-11 items-center gap-2 border-b border-line-strong text-sm"
+                                    className="flex min-h-[50px] items-center gap-2 border-b border-line-strong text-sm"
                                 >
                                     <span className="min-w-9 shrink-0 text-xs text-ink-muted tabular">
                                         {placeLabel(place, t)}

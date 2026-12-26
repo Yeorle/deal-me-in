@@ -24,7 +24,7 @@ const TournamentResultsView: React.FC = () => {
     const results = useLoad(useCallback(() => window.api.getTournamentResults(id), [id]));
 
     return (
-        <Page width="medium" back={{ to: '/history', label: t('history.back') }}>
+        <Page back={{ to: '/history', label: t('history.back') }}>
             {results.status === 'failed' && <LoadError onRetry={results.reload} />}
             {results.status === 'ready' &&
                 (results.data ? (

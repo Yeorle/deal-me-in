@@ -7,8 +7,8 @@ const DISABLED = 'disabled:bg-surface-well disabled:text-ink-muted disabled:shad
 const VARIANTS: Record<Variant, string> = {
     primary: `bg-accent text-white shadow-raised enabled:hover:bg-accent-600 ${DISABLED}`,
     secondary: `bg-surface text-ink shadow-raised enabled:hover:bg-surface-raised ${DISABLED}`,
-    // For whatever cannot be undone.
-    danger: `bg-surface text-danger shadow-raised enabled:hover:bg-danger-soft ${DISABLED}`,
+    // To confirm what cannot be undone. The button that asks for it is a quiet one.
+    danger: `bg-danger text-white shadow-raised enabled:hover:brightness-90 ${DISABLED}`,
     // For what is repeated in every row.
     quiet: 'text-ink-muted enabled:hover:bg-ink/5 enabled:hover:text-ink disabled:opacity-40',
     quietDanger: 'text-danger enabled:hover:bg-danger-soft disabled:opacity-40',

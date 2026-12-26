@@ -11,7 +11,12 @@ import { formatEuropeanDateTime } from '../../utils/format';
 const loadRunning = () => window.api.getRunningTournaments();
 
 // Tournaments that wait in the database while another one, or none, is loaded.
-const OtherTournaments: React.FC<{ currentId?: number }> = ({ currentId }) => {
+interface OtherTournamentsProps {
+    currentId?: number;
+    isNothingOpen?: boolean;
+}
+
+const OtherTournaments: React.FC<OtherTournamentsProps> = ({ currentId, isNothingOpen }) => {
     const { t } = useSettings();
     const running = useLoad(loadRunning);
     const { error, run, clearError } = useAction();
@@ -19,7 +24,7 @@ const OtherTournaments: React.FC<{ currentId?: number }> = ({ currentId }) => {
     if (running.status === 'loading') return null;
     if (running.status === 'failed') {
         return (
-            <div className="mt-8">
+            <div className="mt-8 first:mt-0">
                 <LoadError onRetry={running.reload} />
             </div>
         );
@@ -28,7 +33,7 @@ const OtherTournaments: React.FC<{ currentId?: number }> = ({ currentId }) => {
     if (others.length === 0) return null;
 
     return (
-        <section className="mt-8">
+        <section className="mt-8 first:mt-0">
             <ErrorBanner message={error} onDismiss={clearError} />
             <SectionTitle>{t('controlPanel.otherRunning')}</SectionTitle>
             <ul className="divide-y divide-line rounded-lg bg-surface shadow-card">
@@ -45,7 +50,8 @@ const OtherTournaments: React.FC<{ currentId?: number }> = ({ currentId }) => {
                             </div>
                         </div>
                         <Button
-                            size="sm"
+                            size={isNothingOpen ? 'md' : 'sm'}
+                            variant={isNothingOpen ? 'primary' : 'secondary'}
                             className="shrink-0"
                             aria-label={`${t('controlPanel.switchTo')}: ${tournament.name}`}
                             onClick={() => run(() => window.api.switchTournament(tournament.id))}

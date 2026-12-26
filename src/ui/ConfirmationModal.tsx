@@ -37,7 +37,9 @@ const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
             error={error}
             footer={
                 <>
-                    <Button onClick={onClose}>{t('common.cancel')}</Button>
+                    <Button variant="quiet" onClick={onClose}>
+                        {t('common.cancel')}
+                    </Button>
                     <Button
                         variant={isDestructive ? 'danger' : 'primary'}
                         onClick={onConfirm}

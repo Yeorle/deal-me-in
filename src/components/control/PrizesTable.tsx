@@ -11,7 +11,7 @@ const PrizesTable: React.FC<{ prizes: Prize[]; currency?: string }> = ({ prizes,
     const total = paid.reduce((sum, prize) => sum + prize.amount, 0);
 
     return (
-        <div className="max-w-xl">
+        <div className="min-[1260px]:max-w-xl">
             <Table
                 columns={[{ label: t('finalize.colPlace') }, { label: t('finalize.colPrize'), align: 'right' }]}
                 empty={t('controlPanel.noPrizes')}

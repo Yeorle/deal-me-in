@@ -100,7 +100,7 @@ const FinalizeStandingsModal: React.FC<{ onClose: () => void }> = ({ onClose }) 
                 footer={
                     <>
                         <Button
-                            variant="danger"
+                            variant="quietDanger"
                             className="mr-auto"
                             onClick={() => setIsConfirmingSkip(true)}
                             disabled={isSaving}
@@ -192,7 +192,7 @@ const StandingsTable: React.FC<StandingsTableProps> = ({
                 columns={[
                     { label: t('finalize.colPlace'), className: 'w-16' },
                     { label: t('finalize.colPlayer'), className: 'min-w-40' },
-                    { label: t('finalize.colPlaytime'), className: 'min-w-28 whitespace-nowrap' },
+                    { label: t('finalize.colPlaytime'), align: 'right', className: 'min-w-28 whitespace-nowrap' },
                     { label: t('finalize.colPrize'), align: 'right', className: 'min-w-24' },
                     { label: t('finalize.colEarnings'), align: 'right', className: 'min-w-28 whitespace-nowrap' },
                     { label: t('finalize.colOrder'), align: 'right', className: 'w-24' },
@@ -203,7 +203,7 @@ const StandingsTable: React.FC<StandingsTableProps> = ({
                     const prize = state.prizes.find((p) => p.place === place)?.amount ?? 0;
                     return (
                         <tr key={row.playerId}>
-                            <td className="text-ink-muted tabular">{placeLabel(place, t)}</td>
+                            <td className={prize > 0 ? 'font-bold' : 'text-ink-muted'}>{placeLabel(place, t)}</td>
                             {/* Takes the width the other columns leave: a long name must never push
                                 the order buttons out of sight. */}
                             <td className="w-full max-w-0">
@@ -214,10 +214,12 @@ const StandingsTable: React.FC<StandingsTableProps> = ({
                                     </span>
                                 </div>
                             </td>
-                            <td className="whitespace-nowrap text-ink-soft tabular">
+                            <td className="whitespace-nowrap text-right text-ink-soft tabular">
                                 {formatDuration(row.playtimeSec)}
                             </td>
-                            <td className="whitespace-nowrap text-right text-ink-soft tabular">
+                            <td
+                                className={`whitespace-nowrap text-right ${prize > 0 ? 'font-bold' : 'text-ink-muted'}`}
+                            >
                                 {formatMoney(prize, state.currency)}
                             </td>
                             <td className="text-right">

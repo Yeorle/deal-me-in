@@ -53,7 +53,7 @@ const PlayerPicker: React.FC<PlayerPickerProps> = ({ players, selectedIds, onCha
                                         : [...selectedIds, player.id],
                                 )
                             }
-                            className={`flex min-h-11 items-center gap-2.5 rounded px-3 py-1.5 text-left transition-colors ${
+                            className={`flex min-h-[52px] items-center gap-2.5 rounded px-3 py-1.5 text-left transition-colors ${
                                 isSelected
                                     ? 'bg-surface text-ink shadow-raised hover:bg-surface-raised'
                                     : 'bg-surface-well text-ink-muted shadow-well hover:text-ink'

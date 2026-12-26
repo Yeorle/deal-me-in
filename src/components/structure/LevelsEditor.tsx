@@ -174,7 +174,7 @@ const LevelRow: React.FC<LevelRowProps> = ({
                 <Button
                     size="sm"
                     variant="quiet"
-                    className="hover:!text-danger"
+                    className="-mr-3 hover:!text-danger"
                     aria-label={`${t('editor.removeLevel')}: ${name}`}
                     onClick={onRemove}
                 >
