@@ -22,11 +22,16 @@ function Choice<T extends string>({ label, options, value, onChange }: ChoicePro
                         aria-pressed={isSelected}
                         onClick={() => onChange(option.value)}
                         className={`flex min-h-10 items-center gap-2 rounded px-3.5 text-sm font-semibold transition-colors ${
-                            isSelected ? 'bg-surface text-ink shadow-raised' : 'text-ink-muted hover:text-ink'
+                            isSelected
+                                ? 'bg-surface text-ink shadow-raised ring-1 ring-accent'
+                                : 'text-ink-muted hover:text-ink'
                         }`}
                     >
                         {option.color && (
-                            <span className="h-4 w-4 rounded-full" style={{ backgroundColor: option.color }} />
+                            <span
+                                className="h-4 w-4 rounded-full forced-color-adjust-none"
+                                style={{ backgroundColor: option.color }}
+                            />
                         )}
                         {option.label}
                     </button>

@@ -7,6 +7,7 @@ import Button from '../../ui/Button';
 import ConfirmationModal from '../../ui/ConfirmationModal';
 import Earnings from '../../ui/Earnings';
 import Modal from '../../ui/Modal';
+import MoveButtons from '../../ui/MoveButtons';
 import SectionTitle from '../../ui/SectionTitle';
 import Table from '../../ui/Table';
 import { placeLabel } from '../../utils/place';
@@ -226,26 +227,13 @@ const StandingsTable: React.FC<StandingsTableProps> = ({
                                 <Earnings amount={prize - (state.entryFee ?? 0)} currency={state.currency} />
                             </td>
                             <td className="whitespace-nowrap !py-1.5 text-right">
-                                <Button
-                                    size="sm"
-                                    variant="quiet"
-                                    aria-label={`${t('common.moveUp')}: ${row.name}`}
-                                    title={t('common.moveUp')}
-                                    disabled={disabled || i === 0}
-                                    onClick={() => onReorder(swap(rows, i, i - 1))}
-                                >
-                                    ↑
-                                </Button>
-                                <Button
-                                    size="sm"
-                                    variant="quiet"
-                                    aria-label={`${t('common.moveDown')}: ${row.name}`}
-                                    title={t('common.moveDown')}
-                                    disabled={disabled || i === rows.length - 1}
-                                    onClick={() => onReorder(swap(rows, i, i + 1))}
-                                >
-                                    ↓
-                                </Button>
+                                <MoveButtons
+                                    name={row.name}
+                                    isFirst={i === 0}
+                                    isLast={i === rows.length - 1}
+                                    disabled={disabled}
+                                    onMove={(by) => onReorder(swap(rows, i, i + by))}
+                                />
                             </td>
                         </tr>
                     );

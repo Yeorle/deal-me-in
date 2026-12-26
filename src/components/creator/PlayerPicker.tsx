@@ -45,7 +45,6 @@ const PlayerPicker: React.FC<PlayerPickerProps> = ({ players, selectedIds, onCha
                             key={player.id}
                             type="button"
                             aria-pressed={isSelected}
-                            title={player.name}
                             onClick={() =>
                                 onChange(
                                     isSelected
@@ -61,7 +60,9 @@ const PlayerPicker: React.FC<PlayerPickerProps> = ({ players, selectedIds, onCha
                         >
                             <Tick isOn={isSelected} />
                             <span className="min-w-0 flex-1">
-                                <span className="block truncate text-sm font-semibold">{player.name}</span>
+                                <span className="block truncate text-sm font-semibold" title={player.name}>
+                                    {player.name}
+                                </span>
                                 <span className="block truncate text-xs text-ink-muted">{player.nickname}</span>
                             </span>
                         </button>
@@ -76,7 +77,7 @@ const Tick: React.FC<{ isOn: boolean }> = ({ isOn }) => (
     <span
         aria-hidden
         className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-[5px] ${
-            isOn ? 'bg-accent text-white' : 'border border-line-field'
+            isOn ? 'bg-accent text-white' : 'border border-ink-muted'
         }`}
     >
         {isOn && (

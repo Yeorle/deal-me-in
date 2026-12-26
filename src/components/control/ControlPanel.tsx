@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type { TournamentState } from '../../../shared/types';
 import { useAction } from '../../hooks/useAction';
 import { useTournamentState } from '../../hooks/useTournamentState';
@@ -29,6 +29,12 @@ const Panel: React.FC<PanelProps> = ({ state, hasFailed, reload }) => {
     const { error, run, clearError } = useAction();
     const [isCreatorOpen, setIsCreatorOpen] = useState(false);
 
+    // Whatever opened, ended or switched the tournament is gone, and with it the focus.
+    const heading = useRef<HTMLHeadingElement>(null);
+    useEffect(() => {
+        if (document.activeElement === document.body) heading.current?.focus();
+    }, []);
+
     const title = (state?.isActive && state.name) || t('controlPanel.title');
     const newTournament = (
         <Button variant="primary" onClick={() => setIsCreatorOpen(true)}>
@@ -39,14 +45,16 @@ const Panel: React.FC<PanelProps> = ({ state, hasFailed, reload }) => {
     return (
         <Page width="full">
             {/* Not the header of Page: a long name must not push the players off a small screen. */}
-            <div className="mb-4 flex min-h-11 items-center justify-between gap-4">
+            <div className="mb-4 flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-2">
                 <h2
-                    className="line-clamp-2 min-w-0 break-words text-xl font-bold leading-6 tracking-tight min-[1260px]:text-2xl min-[1260px]:leading-7"
+                    ref={heading}
+                    tabIndex={-1}
+                    className="line-clamp-2 min-w-32 flex-1 [outline-style:none] break-words text-xl font-bold leading-6 tracking-tight min-[1260px]:text-2xl min-[1260px]:leading-7"
                     title={title}
                 >
                     {title}
                 </h2>
-                <div className="flex shrink-0 gap-2">
+                <div className="flex flex-wrap gap-2">
                     {state?.isActive && <TournamentActions run={run} />}
                     {/* With nothing running it is in the middle of the page instead. */}
                     {(!state || state.isActive) && newTournament}
@@ -58,7 +66,7 @@ const Panel: React.FC<PanelProps> = ({ state, hasFailed, reload }) => {
                 <>
                     <ErrorBanner message={state.saveFailed ? t('controlPanel.saveFailed') : null} />
                     {/* The list only changes when another tournament is loaded or none is left. With
-                        nothing loaded it comes first: after a restart, the night goes on there. */}
+                        nothing loaded it comes first, since a night may go on there. */}
                     {state.isActive ? (
                         <>
                             <LiveTournament state={state} />

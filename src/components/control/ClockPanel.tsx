@@ -1,4 +1,4 @@
-import React, { useId, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import type { TournamentState } from '../../../shared/types';
 import { useAction } from '../../hooks/useAction';
 import { useSettings } from '../../i18n/useSettings';
@@ -28,6 +28,13 @@ const ClockPanel: React.FC<{ state: TournamentState }> = ({ state }) => {
 
     const isRunning = !state.isPaused;
     const waiting = state.unassignedPlayers.length;
+    // Randomize disappears once everyone has a seat. Play comes next.
+    const play = useRef<HTMLButtonElement>(null);
+    const hadWaiting = useRef(waiting > 0);
+    useEffect(() => {
+        if (hadWaiting.current && waiting === 0 && document.activeElement === document.body) play.current?.focus();
+        hadWaiting.current = waiting > 0;
+    }, [waiting]);
     // Everyone needs a seat before the clock starts, but a running clock can always be paused.
     const isPlayDisabled = waiting > 0 && !isRunning;
     const duration = state.currentLevel?.duration ?? 0;
@@ -124,6 +131,7 @@ const ClockPanel: React.FC<{ state: TournamentState }> = ({ state }) => {
                             iconClass="rotate-180"
                         />
                         <button
+                            ref={play}
                             type="button"
                             onClick={() => run(() => (isRunning ? window.api.pauseTimer() : window.api.startTimer()))}
                             disabled={isPlayDisabled}

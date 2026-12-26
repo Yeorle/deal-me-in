@@ -56,7 +56,7 @@ const AppContent: React.FC = () => {
                                 to={to}
                                 end={to === '/'}
                                 className={({ isActive }) =>
-                                    `flex min-h-11 items-center gap-2.5 rounded px-3 text-sm transition-colors ${isActive ? 'bg-surface font-semibold shadow-raised' : 'font-medium text-ink-muted hover:bg-ink/5 hover:text-ink'}`
+                                    `flex min-h-11 items-center gap-2.5 rounded px-3 text-sm transition-colors ${isActive ? 'bg-surface font-semibold shadow-raised ring-1 ring-accent' : 'font-medium text-ink-muted hover:bg-ink/5 hover:text-ink'}`
                                 }
                             >
                                 <NavIcon name={icon} />

@@ -492,7 +492,7 @@ const projectorWindow = (language: Language) =>
         await createTournament(page, { structureId, prizes: [] });
         await moveClock(page, LEVELS.length - 1, 1);
         await page.evaluate(() => window.api.startTimer());
-        await projector.getByText('00:02').waitFor(); // the total time
+        await projector.getByText('00:02').first().waitFor(); // the total time
         await shoot(projector, 'after-last-level');
     });
 

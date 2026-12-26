@@ -461,7 +461,7 @@ test('a structure that cannot be read does not block the editor window', async (
     db.exec("UPDATE Structures SET data = '{oops' WHERE name = 'Standard Turbo'");
     db.close();
     await page.getByRole('link', { name: 'Structures' }).click();
-    const edit = button(page, 'Edit');
+    const edit = buttonsFor(page, 'Edit');
     const [editor] = await Promise.all([app!.waitForEvent('window'), edit.first().click()]);
     await resize('structure-editor');
     editor.setDefaultTimeout(10_000);
@@ -525,6 +525,7 @@ test('long amounts fit on the projector', async () => {
                 const texts = document.createTreeWalker(document.querySelector('#root')!, NodeFilter.SHOW_TEXT);
                 const isCutOff = (text: Node) => {
                     const element = text.parentElement!;
+                    if (element.closest('.sr-only')) return false; // the same text is visible next to it
                     const range = document.createRange();
                     range.selectNodeContents(text);
                     const box = range.getBoundingClientRect();
@@ -553,7 +554,7 @@ test('the structure editor never loses or overwrites work', async () => {
     const names = () => page.evaluate(async () => (await window.api.getStructures()).map((s) => s.name));
     await page.getByRole('link', { name: 'Structures' }).click();
 
-    const [editor] = await Promise.all([app!.waitForEvent('window'), button(page, 'Edit').first().click()]);
+    const [editor] = await Promise.all([app!.waitForEvent('window'), buttonsFor(page, 'Edit').first().click()]);
     const name = editor.getByPlaceholder('e.g. Weekly Turbo');
     const question = editor.getByRole('dialog');
     await expect.poll(() => name.inputValue()).toBe('Standard Turbo');

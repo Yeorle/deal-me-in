@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useSettings } from '../../i18n/useSettings';
 import Button from '../../ui/Button';
+import MoveButtons from '../../ui/MoveButtons';
 import { cellInputClass } from '../../ui/inputClass';
 import NumberInput from '../../ui/NumberInput';
 import SectionTitle from '../../ui/SectionTitle';
@@ -151,26 +152,7 @@ const LevelRow: React.FC<LevelRowProps> = ({
                 </div>
             </td>
             <td className="whitespace-nowrap text-right">
-                <Button
-                    size="sm"
-                    variant="quiet"
-                    title={t('common.moveUp')}
-                    aria-label={`${t('common.moveUp')}: ${name}`}
-                    disabled={isFirst}
-                    onClick={() => onMove(-1)}
-                >
-                    ↑
-                </Button>
-                <Button
-                    size="sm"
-                    variant="quiet"
-                    title={t('common.moveDown')}
-                    aria-label={`${t('common.moveDown')}: ${name}`}
-                    disabled={isLast}
-                    onClick={() => onMove(1)}
-                >
-                    ↓
-                </Button>
+                <MoveButtons name={name} isFirst={isFirst} isLast={isLast} onMove={onMove} />
                 <Button
                     size="sm"
                     variant="quiet"

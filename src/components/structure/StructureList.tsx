@@ -107,10 +107,21 @@ const StructureCard: React.FC<StructureCardProps> = ({ structure, onEdit, onDele
                 ))}
             </dl>
             <div className="mt-auto flex gap-2">
-                <Button size="sm" className="flex-1" onClick={onEdit}>
+                <Button
+                    size="sm"
+                    className="flex-1"
+                    aria-label={`${t('common.edit')}: ${structure.name}`}
+                    onClick={onEdit}
+                >
                     {t('common.edit')}
                 </Button>
-                <Button size="sm" variant="quiet" className="flex-1 hover:!text-danger" onClick={onDelete}>
+                <Button
+                    size="sm"
+                    variant="quiet"
+                    className="flex-1 hover:!text-danger"
+                    aria-label={`${t('common.delete')}: ${structure.name}`}
+                    onClick={onDelete}
+                >
                     {t('common.delete')}
                 </Button>
             </div>

@@ -95,3 +95,37 @@ body,
         background: rgb(26 29 34 / 0.4);
     }
 }
+
+/* Windows high contrast removes shadows and backgrounds, which is what shows here where a
+   button, a card or an empty seat ends, and what is selected. */
+@media (forced-colors: active) {
+    button:not(:focus-visible),
+    .shadow-raised:not(:focus-visible),
+    .shadow-card,
+    .shadow-well {
+        outline: 1px solid ButtonBorder;
+        outline-offset: -1px;
+    }
+
+    [role='group'] > [aria-pressed='true'],
+    [aria-checked='true'],
+    a[aria-current],
+    tr[aria-current] {
+        forced-color-adjust: none;
+        background: Highlight !important;
+        color: HighlightText !important;
+    }
+
+    [role='switch'] > span {
+        forced-color-adjust: none;
+        background: ButtonText;
+    }
+
+    [role='switch'][aria-checked='true'] > span {
+        background: HighlightText;
+    }
+
+    input[type='range'] {
+        appearance: auto !important;
+    }
+}

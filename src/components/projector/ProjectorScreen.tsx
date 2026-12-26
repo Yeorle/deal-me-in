@@ -11,7 +11,7 @@ interface ProjectorScreenProps {
 // The operator's design around what is on the projector. It fills its parent: the whole window,
 // or a preview.
 const ProjectorScreen: React.FC<ProjectorScreenProps> = ({ theme, children }) => (
-    <div className="h-full w-full overflow-hidden" style={{ containerType: 'size' }}>
+    <div className="h-full w-full overflow-hidden forced-color-adjust-none" style={{ containerType: 'size' }}>
         <div
             className="h-full font-semibold"
             style={{

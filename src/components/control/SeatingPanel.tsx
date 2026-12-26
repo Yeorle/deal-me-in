@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import type { Player, Seat, TournamentState } from '../../../shared/types';
 import { useAction } from '../../hooks/useAction';
 import { useSettings } from '../../i18n/useSettings';
@@ -20,6 +20,7 @@ const SeatingPanel: React.FC<{ state: TournamentState; search: string }> = ({ st
     const { t, tn } = useSettings();
     const { error, run, clearError } = useAction();
     const [dialog, setDialog] = useState<Dialog | null>(null);
+    const panel = useRef<HTMLDivElement>(null);
     const [draggedId, setDraggedId] = useState<number | null>(null);
 
     const term = search.trim().toLowerCase();
@@ -46,7 +47,12 @@ const SeatingPanel: React.FC<{ state: TournamentState; search: string }> = ({ st
     };
     // On failure the dialog stays open and shows the error.
     const confirm = async (action: () => Promise<unknown>) => {
-        if (await run(action)) setDialog(null);
+        if (!(await run(action))) return;
+        setDialog(null);
+        // The button that opened the dialog is often gone.
+        requestAnimationFrame(() => {
+            if (document.activeElement === document.body) panel.current?.focus({ preventScroll: true });
+        });
     };
 
     const actionButton = (kind: Dialog['kind'], player: Player) => {
@@ -68,7 +74,7 @@ const SeatingPanel: React.FC<{ state: TournamentState; search: string }> = ({ st
     };
 
     return (
-        <div>
+        <div ref={panel} tabIndex={-1} className="[outline-style:none]">
             {!dialog && <ErrorBanner message={error} onDismiss={clearError} />}
             {/* The night cannot go on while anyone waits, so this shows during a search as well. */}
             {state.unassignedPlayers.length > 0 && (
