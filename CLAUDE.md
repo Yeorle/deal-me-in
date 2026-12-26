@@ -13,6 +13,7 @@ afterwards, so correctness and visible failures come before everything else.
 - `npm run check`: everything CI's `checks` job runs (formatting, lint, types, unit tests, `vite build`). Run it before every commit. `npm run format` fixes the formatting.
 - `npm run test:smoke`: plays tournaments in the built app (`npx vite build` first). Run it after touching `electron/`, IPC, dialogs, packaging or dependencies: a missing native module passes every other check. `SMOKE_APP=<executable>` tests a packaged app.
 - `npm run screens`: saves a picture of every screen of the built app in `screens/` (`npx vite build` first), to compare before and after a change of the design. `ONLY=projector ACCENT=slate npm run screens` takes only the pictures with that word in their path, in that accent colour.
+- `npm run icons`: draws the logo and every icon from `build/logo.svg`. Never edit `public/logo.png`, `build/icon.png` or `build/icon.icns`.
 - `npx vitest run tests/tournament.test.ts -t "part of a name"`: one test. `RANDOM_PLAYS=5000 npx vitest run tests/tournament.random.test.ts`: more random tournaments; a failure prints the seed and the shortest sequence of actions.
 - `npm run build`: the installer for this system, in `release/<version>/`. **A packaged app opens the user's real data and converts it.** Set `DEAL_ME_IN_DATA_DIR` to an empty folder whenever you start one.
 
@@ -74,7 +75,14 @@ The installed app has no console. When something the operator asked for fails, s
 - `MoneyInput` for money, `NumberInput` for whole numbers. Both tell an empty field (`null`) from 0.
 - Show money with `formatMoney(amount, currency)` and the tournament's own currency.
 - On the projector, take every size from `size()`. Pixels or `vw` cut something off on some screens.
-- `ink-faint` is only for hints on white and for separators; the other text colours are readable everywhere.
+- Raised (`shadow-raised`) is what can be used, sunken (`bg-surface-well shadow-well`) is what is empty or switched off. Windows high contrast mode finds them by these classes (`src/index.css`).
+- The `danger` button confirms what cannot be undone. The button that asks for it is a quiet one.
+- Nothing on the clock panel or the projector may move when the time, the level or the state changes: the operator has the mouse on the button.
+- A heading inside a page or dialog is a `SectionTitle`.
+- Texts in the accent colour are `text-accent-700`: `accent` itself is too light on the page. `ink-faint` is only for hints on white and for separators. The other `ink` colours can be read on white, on the page and on what is sunken.
+- What the clock is doing comes only from `clockPhase()`, `clockLabel()` and `CLOCK_COLORS` (`src/utils/clock.ts`). Always show the label with the colour.
+- A time that counts goes into `Digits`, or it moves what is around it every second: our font has no tabular figures.
+- Show blinds and chips with `formatNumber()`, and durations with `formatDuration()`, both from `useSettings()`.
 - **Write every text in English and French:** pages in `src/i18n/translations.ts`, the main process in `electron/texts.ts`. In French, type ordinary spaces before `?`, `!` and `:`.
 
 ### Documentation

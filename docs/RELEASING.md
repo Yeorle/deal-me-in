@@ -8,9 +8,10 @@ plays a tournament in it, and prepares a draft. Nothing is public until you publ
    the app (2.0.0).
 2. **Open a pull request** that
    - sets the version: `npm version 1.2.0 --no-git-tag-version`
-   - adds a section to [CHANGELOG.md](../CHANGELOG.md) with that version and today's date.
-     Write it for someone who runs a poker night, not for a developer. The heading must be
-     `## 1.2.0 (yyyy-mm-dd)`: the release notes are taken from it.
+   - adds a section to [CHANGELOG.md](../CHANGELOG.md) with that version and today's date, or
+     puts the date in the place of "unreleased". Write it for someone who runs a poker night,
+     not for a developer. The heading must be `## 1.2.0 (yyyy-mm-dd)`: the release notes are
+     taken from it.
 3. **Merge it**, then tag the merged commit:
 
    ```bash

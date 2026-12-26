@@ -51,6 +51,33 @@ answer in many cases.
 A number field ignores the comma on an English system: 7,50 became 750. Something unclear, such
 as 1,000, is refused instead of guessed.
 
+## The clock always has the same colours
+
+Orange, yellow and blue mean something: last minute, paused, break. That only works if they are
+the same on both screens and for every tournament. An accent colour can be reddish or grey, and
+could not be told apart from them. The operator's design counts for everything else on the
+projector, and while nothing asks for attention, for the clock too. The state is also written
+out, for people who do not see the difference.
+
+## The panels on the projector take their colours from the operator's design
+
+The clock and the prizes lie on a panel. A colour of its own would clash with some designs, and a
+setting for it would let people choose something unreadable. So the panel is the background colour
+moved a little towards the text, or away from it where the text would become hard to read. Over an
+image, it is a dark or light layer, as transparent as the text allows.
+
+## `moss` is translated when it is read, not in the database
+
+Pine replaced moss in 1.2. A migration would change the database once, but older backups can
+bring moss back at any time. Reading it as pine covers both in one line.
+
+## Only the seconds have a fixed width
+
+DM Sans, our font, has no figures of equal width: a 1 is half as wide as a 0, so a time would move
+every second, and `tabular-nums` does nothing. A fixed width for each digit leaves gaps around
+every 1. So the two digits of the seconds share one box that is wide enough for any of them
+(`src/ui/Digits.tsx`): they look natural, and everything before them stays where it is.
+
 ## The installers are not signed
 
 Certificates cost money every year. People see a warning the first time they open a version, and
