@@ -1,14 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
     <!-- The source of every logo and icon file. After a change: npm run icons -->
-    <rect width="256" height="256" rx="58" fill="#24303D" />
+    <rect width="256" height="256" rx="58" fill="#232E3A" />
     <!-- The letter D, which is also a card. -->
     <path d="M52 40H112A84 84 0 0 1 112 208H52A12 12 0 0 1 40 196V52A12 12 0 0 1 52 40Z" fill="#FFFFFF" />
     <path
         transform="translate(114 122) scale(1.58)"
         d="M0-34C10-19 29-9 29 9.5C29 20.5 21.8 27.5 12.5 27.5C8.5 27.5 5 26 2.6 23.5C3.4 29.5 6 33.5 11 37H-11C-6 33.5-3.4 29.5-2.6 23.5C-5 26-8.5 27.5-12.5 27.5C-21.8 27.5-29 20.5-29 9.5C-29-9-10-19 0-34Z"
-        fill="#24303D"
+        fill="#232E3A"
     />
     <!-- The dealer button, and the gap around it. -->
-    <circle cx="195" cy="195" r="33" fill="#24303D" />
+    <circle cx="195" cy="195" r="33" fill="#232E3A" />
     <circle cx="195" cy="195" r="24" fill="#F08238" />
 </svg>
