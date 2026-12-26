@@ -12,7 +12,8 @@ right screen, and press F11 (Ctrl+Cmd+F on a Mac). The app remembers that screen
 **The clock stopped.** It pauses when players have to move, when the computer sleeps, and
 while you are ending a tournament. Press **Play** to go on.
 
-**Play cannot be pressed.** Someone has no seat yet. They are listed under the tables.
+**Play cannot be pressed.** Someone has no seat yet. They are listed above the tables, on the
+**Players** tab.
 
 **The app says that changes are not being saved.** Keep it open: the tournament goes on, but
 only in memory. Free up some disk space. The message disappears the next time something is

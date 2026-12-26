@@ -37,7 +37,7 @@ This document describes how the system is put together. Why it is built this way
 | Language | TypeScript (`electron/`, `src/` and their common types in `shared/`) |
 | Build / dev | Vite 8 + `vite-plugin-electron` (`npm run dev` is the only dev command) |
 | Persistence | SQLite via `better-sqlite3` (synchronous, WAL mode) |
-| Styling | Tailwind CSS 3 (semantic tokens: `surface`, `ink`, `accent`, `line`, …) |
+| Styling | Tailwind CSS 3 (semantic tokens in `tailwind.config.ts`: `surface`, `ink`, `accent`, `panel`, `line`, …) |
 | Packaging | electron-builder → DMG / NSIS / AppImage |
 
 ## Repository layout
@@ -65,7 +65,8 @@ src/                 Renderer (React SPA, no Node access)
 shared/              Used by both processes (no Node, Electron or browser)
   types.ts           Common types
   ipc.ts             The contract between the processes
-public/              Static assets served at / (default avatar, icons)
+public/              Static assets served at / (default avatar, logo)
+build/               The logo as SVG, and the icons drawn from it
 docs/                This documentation; archive/ is history
 tests/               Unit tests, the smoke test that plays in the real app, pictures of its screens
 .claude/skills/      Repo-local checklists (add-ipc-channel, edit-tournament-state, …)
@@ -198,7 +199,7 @@ standalone.
 
 | Route | Component | Purpose |
 | --- | --- | --- |
-| `/` | `ControlPanel` | The operator hub: timer controls + time slider, level/prize/player tabs, other-running-tournaments switcher, opens creator & finalize modals |
+| `/` | `ControlPanel` | The operator hub: clock panel, player/level/prize tabs, list of the other open tournaments, opens creator & finalize modals |
 | `/players` | `PlayerManagement` | Roster CRUD (add form + table), soft delete with confirmation |
 | `/players/:id` | `PlayerProfile` | Edit info/photo; aggregate stats and per-tournament history from `TournamentResults` |
 | `/history` | `TournamentHistory` | Archived tournaments list (winner, prize pool, entrants) |
@@ -211,11 +212,12 @@ standalone.
 
 Where things are:
 
-- **`src/components/control/`**: the control panel. `LiveTournament` shows the loaded tournament with `ClockControls` and its tabs (`SeatingPanel`, `LevelsTable`, `PrizesTable`); `OtherTournaments` switches to another one. `FinalizeStandingsModal` ends a tournament, and `SeatMovePopup` says who has to move.
-- **`src/components/projector/`**: the projector (`LiveDisplay`, or `IdleDisplay` when nothing runs) and its designer, whose preview is the same `LiveDisplay` in a smaller `ProjectorScreen`. `theme.ts` turns the design into CSS and derives the colours of the panels from it; all sizes come from `size.ts` and are measured on `ProjectorScreen`, not on the window. What the clock is doing, and the colours for that, come from `src/utils/clock.ts`.
+- **`src/components/control/`**: the control panel. `LiveTournament` shows the loaded tournament: `ClockPanel` and the tabs (`SeatingPanel`, `LevelsTable`, `PrizesTable`). `TournamentActions` are the buttons beside its name, and `OtherTournaments` switches to another one. `FinalizeStandingsModal` ends a tournament, and `SeatMovePopup` says who has to move.
+- **`src/components/projector/`**: the projector (`LiveDisplay`, or `IdleDisplay` when nothing runs) and its designer, whose preview is the same `LiveDisplay` in a smaller `ProjectorScreen`. `theme.ts` turns the design into CSS and derives the colours of the panels from it; all sizes come from `size.ts` and are measured on `ProjectorScreen`, not on the window.
 - **`src/components/creator/`** and **`src/components/structure/`**: the form for a new tournament, and the structures. What the forms accept is decided in `tournamentForm.ts` and `structureForm.ts`, which know nothing of React and are covered by `tests/forms.test.ts`.
 - **`src/components/`**: the other pages.
-- **`src/ui/`**: the parts every screen is made of, such as `Button`, `Modal` and `Table`.
+- **`src/ui/`**: the parts every screen is made of, such as `Button`, `Modal`, `Table`, and `MoveButtons` to change an order without dragging.
+- **`src/utils/clock.ts`**: what the clock is doing (`clockPhase()`), how to say it (`clockLabel()`) and the colours for it (`CLOCK_COLORS`). The control panel and the projector both take them from there. Phases without a colour of their own are calm: the accent colour on the control panel, the operator's design on the projector.
 - **`src/hooks/`**: `useTournamentState()` gives a window the tournament as the main process last announced it. `useLoad()` loads what a page shows, and can say that it failed. `useAction()` runs what the operator asked for and keeps the error to show.
 
 Text and money go through `useSettings()`: `t()` and `tn()` for texts (`tn` picks singular or plural), and `formatMoney(amount, currency?)`. Pass the tournament's own currency; without one it uses the settings. Decimals only show when there are any.
@@ -284,19 +286,19 @@ Details worth knowing:
 - **Places and playtime.** `bustPlayer()` records the elapsed time and an elimination number for the player; both are kept after an un-bust until the player is seated again, so an un-bust by mistake is undone exactly by busting them again. `rankPlayers()` lists survivors first, then eliminated players from last out to first out, and assigns places and prizes in that order. Survivors get the full `elapsedTime` as playtime.
 - **`finalize(survivorIds, eliminatedIds)`** takes the order the operator confirmed for both groups. Unknown ids are ignored and players left out keep their order after the others, so nobody is dropped from the results.
 - **`reset()` vs `finalize()`** both archive the tournament and unload it; only `finalize()` stores results.
-- **Multiple running tournaments.** Creating a tournament while another runs first saves the old one; both stay `status='running'`. The ControlPanel lists "other running tournaments" and `switchTournament(id)` re-hydrates the singleton from any running row (always paused after a switch). On app startup, `load()` resumes the running tournament that was last in use, paused.
+- **Multiple running tournaments.** Creating a tournament while another runs first saves the old one; both stay `status='running'`. The ControlPanel lists the others and `switchTournament(id)` re-hydrates the singleton from any running row (always paused after a switch). On app startup, `load()` resumes the running tournament that was last in use, paused.
 
 ## Settings and i18n
 
 Settings live in the SQLite `Settings` key/value table, not in localStorage — so all
 windows share them. `SettingsProvider` fetches on mount, subscribes to the
-`onSettingsUpdate` (sent to every window after each change), validates
-raw values against allow-lists, and exposes `{ language, accentColor, currency,
-projector, t(), tn(), formatMoney(), formatNumber(), set*, updateProjectorTheme() }` via `useSettings()`.
+`onSettingsUpdate` (sent to every window after each change), checks the
+raw values with `parseSettings()`, and exposes `{ language, accentColor, currency,
+projector, t(), tn(), formatMoney(), formatNumber(), formatDuration(), set*, updateProjectorTheme() }` via `useSettings()`.
 
 - **Texts of the main process** (menus, dialogs, errors) are in `electron/texts.ts`, since the two processes share no code outside `shared/`. `applyLanguage()` follows the setting; before the database is open, the language of the system counts.
 - **i18n**: `translations.ts` holds flat `en`/`fr` dictionaries; `TranslationKey` is derived from the `en` object so `t()` is fully typed. `{placeholders}` are interpolated by `translate()`.
-- **Accent theming**: `applyAccent()` writes an accent palette onto CSS custom properties consumed by the Tailwind semantic tokens.
+- **Accent theming**: `applyAccent()` writes the palette of the accent colour (`src/i18n/accents.ts`) onto CSS custom properties, which the Tailwind tokens refer to. That includes the page (`surface-sunken`), what is empty (`surface-well`) and the calm clock (`panel`). `tests/utils.test.ts` checks that every text can be read on them. `moss`, from before 1.2, is read as `pine`.
 - **Currency**: the *app* currency setting applies to new tournaments. Anything about an existing tournament, live or archived, must use its own snapshot: `formatMoney(amount, tournament.currency)`.
 - **Projector theme**: stored as a JSON blob under the `projectorTheme` key, hardened by `parseProjectorTheme` (hex-color and range validation) so a corrupt value can never break the projector window.
 
@@ -374,7 +376,8 @@ Backups from older versions of the app always import; a newer format version is 
 | `tests/db.test.ts` | the database and a full backup round trip, with real SQLite in a temporary folder |
 | `tests/backup.test.ts` | reading, checking and rewriting backups |
 | `tests/ipc.test.ts`, `tests/texts.test.ts` | the handlers, and the texts of the main process |
-| `tests/forms.test.ts`, `tests/utils.test.ts` | the rules of the forms, amounts, translations, colours |
+| `tests/forms.test.ts`, `tests/utils.test.ts` | the rules of the forms, the state of the clock, amounts, translations, colours |
+| `tests/projector.test.ts` | the colours and sizes on the projector, and the stored design |
 | `tests/docs.test.ts` | links and file names in the documentation |
 | `tests/smoke/app.smoke.ts` | the real app through its real interface |
 | `tests/screens/app.screens.ts` | nothing: it saves pictures of every screen (`npm run screens`) |
