@@ -13,6 +13,7 @@ dist-ssr
 dist-electron
 release
 /screens
+/_site
 
 # Environment variables
 .env

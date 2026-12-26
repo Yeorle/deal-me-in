@@ -2,6 +2,7 @@ dist
 dist-electron
 release
 /screens
+/_site
 package-lock.json
 
 # Prose and tables are laid out by hand.

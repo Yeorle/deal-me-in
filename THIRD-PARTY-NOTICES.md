@@ -6,7 +6,7 @@ The [MIT License](./LICENSE) covers the code in this repository. The app also co
   [Pixabay Content License](https://pixabay.com/service/license-summary/). They may be used in
   this app, but not passed on by themselves. Sources and authors are in
   [src/assets/sounds/CREDITS.md](./src/assets/sounds/CREDITS.md).
-- **DM Sans**, the font: Copyright 2014 The DM Sans Project Authors
+- **DM Sans**, the font of the app and the website: Copyright 2014 The DM Sans Project Authors
   (<https://github.com/googlefonts/dm-fonts>), under the
   [SIL Open Font License 1.1](https://openfontlicense.org).
 - **Electron**, with Chromium and Node.js, under the

@@ -68,6 +68,7 @@ shared/              Used by both processes (no Node, Electron or browser)
 public/              Static assets served at / (default avatar, logo)
 build/               The logo as SVG, and the icons drawn from it
 docs/                This documentation; archive/ is history
+website/             The page at yeorle.github.io/deal-me-in: plain HTML, CSS and one script
 tests/               Unit tests, the smoke test that plays in the real app, pictures of its screens
 .claude/skills/      Repo-local checklists (add-ipc-channel, edit-tournament-state, …)
 ```
@@ -379,6 +380,7 @@ Backups from older versions of the app always import; a newer format version is 
 | `tests/forms.test.ts`, `tests/utils.test.ts` | the rules of the forms, the state of the clock, amounts, translations, colours |
 | `tests/projector.test.ts` | the colours and sizes on the projector, and the stored design |
 | `tests/docs.test.ts` | links and file names in the documentation |
+| `tests/website.test.ts` | the website links to every file of a release, and has all its own files |
 | `tests/smoke/app.smoke.ts` | the real app through its real interface |
 | `tests/screens/app.screens.ts` | nothing: it saves pictures of every screen (`npm run screens`) |
 
@@ -386,3 +388,21 @@ The unit tests run in plain Node with `vitest.config.ts`, which is separate from
 so that the Electron plugins do not start. On GitHub, `.github/workflows/ci.yml` runs
 `npm run check`, then packages the app on Linux, Windows and macOS and runs the smoke test
 against each package.
+
+## The website
+
+`website/` is one page without a build step. It loads nothing from other servers: the font lies
+next to it. `.github/website.mjs` puts it together in `_site/` with the logo, and replaces
+`{win-x64.exe}` and the like with the files of the latest release, so nobody has to change links
+by hand. It stops if a file is missing. To look at the page:
+
+```bash
+node .github/website.mjs && npx vite preview --outDir _site
+```
+
+`.github/workflows/website.yml` publishes it on GitHub Pages after a change on `main` and when a
+release is published. Drafts do not count: before the first release there is no website.
+
+The clock at the top (`website/clock.js`) repeats the rule of `clockPhase()` and the colours of
+`CLOCK_COLORS`. The pictures of the app show invented names: the demo players of a new
+installation are famous, and on a public page that would look like a recommendation by them.

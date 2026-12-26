@@ -15,6 +15,7 @@ afterwards, so correctness and visible failures come before everything else.
 - `npm run screens`: saves a picture of every screen of the built app in `screens/` (`npx vite build` first), to compare before and after a change of the design. `ONLY=projector ACCENT=slate npm run screens` takes only the pictures with that word in their path, in that accent colour.
 - `npm run icons`: draws the logo and every icon from `build/logo.svg`. Never edit `public/logo.png`, `build/icon.png` or `build/icon.icns`.
 - `npx vitest run tests/tournament.test.ts -t "part of a name"`: one test. `RANDOM_PLAYS=5000 npx vitest run tests/tournament.random.test.ts`: more random tournaments; a failure prints the seed and the shortest sequence of actions.
+- `node .github/website.mjs && npx vite preview --outDir _site`: the website in `website/`, with example downloads.
 - `npm run build`: the installer for this system, in `release/<version>/`. **A packaged app opens the user's real data and converts it.** Set `DEAL_ME_IN_DATA_DIR` to an empty folder whenever you start one.
 
 ## Where things are
