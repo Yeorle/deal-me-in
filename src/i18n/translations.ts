@@ -378,7 +378,7 @@ const en = {
 
 const fr: Record<TranslationKey, string> = {
     // Navigation
-    'nav.controlPanel': 'Panneau de contrôle',
+    'nav.controlPanel': 'Tableau de bord',
     'nav.players': 'Joueurs',
     'nav.structure': 'Structures',
     'nav.projectorDesigner': 'Projecteur',
@@ -418,7 +418,7 @@ const fr: Record<TranslationKey, string> = {
     'place.ordTh': 'e',
 
     // ControlPanel
-    'controlPanel.title': 'Panneau de contrôle',
+    'controlPanel.title': 'Tableau de bord',
     'controlPanel.saveFailed':
         "Les modifications ne sont pas enregistrées, par exemple parce que le disque est plein. Gardez l'application ouverte : tout ce qui a changé depuis le dernier enregistrement serait perdu. Ce message disparaît dès que l'enregistrement fonctionne à nouveau.",
     'controlPanel.newTournament': 'Nouveau tournoi',

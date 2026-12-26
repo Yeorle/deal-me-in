@@ -45,7 +45,7 @@ export type TextKey = keyof typeof en;
 
 const fr: Record<TextKey, string> = {
     'menu.file': 'Fichier',
-    'menu.showControlPanel': 'Afficher le panneau de contrôle',
+    'menu.showControlPanel': 'Afficher le tableau de bord',
     'menu.quit': 'Quitter',
     'menu.edit': 'Édition',
     'menu.undo': 'Annuler',
