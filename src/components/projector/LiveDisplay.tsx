@@ -1,14 +1,16 @@
 import React from 'react';
-import type { ProjectorTheme, TournamentState } from '../../../shared/types';
-import { accentPalettes } from '../../i18n/accents';
+import type { Level, ProjectorTheme, TournamentState } from '../../../shared/types';
 import { useSettings } from '../../i18n/useSettings';
-import { contrastRatio } from '../../utils/contrast';
+import Digits from '../../ui/Digits';
+import { CLOCK_COLORS, clockLabel, clockPhase } from '../../utils/clock';
 import { formatClock, formatHMS } from '../../utils/format';
-import { levelNumber, nextBlinds } from '../../utils/levels';
-import { DEFAULT_LOGO, mediaUrl } from '../../utils/media';
+import { blindsToShow, levelNumber } from '../../utils/levels';
 import Figure, { Label } from './Figure';
+import Logo from './Logo';
+import Panel from './Panel';
 import PrizeList from './PrizeList';
-import { size } from './size';
+import { fit, GAP, PADDING, PANEL_WIDTH, SIDE_WIDTH, size } from './size';
+import { NO_TEXT_EFFECTS, panelOf } from './theme';
 import { useWallClock } from './useWallClock';
 
 interface DisplayProps {
@@ -16,18 +18,22 @@ interface DisplayProps {
     theme: ProjectorTheme;
 }
 
-const COLUMN = { padding: `${size(1.5)} ${size(1.2)}` };
-const FAINT_BORDER = { borderColor: 'var(--proj-ink-faint)' };
+const COLUMNS = [SIDE_WIDTH, PANEL_WIDTH, SIDE_WIDTH].map((width) => `minmax(0, ${width}fr)`).join(' ');
 
 const LiveDisplay: React.FC<DisplayProps> = ({ state, theme }) => (
     <div
         className="grid h-full"
-        // Without a row size the row grows with the prize list and pushes the rest off the screen.
-        style={{ gridTemplateColumns: '20% 60% 20%', gridTemplateRows: 'minmax(0, 1fr)' }}
+        style={{
+            gridTemplateColumns: COLUMNS,
+            // Without a row size the row grows with the prize list and pushes the rest off the screen.
+            gridTemplateRows: 'minmax(0, 1fr)',
+            columnGap: size(GAP),
+            padding: size(PADDING),
+        }}
     >
         <Times state={state} theme={theme} />
         <CurrentLevel state={state} theme={theme} />
-        <PrizesAndPlayers state={state} />
+        <PrizesAndPlayers state={state} theme={theme} />
     </div>
 );
 
@@ -36,124 +42,157 @@ const Times: React.FC<DisplayProps> = ({ state, theme }) => {
     const time = useWallClock();
     const untilBreak = state.timeUntilNextBreak ?? null;
     return (
-        <aside className="flex min-h-0 flex-col items-center justify-around text-center" style={COLUMN}>
-            <img
-                src={theme.logoPath ? mediaUrl(theme.logoPath) : DEFAULT_LOGO}
-                alt=""
-                className="aspect-square min-h-0 object-contain"
-                style={{ width: size(16) }}
-            />
-            <Figure label={t('projector.time')}>{time}</Figure>
-            <Figure label={t('projector.totalTime')}>{formatHMS(state.elapsedTime)}</Figure>
-            <Figure label={t('projector.nextBreak')}>
-                {untilBreak === null ? '–' : untilBreak === 0 ? t('projector.onBreak') : formatHMS(untilBreak)}
+        <aside className="flex min-h-0 flex-col justify-between">
+            <Logo theme={theme} height={14.5} className="object-left" />
+            <Figure label={t('projector.time')} valueSize={TIME_SIZE}>
+                {time}
             </Figure>
+            <Time label={t('projector.totalTime')}>{formatHMS(state.elapsedTime)}</Time>
+            {untilBreak ? (
+                <Time label={t('projector.nextBreak')}>{formatHMS(untilBreak)}</Time>
+            ) : (
+                <Figure label={t('projector.nextBreak')} valueSize={TIME_SIZE}>
+                    {untilBreak === null ? '–' : t('projector.onBreak')}
+                </Figure>
+            )}
         </aside>
     );
 };
 
-const CurrentLevel: React.FC<DisplayProps> = ({ state, theme }) => {
-    const { t, accentColor } = useSettings();
-    const level = state.currentLevel;
-    const next = nextBlinds(state.levels, state.currentLevelIndex);
-    const name = state.name ?? '';
+const TIME_SIZE = 4;
 
-    const isLastMinute = !state.isPaused && state.timeLeftInLevel > 0 && state.timeLeftInLevel < 60;
-    // The accent colour draws attention to the last minute, but only where it can be read.
-    // Over an image that is unknown, so keep the text colour the operator chose.
-    const isAccentReadable =
-        theme.backgroundType === 'color' && contrastRatio(accentPalettes[accentColor][500], theme.backgroundColor) >= 3;
+const Time: React.FC<{ label: string; children: string }> = ({ label, children }) => (
+    <Figure label={label} valueSize={fit(children, TIME_SIZE, SIDE_WIDTH)}>
+        <Digits>{children}</Digits>
+    </Figure>
+);
+
+const PANEL_PADDING = 3.3;
+const TEXT_WIDTH = PANEL_WIDTH - 2 * PANEL_PADDING;
+
+const CurrentLevel: React.FC<DisplayProps> = ({ state, theme }) => {
+    const { t } = useSettings();
+    const { name = '', levels, currentLevelIndex, timeLeftInLevel } = state;
+    const level = state.currentLevel;
+    const phase = clockPhase(state);
+    const attention = CLOCK_COLORS[phase];
+    // Players know that the clock runs: they see it.
+    const label =
+        phase === 'running'
+            ? `${t('projector.level')} ${levelNumber(levels, currentLevelIndex)}`
+            : clockLabel(state, t);
+    const nameSize = fit(name, 2.7, TEXT_WIDTH);
 
     return (
-        <section className="flex min-h-0 flex-col items-center border-x" style={{ ...COLUMN, ...FAINT_BORDER }}>
+        <Panel
+            colors={attention ?? panelOf(theme)}
+            className="flex min-h-0 flex-col justify-between"
+            style={{ padding: `${size(2.2)} ${size(PANEL_PADDING)}`, ...(attention && NO_TEXT_EFFECTS) }}
+        >
             <h1
-                className="line-clamp-2 w-full shrink-0 break-words text-center font-medium leading-tight tracking-tight"
-                style={{ fontSize: size(name.length > 30 ? 2.2 : 3.5) }}
+                className="line-clamp-2 shrink-0 break-words text-center leading-tight tracking-tight"
+                // On two lines when it would be too small on one.
+                style={{ fontSize: size(Math.max(nameSize, 2.1)) }}
             >
                 {name}
             </h1>
-            <div className="flex min-h-0 flex-1 flex-col items-center justify-center">
-                <Label fontSize={3}>
-                    {level?.isBreak
-                        ? t('projector.break')
-                        : `${t('projector.level')} ${levelNumber(state.levels, state.currentLevelIndex)}`}
-                </Label>
+            <div>
                 <div
-                    className={`font-medium leading-none tracking-tight tabular ${isLastMinute ? 'countdown-pulse' : ''} ${isLastMinute && isAccentReadable ? 'text-accent' : ''}`}
-                    style={{ fontSize: size(14), marginBottom: size(1.2) }}
+                    className="whitespace-nowrap text-center font-bold leading-tight text-[color:var(--proj-soft)]"
+                    style={{ fontSize: size(fit(label, 3.1, TEXT_WIDTH)) }}
                 >
-                    {formatClock(state.timeLeftInLevel)}
+                    {label}
                 </div>
-
-                {/* A break has no blinds. */}
-                {level && !level.isBreak && (
-                    <>
-                        <div className="flex" style={{ gap: size(3) }}>
-                            <Figure label={t('projector.smallBlind')} labelSize={2} valueSize={5}>
-                                {level.smallBlind}
-                            </Figure>
-                            <Figure label={t('projector.bigBlind')} labelSize={2} valueSize={5}>
-                                {level.bigBlind}
-                            </Figure>
-                        </div>
-                        <Ante label={t('projector.ante')} amount={level.ante} fontSize={2} />
-                    </>
-                )}
-
-                <div className="flex flex-col items-center" style={{ marginTop: size(1.2) }}>
-                    {!next && !level?.isBreak && <Label fontSize={2}>{t('projector.lastLevel')}</Label>}
-                    {next && (
-                        <>
-                            {state.nextLevel?.isBreak && <Label fontSize={1.5}>{t('projector.breakNext')}</Label>}
-                            <div className="flex" style={{ gap: size(3) }}>
-                                <Figure label={t('projector.nextSb')} labelSize={1.25} valueSize={3} isMuted>
-                                    {next.smallBlind}
-                                </Figure>
-                                <Figure label={t('projector.nextBb')} labelSize={1.25} valueSize={3} isMuted>
-                                    {next.bigBlind}
-                                </Figure>
-                            </div>
-                            <Ante label={t('projector.nextAnte')} amount={next.ante} fontSize={1.25} />
-                        </>
-                    )}
-                </div>
+                <Clock time={formatClock(timeLeftInLevel)} isPulsing={phase === 'lastMinute'} />
+                <Progress part={level?.duration ? 1 - timeLeftInLevel / level.duration : 0} />
             </div>
-        </section>
+            <BlindsRow state={state} />
+        </Panel>
     );
 };
 
-const Ante: React.FC<{ label: string; amount?: number; fontSize: number }> = ({ label, amount, fontSize }) =>
-    amount ? (
+const Clock: React.FC<{ time: string; isPulsing: boolean }> = ({ time, isPulsing }) => {
+    // Nothing on the screen matters more, so it may use a little of the padding.
+    const fontSize = fit(time, 22, TEXT_WIDTH + 1.6);
+    return (
         <div
-            className="text-[color:var(--proj-ink-muted)] tabular"
-            style={{ fontSize: size(fontSize), marginTop: size(0.4) }}
+            className={`flex justify-center leading-none tracking-tight ${isPulsing ? 'countdown-pulse' : ''}`}
+            // Where the screen is less high, the rest needs the room.
+            style={{ fontSize: `min(${size(fontSize)}, 31cqh)` }}
         >
-            {label}: {amount}
+            <Digits>{time}</Digits>
         </div>
-    ) : null;
+    );
+};
 
-const PrizesAndPlayers: React.FC<{ state: TournamentState }> = ({ state }) => {
+const Progress: React.FC<{ part: number }> = ({ part }) => (
+    <div
+        className="overflow-hidden rounded-full bg-[color:var(--proj-track)]"
+        style={{ height: size(1), marginTop: size(0.9) }}
+    >
+        <div
+            className="h-full rounded-full bg-[color:var(--proj-soft)]"
+            style={{ width: `${Math.min(1, Math.max(0, part)) * 100}%` }}
+        />
+    </div>
+);
+
+// The blinds now and next, or during a break those that follow it.
+const BlindsRow: React.FC<{ state: TournamentState }> = ({ state: { levels, currentLevelIndex, currentLevel } }) => {
+    const { t } = useSettings();
+    const { main, following } = blindsToShow(levels, currentLevelIndex);
+    const isBreak = !!currentLevel?.isBreak;
+    const isBreakNext = !isBreak && !!levels[currentLevelIndex + 1]?.isBreak;
+    return (
+        <div
+            // Long amounts need a line each.
+            className="flex flex-wrap items-end justify-between"
+            style={{ columnGap: size(2), rowGap: size(0.6) }}
+        >
+            {main && <Blinds label={t(isBreak ? 'clock.afterBreak' : 'clock.blinds')} level={main} fontSize={6} />}
+            {following && (
+                <Blinds
+                    label={t(isBreak ? 'clock.then' : isBreakNext ? 'clock.afterBreak' : 'clock.next')}
+                    level={following}
+                    fontSize={3.1}
+                />
+            )}
+            {main && !following && <Label fontSize={2}>{t('clock.lastLevel')}</Label>}
+        </div>
+    );
+};
+
+const Blinds: React.FC<{ label: string; level: Level; fontSize: number }> = ({ label, level, fontSize }) => {
+    const { t, formatNumber } = useSettings();
+    const blinds = `${formatNumber(level.smallBlind)} / ${formatNumber(level.bigBlind)}`;
+    return (
+        <Figure
+            label={level.ante ? t('projector.withAnte', { label, ante: formatNumber(level.ante) }) : label}
+            labelSize={2}
+            valueSize={fit(blinds, fontSize, TEXT_WIDTH)}
+        >
+            {blinds}
+        </Figure>
+    );
+};
+
+const PrizesAndPlayers: React.FC<DisplayProps> = ({ state, theme }) => {
     const { t, formatNumber } = useSettings();
     const { playersRemaining, totalEntries, startingChips = 0 } = state;
     const averageStack = playersRemaining > 0 ? Math.round((totalEntries * startingChips) / playersRemaining) : 0;
+    const average = averageStack > 0 ? formatNumber(averageStack) : '–';
     return (
-        <aside
-            className="grid min-h-0 text-center"
-            style={{ ...COLUMN, gridTemplateRows: 'minmax(0, 1fr) minmax(0, 1fr)' }}
-        >
-            <div
-                className="flex min-h-0 flex-col items-center justify-center overflow-hidden border-b"
-                style={FAINT_BORDER}
-            >
-                <Label fontSize={1.5}>{t('projector.prizeDistribution')}</Label>
-                <PrizeList prizes={state.prizes} currency={state.currency} />
-            </div>
-            <div className="flex flex-col items-center justify-around" style={{ paddingTop: size(1) }}>
-                <Figure label={t('projector.players')}>
-                    {playersRemaining} <span className="text-[color:var(--proj-ink-faint)]">/</span> {totalEntries}
-                </Figure>
-                <Figure label={t('projector.avgStack')}>{averageStack > 0 ? formatNumber(averageStack) : '–'}</Figure>
-            </div>
+        <aside className="flex min-h-0 flex-col justify-between">
+            <PrizeList prizes={state.prizes} currency={state.currency} colors={panelOf(theme)} />
+            <Figure label={t('projector.players')} valueSize={6.2}>
+                {playersRemaining}{' '}
+                <span className="font-medium tracking-tight" style={{ fontSize: size(2.5) }}>
+                    {t('projector.ofEntries', { n: totalEntries })}
+                </span>
+            </Figure>
+            <Figure label={t('projector.avgStack')} valueSize={fit(average, 4.8, SIDE_WIDTH)}>
+                {average}
+            </Figure>
         </aside>
     );
 };

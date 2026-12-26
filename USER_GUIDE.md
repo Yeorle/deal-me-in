@@ -97,7 +97,9 @@ Click **Projector** on the tournament card to open a full-screen window for the 
 - The wall clock, total elapsed time, and a **countdown to the next break**.
 - The big level countdown, current blinds/ante, and the **next** level's blinds. Before a break, it shows the blinds that follow it. During the last level it says so.
 - **Players remaining / total entries** and the **average stack**.
-- The **prize distribution** (the first 10 places).
+- The **prizes** (up to 12 places).
+
+The clock changes its color when players should look up: orange in the last minute of a level, yellow while the clock is paused, blue during a break. Otherwise it follows your own design.
 
 It updates live and needs no interaction. While no tournament is running, it shows your logo and the time.
 

@@ -1,5 +1,5 @@
 import React, { useId } from 'react';
-import type { ProjectorTheme } from '../../../shared/types';
+import type { ProjectorTheme, TournamentState } from '../../../shared/types';
 import { useAction } from '../../hooks/useAction';
 import { useSettings } from '../../i18n/useSettings';
 import Button from '../../ui/Button';
@@ -9,8 +9,10 @@ import ErrorBanner from '../../ui/ErrorBanner';
 import FilePicker from '../../ui/FilePicker';
 import Page from '../../ui/Page';
 import Toggle from '../../ui/Toggle';
+import { clockLabel } from '../../utils/clock';
 import { DEFAULT_LOGO, mediaUrl } from '../../utils/media';
-import { backgroundOf, inkOf, textEffectsOf } from './theme';
+import LiveDisplay from './LiveDisplay';
+import ProjectorScreen from './ProjectorScreen';
 
 const ProjectorDesigner: React.FC = () => {
     const { t, projector, updateProjectorTheme } = useSettings();
@@ -27,6 +29,10 @@ const ProjectorDesigner: React.FC = () => {
     return (
         <Page title={t('projectorDesigner.title')} width="narrow">
             <ErrorBanner message={error} onDismiss={clearError} />
+
+            <Card title={t('projectorDesigner.preview')} description={t('projectorDesigner.previewDesc')}>
+                <Preview theme={projector} />
+            </Card>
 
             <Card title={t('projectorDesigner.background')} description={t('projectorDesigner.backgroundDesc')}>
                 <Choice
@@ -141,10 +147,6 @@ const ProjectorDesigner: React.FC = () => {
                     />
                 )}
             </Card>
-
-            <Card title={t('projectorDesigner.preview')} description={t('projectorDesigner.previewDesc')}>
-                <Preview theme={projector} />
-            </Card>
         </Page>
     );
 };
@@ -164,7 +166,7 @@ const ColorInput: React.FC<ColorInputProps> = ({ label, value, onChange }) => (
             onChange={(e) => onChange(e.target.value)}
             className="h-9 w-14 cursor-pointer rounded border border-line-field bg-surface p-0.5"
         />
-        <span className="uppercase tabular">{value}</span>
+        <span className="tabular">{value}</span>
     </label>
 );
 
@@ -203,35 +205,50 @@ const EffectControls: React.FC<EffectControlsProps> = ({ color, onColor, sizeLab
     );
 };
 
+// What the projector shows, only smaller.
 const Preview: React.FC<{ theme: ProjectorTheme }> = ({ theme }) => {
     const { t } = useSettings();
-    const text = textEffectsOf(theme);
-    const muted = { ...text, color: inkOf(theme, 0.6) };
-
+    const state = { ...EXAMPLE, name: t('projectorDesigner.exampleName') };
     return (
-        <div
-            className="flex aspect-video w-full items-center justify-between rounded border border-line px-8"
-            style={{ background: backgroundOf(theme), color: theme.textColor }}
-        >
-            <img
-                src={theme.logoPath ? mediaUrl(theme.logoPath) : DEFAULT_LOGO}
-                alt=""
-                className="h-16 w-16 object-contain"
-            />
-            <div className="flex flex-col items-center">
-                <div className="mb-1 text-xs uppercase tracking-[0.25em]" style={muted}>
-                    {t('projector.level')} 4
-                </div>
-                <div className="text-5xl font-medium leading-none tabular" style={text}>
-                    12:34
-                </div>
-                <div className="mt-2 text-xs uppercase tracking-[0.25em]" style={muted}>
-                    {t('projector.smallBlind')} 100 / 200
-                </div>
-            </div>
-            <div className="h-16 w-16" />
+        <div className="grid gap-4 sm:grid-cols-2">
+            {[state, { ...state, timeLeftInLevel: 42 }].map((state) => (
+                <figure key={state.timeLeftInLevel}>
+                    <div aria-hidden className="aspect-video overflow-hidden rounded shadow-raised">
+                        <ProjectorScreen theme={theme}>
+                            <LiveDisplay state={state} theme={theme} />
+                        </ProjectorScreen>
+                    </div>
+                    <figcaption className="mt-2 text-xs text-ink-muted">{clockLabel(state, t)}</figcaption>
+                </figure>
+            ))}
         </div>
     );
+};
+
+const LEVELS = [50, 100, 200, 300].map((smallBlind) => ({
+    smallBlind,
+    bigBlind: smallBlind * 2,
+    ante: smallBlind / 4,
+    duration: 1200,
+}));
+
+const EXAMPLE: TournamentState = {
+    isActive: true,
+    isPaused: false,
+    currentLevelIndex: 2,
+    currentLevel: LEVELS[2],
+    levels: LEVELS,
+    timeLeftInLevel: 754,
+    timeUntilNextBreak: 1954,
+    elapsedTime: 2846,
+    playersRemaining: 14,
+    totalEntries: 18,
+    startingChips: 10000,
+    prizes: [180, 108, 72].map((amount, i) => ({ place: i + 1, amount })),
+    tables: [],
+    unassignedPlayers: [],
+    bustedPlayers: [],
+    saveFailed: false,
 };
 
 export default ProjectorDesigner;

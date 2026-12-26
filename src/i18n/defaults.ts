@@ -1,10 +1,12 @@
 import type { AppSettings, ProjectorTheme } from '../../shared/types';
+import { accentPalettes } from './accents';
 
 export const DEFAULT_PROJECTOR_THEME: ProjectorTheme = {
     backgroundType: 'color',
-    backgroundColor: '#f5f5f5', // matches bg-surface-sunken
+    // The clock of the slate theme. The logo of the app lies on the same colour.
+    backgroundColor: accentPalettes.slate.panel,
     backgroundImage: null,
-    textColor: '#1a1a1a', // matches text-ink
+    textColor: '#ffffff',
     logoPath: null,
     textShadow: false,
     textShadowColor: '#000000',
