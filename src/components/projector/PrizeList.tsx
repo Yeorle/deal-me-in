@@ -3,58 +3,76 @@ import type { Prize } from '../../../shared/types';
 import { useSettings } from '../../i18n/useSettings';
 import { placeLabel } from '../../utils/place';
 import { paidPlaces } from '../../utils/prizes';
-import { size } from './size';
+import { Label } from './Figure';
+import Panel from './Panel';
+import { SIDE_WIDTH, size, widthOf } from './size';
+import type { PanelColors } from './theme';
 
 // More rows than this would be too small to read across a room.
-const MAX_ROWS = 10;
+const MAX_ROWS = 12;
 
-// Widths in multiples of --u: how wide the list usually is, and how much the column has.
-const USUAL_WIDTH = 14;
-const MAX_WIDTH = 17;
+const PADDING = 1.6;
 
-const PrizeList: React.FC<{ prizes: Prize[]; currency?: string }> = ({ prizes, currency }) => {
+// In multiples of the font size.
+const ROW_HEIGHT = 1.4;
+const PLACE_SIZE = 0.8;
+
+// What the rest of the column needs, so the rows can share what is left of the height.
+const OTHER_HEIGHT = 32;
+
+const PrizeList: React.FC<{ prizes: Prize[]; currency?: string; colors: PanelColors }> = ({
+    prizes,
+    currency,
+    colors,
+}) => {
     const { t, tn, formatMoney } = useSettings();
     const paid = paidPlaces(prizes);
-    const hidden = Math.max(0, paid.length - MAX_ROWS);
-    const rows = paid.length - hidden + (hidden > 0 ? 1 : 0);
+    const hidden = paid.length > MAX_ROWS ? paid.length - (MAX_ROWS - 1) : 0;
+    const shown = paid.slice(0, paid.length - hidden).map(({ place, amount }) => ({
+        place: placeLabel(place, t),
+        amount: formatMoney(amount, currency),
+    }));
+    const rows = shown.length + (hidden > 0 ? 1 : 0);
 
-    const amounts = paid.map((prize) => formatMoney(prize.amount, currency));
-    // The place and the longest amount, in multiples of the font size: a character is at
-    // most 0.65 wide on average. Amounts like "6 250,50 CHF" need a smaller font.
-    const textWidth = 2.6 + 0.65 * Math.max(...amounts.map((amount) => amount.length));
-    const fontSize = Math.min(2.25, MAX_WIDTH / textWidth);
+    // All in the size that the longest amount needs, such as "6 250,50 CHF".
+    const widths = shown.map(({ place, amount }) => PLACE_SIZE * widthOf(place) + 0.4 + widthOf(amount));
+    const fontSize = Math.min(2.7, (SIDE_WIDTH - 2 * PADDING) / Math.max(...widths));
 
-    if (paid.length === 0) {
-        return (
-            <div className="text-[color:var(--proj-ink-faint)]" style={{ fontSize: size(2) }}>
-                –
-            </div>
-        );
-    }
     return (
-        <div
-            className="flex w-full flex-col items-stretch leading-tight"
-            style={{
-                maxWidth: size(Math.max(USUAL_WIDTH, fontSize * textWidth)),
-                // The rows share the height that is left under the heading.
-                fontSize: `min(${size(fontSize)}, ${(20 / rows).toFixed(2)}vh)`,
-                rowGap: '0.3em',
-            }}
-        >
-            {paid.slice(0, MAX_ROWS).map((prize, i) => (
-                <div key={prize.place} className="flex items-baseline justify-between gap-3 tabular">
-                    <span className="text-[0.8em] text-[color:var(--proj-ink-muted)]">
-                        {placeLabel(prize.place, t)}
-                    </span>
-                    <span className="whitespace-nowrap">{amounts[i]}</span>
-                </div>
-            ))}
-            {hidden > 0 && (
-                <div className="text-[0.8em] text-[color:var(--proj-ink-muted)]">
-                    {tn(hidden, 'projector.morePrize', 'projector.morePrizes')}
+        <Panel colors={colors} className="min-h-0" style={{ padding: size(PADDING) }}>
+            <Label>{t('projector.prizes')}</Label>
+            {rows === 0 ? (
+                <Label fontSize={2.7}>–</Label>
+            ) : (
+                <div
+                    className="tracking-tight"
+                    style={{
+                        fontSize: `min(${size(fontSize)}, (100cqh - ${size(OTHER_HEIGHT)}) / ${rows * ROW_HEIGHT})`,
+                        lineHeight: ROW_HEIGHT,
+                        marginTop: size(0.4),
+                    }}
+                >
+                    {shown.map(({ place, amount }) => (
+                        <div key={place} className="flex items-baseline justify-between whitespace-nowrap">
+                            <span
+                                className="font-medium text-[color:var(--proj-soft)]"
+                                style={{ fontSize: `${PLACE_SIZE}em` }}
+                            >
+                                {place}
+                            </span>
+                            <span>{amount}</span>
+                        </div>
+                    ))}
+                    {hidden > 0 && (
+                        <div className="font-medium text-[color:var(--proj-soft)]">
+                            <span style={{ fontSize: `${PLACE_SIZE}em` }}>
+                                {tn(hidden, 'projector.morePrize', 'projector.morePrizes')}
+                            </span>
+                        </div>
+                    )}
                 </div>
             )}
-        </div>
+        </Panel>
     );
 };
 

@@ -4,8 +4,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import Database from 'better-sqlite3';
-import type { CreateTournamentConfig, Language, Level } from '../../shared/types';
+import type { CreateTournamentConfig, Language, Level, ProjectorTheme } from '../../shared/types';
 import { accentPalettes } from '../../src/i18n/accents';
+import { DEFAULT_PROJECTOR_THEME } from '../../src/i18n/defaults';
 import { translate, type TranslationKey } from '../../src/i18n/translations';
 import { launchApp, quitApp, root } from '../launch';
 
@@ -445,11 +446,20 @@ async function otherPages({ page }: Session, shoot: Shoot, playerName: string, t
     await shoot(page, `${prefix}structures`);
 }
 
-const projectorWindow = () =>
-    withApp('en', async (session) => {
+// Designs an operator could choose. The image has light and dark parts.
+const IMAGE = path.join(root, 'public', 'default_avatar.jpg');
+const THEMES: Record<string, Partial<ProjectorTheme>> = {
+    light: { backgroundColor: '#ffffff', textColor: '#000000' },
+    colourful: { backgroundColor: '#1b2fb0', textColor: '#ffe600' },
+    grey: { backgroundColor: '#808080', textColor: '#ffffff' },
+    image: { backgroundType: 'image', textShadow: true, textOutline: true },
+};
+
+const projectorWindow = (language: Language) =>
+    withApp(language, async (session) => {
         const { page } = session;
         const projector = await openProjector(session);
-        const shoot = camera('projector-en', PROJECTORS);
+        const shoot = camera(`projector-${language}`, PROJECTORS);
 
         await shoot(projector, 'idle');
         await addPlayers(page, GUESTS);
@@ -461,9 +471,29 @@ const projectorWindow = () =>
         await switchTournament(page, await passTwoHours(session, structureId));
         await showClock(page, (name) => shoot(projector, name));
 
+        const image = await page.evaluate((file) => window.api.importProjectorImage(file), IMAGE);
+        for (const [name, theme] of Object.entries(THEMES)) {
+            await page.evaluate((theme) => window.api.setSetting('projectorTheme', JSON.stringify(theme)), {
+                ...DEFAULT_PROJECTOR_THEME,
+                ...theme,
+                backgroundImage: image,
+            });
+            // Paused, only the prizes are in the colours of the operator.
+            await shoot(projector, `theme-${name}-paused`);
+            await page.evaluate(() => window.api.startTimer());
+            await shoot(projector, `theme-${name}`);
+            await page.evaluate(() => window.api.pauseTimer());
+        }
+        await page.evaluate(() => window.api.setSetting('projectorTheme', '{}'));
+
         const prizes = toPrizes([400, 250, 160, 100, 75, 50, 40, 30, 20, 15]);
         await createTournament(page, { structureId, prizes });
         await shoot(projector, 'ten-prizes');
+        await createTournament(page, { structureId, prizes: [] });
+        await moveClock(page, LEVELS.length - 1, 1);
+        await page.evaluate(() => window.api.startTimer());
+        await projector.getByText('00:02').waitFor(); // the total time
+        await shoot(projector, 'after-last-level');
     });
 
 // Names, amounts and lists as long as they can get, in both windows.
@@ -477,7 +507,7 @@ const hardCases = () =>
             `${firstNames[i % 4]}-${i + 10} Featherstonehaugh-Cholmondeley Smythe`.slice(0, 40),
         );
         const name = 'International Championship of the Whole Neighbourhood, 2026.'; // 60 characters
-        const level = { smallBlind: 150000, bigBlind: 300000, ante: 300000, duration: 100 };
+        const level = { smallBlind: 150000, bigBlind: 300000, ante: 300000, duration: 200 };
         const prizes = toPrizes(Array.from({ length: 12 }, (_, i) => Math.round(1234567 / 1.6 ** i) + 0.55));
 
         await page.evaluate(() => window.api.setSetting('currency', 'CHF'));
@@ -496,7 +526,7 @@ const hardCases = () =>
         await switchTournament(page, await passTwoHours(session, structureId));
 
         const projector = await openProjector(session);
-        await moveClock(page, 9, 5900);
+        await moveClock(page, 9, 7500);
         await page.evaluate(() => window.api.startTimer());
         await shoot(page, 'hard-control-running');
         await shoot(page, 'hard-control-running-visible', 'visible');
@@ -510,5 +540,6 @@ const hardCases = () =>
 // Each has an app of its own, so they can run at once.
 test.concurrent('main window, English', () => mainWindow('en', [DEFAULT, MINIMUM], [EDITOR_DEFAULT, EDITOR_MINIMUM]));
 test.concurrent('main window, French', () => mainWindow('fr', [DEFAULT], [EDITOR_DEFAULT]));
-test.concurrent('projector', projectorWindow);
+test.concurrent('projector, English', () => projectorWindow('en'));
+test.concurrent('projector, French', () => projectorWindow('fr'));
 test.concurrent('hard cases', hardCases);

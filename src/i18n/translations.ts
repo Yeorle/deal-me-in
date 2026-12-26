@@ -126,25 +126,21 @@ const en = {
 
     // ProjectorView
     'projector.time': 'Time',
-    'projector.totalTime': 'Total Time',
-    'projector.nextBreak': 'Next Break',
-    'projector.onBreak': 'On Break',
+    'projector.totalTime': 'Total time',
+    'projector.nextBreak': 'Next break',
+    'projector.onBreak': 'On break',
     'projector.level': 'Level',
     'projector.break': 'Break',
     'projector.smallBlind': 'Small Blind',
     'projector.bigBlind': 'Big Blind',
-    'projector.ante': 'Ante',
-    'projector.nextSb': 'Next SB',
-    'projector.nextBb': 'Next BB',
-    'projector.nextAnte': 'Next Ante',
-    'projector.breakNext': 'Break next, then',
-    'projector.lastLevel': 'Last level',
+    'projector.withAnte': '{label}, ante {ante}',
     'projector.morePrizes': '+ {n} more',
     'projector.morePrize': '+ {n} more',
     'projector.keysHint': 'Esc: leave full screen, then drag to another screen · {key}: full screen',
-    'projector.prizeDistribution': 'Prize Distribution',
+    'projector.prizes': 'Prizes',
     'projector.players': 'Players',
-    'projector.avgStack': 'Avg Stack',
+    'projector.ofEntries': 'of {n}',
+    'projector.avgStack': 'Average stack',
 
     // PlayerManagement
     'players.title': 'Player Management',
@@ -294,7 +290,8 @@ const en = {
     'projectorDesigner.typeImage': 'Image',
     'projectorDesigner.backgroundColor': 'Background Color',
     'projectorDesigner.textColor': 'Text Color',
-    'projectorDesigner.textColorDesc': 'Color of all text shown on the projector.',
+    'projectorDesigner.textColorDesc':
+        'Color of the texts on the projector. A clock in its own color, as in the last minute, has its own text color.',
     'projectorDesigner.logo': 'Logo',
     'projectorDesigner.logoDesc': 'Shown in the top-left corner of the projector.',
     'projectorDesigner.resetLogo': 'Reset to default',
@@ -306,7 +303,8 @@ const en = {
     'projectorDesigner.strength': 'Strength',
     'projectorDesigner.width': 'Width',
     'projectorDesigner.preview': 'Preview',
-    'projectorDesigner.previewDesc': 'Approximation of the projector display.',
+    'projectorDesigner.previewDesc': 'The last minute, a paused clock and a break always have the same colors.',
+    'projectorDesigner.exampleName': 'Friday Night Poker',
 
     // Finalize standings dialog
     'finalize.title': 'Finalize Standings',
@@ -511,17 +509,13 @@ const fr: Record<TranslationKey, string> = {
     'projector.break': 'Pause',
     'projector.smallBlind': 'Petite blinde',
     'projector.bigBlind': 'Grosse blinde',
-    'projector.ante': 'Ante',
-    'projector.nextSb': 'PB suivante',
-    'projector.nextBb': 'GB suivante',
-    'projector.nextAnte': 'Ante suivante',
-    'projector.breakNext': 'Pause, puis',
-    'projector.lastLevel': 'Dernier niveau',
+    'projector.withAnte': '{label}, ante {ante}',
     'projector.morePrizes': '+ {n} autres',
     'projector.morePrize': '+ {n} autre',
     'projector.keysHint': 'Échap : quitter le plein écran, puis glisser vers un autre écran · {key} : plein écran',
-    'projector.prizeDistribution': 'Répartition des prix',
+    'projector.prizes': 'Prix',
     'projector.players': 'Joueurs',
+    'projector.ofEntries': 'sur {n}',
     'projector.avgStack': 'Stack moyen',
 
     // PlayerManagement
@@ -675,7 +669,8 @@ const fr: Record<TranslationKey, string> = {
     'projectorDesigner.typeImage': 'Image',
     'projectorDesigner.backgroundColor': "Couleur d'arrière-plan",
     'projectorDesigner.textColor': 'Couleur du texte',
-    'projectorDesigner.textColorDesc': 'Couleur de tout le texte affiché sur le projecteur.',
+    'projectorDesigner.textColorDesc':
+        'Couleur des textes du projecteur. Quand le chrono change de couleur, comme dans la dernière minute, ses textes changent aussi.',
     'projectorDesigner.logo': 'Logo',
     'projectorDesigner.logoDesc': 'Affiché dans le coin supérieur gauche du projecteur.',
     'projectorDesigner.resetLogo': 'Réinitialiser',
@@ -688,7 +683,9 @@ const fr: Record<TranslationKey, string> = {
     'projectorDesigner.strength': 'Intensité',
     'projectorDesigner.width': 'Épaisseur',
     'projectorDesigner.preview': 'Aperçu',
-    'projectorDesigner.previewDesc': "Approximation de l'affichage du projecteur.",
+    'projectorDesigner.previewDesc':
+        'La dernière minute, le chrono arrêté et les pauses ont toujours les mêmes couleurs.',
+    'projectorDesigner.exampleName': 'Poker du vendredi',
 
     // Finalize standings dialog
     'finalize.title': 'Finaliser le classement',
