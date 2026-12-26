@@ -3,7 +3,7 @@
 What changed for the people who use the app. For every change in the code, see the
 [commits](https://github.com/Yeorle/deal-me-in/commits/main).
 
-## 1.2.0 (unreleased)
+## 1.2.0 (2026-12-26)
 
 ### New
 

@@ -1,7 +1,7 @@
 {
   "name": "deal-me-in",
   "private": true,
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Run live poker tournaments: blind timer, seating, prizes, and a projector display.",
   "homepage": "https://github.com/Yeorle/deal-me-in",
   "repository": {
