@@ -66,7 +66,7 @@ const Results: React.FC<TournamentResultsData> = ({ tournament, results }) => {
                         <td className="text-ink-muted tabular">{placeLabel(r.place, t)}</td>
                         <td>
                             <div className="flex items-center gap-2.5">
-                                <Avatar photoPath={r.photo_path} />
+                                <Avatar name={r.is_deleted ? null : r.name} photoPath={r.photo_path} />
                                 {r.is_deleted || !r.name ? (
                                     <span className="italic text-ink-muted">{t('common.deletedPlayer')}</span>
                                 ) : (

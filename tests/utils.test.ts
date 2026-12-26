@@ -7,6 +7,7 @@ import { dictionaries, isOne, translate, type TranslationKey } from '../src/i18n
 import { CLOCK_COLORS, clockLabel, clockPhase } from '../src/utils/clock';
 import { contrastRatio } from '../src/utils/contrast';
 import { currencySymbol, formatMoney } from '../src/utils/format';
+import { initials } from '../src/utils/initials';
 import { levelNumber, nextBlinds } from '../src/utils/levels';
 
 describe('levels', () => {
@@ -48,6 +49,7 @@ describe('colours', () => {
             expectReadable(ink.muted, background);
         }
         for (const text of [danger.DEFAULT, success]) expectReadable(text, palette.ground);
+        expectReadable(ink.soft, palette[200]);
         for (const background of [palette.panel, palette.panelRaised]) {
             expectReadable('#ffffff', background);
             expectReadable(palette.panelSoft, background);
@@ -85,6 +87,16 @@ describe('the clock', () => {
         expect(clockPhase(state(over))).toBe(phase);
         expect(clockLabel(state(over), t)).toBe(label);
     });
+});
+
+describe('initials', () => {
+    it.each([
+        ['Marcus Oyelaran', 'MO'],
+        ['Phil', 'P'],
+        ['  jean  de la Tour ', 'JT'],
+        ['Élodie Ångström', 'ÉÅ'],
+        ['', ''],
+    ])('of "%s" are "%s"', (name, letters) => expect(initials(name)).toBe(letters));
 });
 
 describe('stored settings', () => {

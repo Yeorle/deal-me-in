@@ -1,7 +1,7 @@
 import React, { useId, useLayoutEffect, useRef } from 'react';
 import ErrorBanner from './ErrorBanner';
 
-const WIDTHS = { sm: 'max-w-sm', md: 'max-w-2xl', lg: 'max-w-3xl' };
+const WIDTHS = { sm: 'max-w-sm', md: 'max-w-2xl', lg: 'max-w-4xl' };
 
 interface ModalProps {
     title: string;
@@ -53,11 +53,11 @@ const Modal: React.FC<ModalProps> = ({ title, subtitle, onEscape, error = null, 
             {...{ closedby: onEscape ? 'closerequest' : 'none' }}
             onCancel={handleCancel}
             onClose={handleNativeClose}
-            className={`m-auto w-[calc(100%-2rem)] ${WIDTHS[size]} max-h-[90vh] rounded border border-line bg-surface p-0 text-left text-ink outline-none backdrop:bg-ink/30`}
+            className={`m-auto w-[calc(100%-2rem)] ${WIDTHS[size]} overflow-hidden rounded-xl bg-surface p-0 text-left text-ink shadow-panel outline-none backdrop:bg-ink/50`}
         >
             <div className="flex max-h-[90vh] flex-col">
                 <div className="px-6 pt-5 pb-4">
-                    <h2 id={titleId} className="text-base font-semibold">
+                    <h2 id={titleId} className="text-lg font-bold tracking-tight">
                         {title}
                     </h2>
                     {subtitle && <p className="mt-1 text-sm text-ink-muted">{subtitle}</p>}

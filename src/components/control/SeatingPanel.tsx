@@ -5,7 +5,6 @@ import { useSettings } from '../../i18n/useSettings';
 import Button from '../../ui/Button';
 import ConfirmationModal from '../../ui/ConfirmationModal';
 import ErrorBanner from '../../ui/ErrorBanner';
-import { inputClass } from '../../ui/inputClass';
 import SeatPicker from './SeatPicker';
 
 const GRID = 'grid grid-cols-1 gap-2 md:grid-cols-2 lg:grid-cols-3';
@@ -13,10 +12,9 @@ const GRID = 'grid grid-cols-1 gap-2 md:grid-cols-2 lg:grid-cols-3';
 // The dialog that is open, with the player it is about.
 type Dialog = { kind: 'bust' | 'unbust' | 'seat'; player: Player };
 
-const SeatingPanel: React.FC<{ state: TournamentState }> = ({ state }) => {
+const SeatingPanel: React.FC<{ state: TournamentState; search: string }> = ({ state, search }) => {
     const { t } = useSettings();
     const { error, run, clearError } = useAction();
-    const [search, setSearch] = useState('');
     const [dialog, setDialog] = useState<Dialog | null>(null);
     const [draggedId, setDraggedId] = useState<number | null>(null);
 
@@ -65,15 +63,6 @@ const SeatingPanel: React.FC<{ state: TournamentState }> = ({ state }) => {
     return (
         <div>
             {!dialog && <ErrorBanner message={error} onDismiss={clearError} />}
-            <input
-                type="search"
-                aria-label={t('manage.searchPlaceholder')}
-                placeholder={t('manage.searchPlaceholder')}
-                className={`${inputClass} mb-5`}
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-            />
-
             <div className="space-y-6">
                 {tables.map((table) => (
                     <TableCard

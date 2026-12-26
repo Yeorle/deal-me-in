@@ -61,7 +61,11 @@ const PlayerManagement: React.FC = () => {
                             <tr key={player.id} className="relative transition-colors hover:bg-surface-sunken">
                                 <td>
                                     <div className="flex items-center gap-3">
-                                        <Avatar photoPath={player.photo_path} className="h-9 w-9" />
+                                        <Avatar
+                                            name={player.name}
+                                            photoPath={player.photo_path}
+                                            className="h-9 w-9 text-xs"
+                                        />
                                         <RowLink to={`/players/${player.id}`}>{player.name}</RowLink>
                                     </div>
                                 </td>
