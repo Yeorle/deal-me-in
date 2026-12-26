@@ -67,7 +67,7 @@ shared/              Used by both processes (no Node, Electron or browser)
   ipc.ts             The contract between the processes
 public/              Static assets served at / (default avatar, icons)
 docs/                This documentation; archive/ is history
-tests/               Unit tests, and the smoke test that plays in the real app
+tests/               Unit tests, the smoke test that plays in the real app, pictures of its screens
 .claude/skills/      Repo-local checklists (add-ipc-channel, edit-tournament-state, …)
 ```
 
@@ -376,6 +376,7 @@ Backups from older versions of the app always import; a newer format version is 
 | `tests/forms.test.ts`, `tests/utils.test.ts` | the rules of the forms, amounts, translations, colours |
 | `tests/docs.test.ts` | links and file names in the documentation |
 | `tests/smoke/app.smoke.ts` | the real app through its real interface |
+| `tests/screens/app.screens.ts` | nothing: it saves pictures of every screen (`npm run screens`) |
 
 The unit tests run in plain Node with `vitest.config.ts`, which is separate from `vite.config.ts`
 so that the Electron plugins do not start. On GitHub, `.github/workflows/ci.yml` runs

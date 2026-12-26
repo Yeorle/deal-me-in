@@ -14,7 +14,7 @@ const unsafeRulesOff = Object.fromEntries(
 );
 
 export default defineConfig(
-    globalIgnores(['dist', 'dist-electron', 'release']),
+    globalIgnores(['dist', 'dist-electron', 'release', 'screens']),
     { linterOptions: { reportUnusedDisableDirectives: 'error' } },
     js.configs.recommended,
 
