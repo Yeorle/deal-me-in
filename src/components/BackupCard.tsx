@@ -57,7 +57,7 @@ const BackupCard: React.FC = () => {
             </div>
             <p
                 role="status"
-                className={`break-words text-xs ${status ? 'mt-4' : ''} ${status?.isError ? 'text-danger' : 'text-ink-soft'}`}
+                className={`break-words text-sm ${status ? 'mt-4' : ''} ${status?.isError ? 'font-medium text-danger' : 'text-ink-soft'}`}
             >
                 {status?.text}
             </p>

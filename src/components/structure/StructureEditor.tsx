@@ -8,6 +8,7 @@ import Field from '../../ui/Field';
 import { inputClass } from '../../ui/inputClass';
 import LoadError from '../../ui/LoadError';
 import NumberInput from '../../ui/NumberInput';
+import Page from '../../ui/Page';
 import LevelsEditor from './LevelsEditor';
 import { EMPTY_FORM, findProblem, isSameStructure, type StructureForm, toForm, toStructure } from './structureForm';
 
@@ -36,7 +37,7 @@ const StructureEditor: React.FC = () => {
     if (loaded.status === 'loading') return null;
     if (loaded.status === 'failed') {
         return (
-            <div className="p-8">
+            <div className="p-6">
                 <LoadError onRetry={loaded.reload} />
             </div>
         );
@@ -162,52 +163,58 @@ const Editor: React.FC<Loaded> = ({ id: initialId, initialForm, isMissing }) => 
     const title = t(id === null ? 'editor.newTitle' : 'editor.editTitle');
     return (
         <div className="flex h-full flex-col">
-            <div className="min-h-0 flex-1 overflow-y-auto p-8">
-                <h2 className="mb-6 text-xl font-semibold tracking-tight">{title}</h2>
-                <div className="mb-8 grid grid-cols-2 gap-4">
-                    <Field label={t('editor.structureName')} required>
-                        {(fieldId) => (
-                            <input
-                                id={fieldId}
-                                type="text"
-                                value={form.name}
-                                onChange={(e) => change({ name: e.target.value })}
-                                className={inputClass}
-                                placeholder={t('editor.structureNamePlaceholder')}
-                            />
-                        )}
-                    </Field>
-                    <Field label={t('editor.startingChips')}>
-                        {(fieldId) => (
-                            <NumberInput
-                                id={fieldId}
-                                min={1}
-                                value={form.startingChips}
-                                onChange={(startingChips) => change({ startingChips })}
-                            />
-                        )}
-                    </Field>
-                </div>
-                <LevelsEditor levels={form.levels} onChange={(levels) => change({ levels })} />
+            <div className="min-h-0 flex-1 overflow-y-auto">
+                <Page title={title} width="medium">
+                    <div className="mb-6 grid grid-cols-2 gap-4">
+                        <Field label={t('editor.structureName')} required>
+                            {(fieldId) => (
+                                <input
+                                    id={fieldId}
+                                    type="text"
+                                    value={form.name}
+                                    onChange={(e) => change({ name: e.target.value })}
+                                    className={inputClass}
+                                    placeholder={t('editor.structureNamePlaceholder')}
+                                />
+                            )}
+                        </Field>
+                        <Field label={t('editor.startingChips')}>
+                            {(fieldId) => (
+                                <NumberInput
+                                    id={fieldId}
+                                    min={1}
+                                    value={form.startingChips}
+                                    onChange={(startingChips) => change({ startingChips })}
+                                />
+                            )}
+                        </Field>
+                    </div>
+                    <LevelsEditor levels={form.levels} onChange={(levels) => change({ levels })} />
+                </Page>
             </div>
 
-            <div className="flex items-center justify-end gap-2 border-t border-line bg-surface px-6 py-3">
-                <span role="status" className={`mr-auto text-xs ${notice?.isError ? 'text-danger' : 'text-success'}`}>
+            <div className="flex items-center justify-between gap-4 border-t border-line bg-surface px-6 py-3">
+                <span
+                    role="status"
+                    className={`min-w-0 text-xs font-medium ${notice?.isError ? 'text-danger' : 'text-success'}`}
+                >
                     {notice?.text}
                 </span>
-                <Button onClick={() => requestLeave({ to: 'close' })}>{t('common.close')}</Button>
-                <Button onClick={save} disabled={isSaving}>
-                    {t('common.save')}
-                </Button>
-                <Button
-                    variant="primary"
-                    disabled={isSaving}
-                    onClick={async () => {
-                        if (await save()) leave({ to: 'close' });
-                    }}
-                >
-                    {t('editor.saveAndClose')}
-                </Button>
+                <div className="flex shrink-0 gap-2">
+                    <Button onClick={() => requestLeave({ to: 'close' })}>{t('common.close')}</Button>
+                    <Button onClick={save} disabled={isSaving}>
+                        {t('common.save')}
+                    </Button>
+                    <Button
+                        variant="primary"
+                        disabled={isSaving}
+                        onClick={async () => {
+                            if (await save()) leave({ to: 'close' });
+                        }}
+                    >
+                        {t('editor.saveAndClose')}
+                    </Button>
+                </div>
             </div>
 
             {pendingLeave && (

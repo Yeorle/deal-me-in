@@ -37,6 +37,26 @@ export function toForm(structure: Structure): StructureForm {
     };
 }
 
+type Blinds = Pick<EditorLevel, 'smallBlind' | 'bigBlind'>;
+
+// What the list shows of a structure. Null when the stored levels cannot be read.
+export function summarize(
+    structure: Structure,
+): { levels: number; minutes: number; first?: Blinds; last?: Blinds } | null {
+    try {
+        const all = toForm(structure).levels;
+        const levels = all.filter((level) => !level.isBreak);
+        return {
+            levels: levels.length,
+            minutes: all.reduce((sum, level) => sum + (level.duration ?? 0), 0),
+            first: levels[0],
+            last: levels.at(-1),
+        };
+    } catch {
+        return null;
+    }
+}
+
 export const toStructure = (form: StructureForm): NewStructure => ({
     name: form.name.trim(),
     starting_chips: form.startingChips ?? 0,

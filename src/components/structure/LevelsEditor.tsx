@@ -3,9 +3,13 @@ import { useSettings } from '../../i18n/useSettings';
 import Button from '../../ui/Button';
 import { cellInputClass } from '../../ui/inputClass';
 import NumberInput from '../../ui/NumberInput';
+import SectionTitle from '../../ui/SectionTitle';
 import Table from '../../ui/Table';
 import { levelNumber } from '../../utils/levels';
 import { addBreak, addLevel, type EditorLevel, isFieldValid, type LevelField, moveLevel } from './structureForm';
+
+// Without the little arrows: they take the place that large blinds need.
+const levelInputClass = `${cellInputClass} [&::-webkit-inner-spin-button]:appearance-none`;
 
 interface LevelsEditorProps {
     levels: EditorLevel[];
@@ -18,14 +22,14 @@ const LevelsEditor: React.FC<LevelsEditorProps> = ({ levels, onChange }) => {
 
     return (
         <section>
-            <h3 className="mb-3 text-micro font-medium uppercase text-ink-muted">{t('editor.structureLevels')}</h3>
+            <SectionTitle>{t('editor.structureLevels')}</SectionTitle>
             <Table
                 columns={[
-                    { label: t('editor.colNumber'), align: 'center', className: 'w-20' },
-                    { label: t('editor.colBlinds') },
-                    { label: t('editor.colAnte'), className: 'w-28' },
-                    { label: t('editor.colDuration'), className: 'w-32' },
-                    { label: t('common.actions'), align: 'right', className: 'w-48' },
+                    { label: t('editor.colNumber'), align: 'center', className: 'w-16 !px-2' },
+                    { label: t('editor.colBlinds'), className: '!px-2' },
+                    { label: t('editor.colAnte'), className: 'w-[120px] !px-2' },
+                    { label: t('editor.colDuration'), className: 'w-28 !px-2' },
+                    { label: t('common.actions'), align: 'right', className: 'w-44' },
                 ]}
                 empty={t('editor.startByAdding')}
             >
@@ -91,7 +95,7 @@ const LevelRow: React.FC<LevelRowProps> = ({
             aria-label={`${name}: ${label}`}
             aria-invalid={!isFieldValid(level, field)}
             min={0}
-            className={cellInputClass}
+            className={levelInputClass}
             value={level[field]}
             onChange={(value) => onChange({ [field]: value })}
         />
@@ -104,7 +108,7 @@ const LevelRow: React.FC<LevelRowProps> = ({
                 e.preventDefault();
                 onDrop();
             }}
-            className={`${level.isBreak ? 'bg-surface-raised' : ''} ${isDragged ? 'opacity-50' : ''}`}
+            className={`[&>td]:!px-2 [&>td]:!py-2 ${level.isBreak ? 'bg-surface-sunken' : ''} ${isDragged ? 'opacity-50' : ''}`}
         >
             <td className="text-center text-ink-muted tabular">
                 {/* Only the handle can be dragged, or text in the fields could not be selected. */}
@@ -124,18 +128,22 @@ const LevelRow: React.FC<LevelRowProps> = ({
                     <span className="w-5">{level.isBreak ? '' : number}</span>
                 </span>
             </td>
-            <td>
-                {level.isBreak ? (
-                    <div className="py-1.5 text-center text-xs uppercase tracking-wider text-ink-muted">{name}</div>
-                ) : (
-                    <div className="flex items-center gap-2">
-                        {input('smallBlind', t('projector.smallBlind'))}
-                        <span className="text-ink-muted">/</span>
-                        {input('bigBlind', t('projector.bigBlind'))}
-                    </div>
-                )}
-            </td>
-            <td>{!level.isBreak && input('ante', t('editor.colAnte'))}</td>
+            {level.isBreak ? (
+                <td colSpan={2} className="font-semibold">
+                    {name}
+                </td>
+            ) : (
+                <>
+                    <td>
+                        <div className="flex items-center gap-1.5">
+                            {input('smallBlind', t('projector.smallBlind'))}
+                            <span className="text-ink-muted">/</span>
+                            {input('bigBlind', t('projector.bigBlind'))}
+                        </div>
+                    </td>
+                    <td>{input('ante', t('editor.colAnte'))}</td>
+                </>
+            )}
             <td>
                 <div className="flex items-center gap-2">
                     {input('duration', t('editor.colDuration'))}

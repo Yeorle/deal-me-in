@@ -12,15 +12,14 @@ function reload() {
 const CrashedScreen: React.FC = () => {
     const { t } = useSettings();
     return (
-        <div
-            role="alert"
-            className="h-screen flex flex-col items-center justify-center gap-4 bg-surface p-8 text-center text-ink"
-        >
-            <h1 className="text-lg font-semibold">{t('crash.title')}</h1>
-            <p className="max-w-md text-sm text-ink-soft">{t('crash.message')}</p>
-            <Button variant="primary" onClick={reload}>
-                {t('crash.reload')}
-            </Button>
+        <div className="flex h-screen items-center justify-center bg-surface-sunken p-6 font-sans text-ink">
+            <div role="alert" className="max-w-md rounded-lg bg-surface p-8 text-center shadow-card">
+                <h1 className="text-xl font-bold tracking-tight">{t('crash.title')}</h1>
+                <p className="mb-6 mt-2 text-sm text-ink-soft">{t('crash.message')}</p>
+                <Button variant="primary" onClick={reload}>
+                    {t('crash.reload')}
+                </Button>
+            </div>
         </div>
     );
 };

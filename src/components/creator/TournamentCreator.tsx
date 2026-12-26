@@ -11,9 +11,11 @@ import LoadError from '../../ui/LoadError';
 import Modal from '../../ui/Modal';
 import MoneyInput from '../../ui/MoneyInput';
 import NumberInput from '../../ui/NumberInput';
+import SectionTitle from '../../ui/SectionTitle';
 import Toggle from '../../ui/Toggle';
 import PlayerPicker from './PlayerPicker';
 import PrizeFields from './PrizeFields';
+import Totals from './Totals';
 import {
     amountOf,
     countSeats,
@@ -79,7 +81,6 @@ const CreatorForm: React.FC<CreatorFormProps> = ({ structures, players, currentN
     );
     const { error, run } = useAction('creator.createFailed');
     const [isSaving, setIsSaving] = useState(false);
-
     const [isChanged, setIsChanged] = useState(false);
 
     const change = (patch: Partial<TournamentForm>) => {
@@ -101,7 +102,7 @@ const CreatorForm: React.FC<CreatorFormProps> = ({ structures, players, currentN
         <Modal
             title={t('creator.title')}
             subtitle={currentName && t('creator.currentWaits', { name: currentName })}
-            size="md"
+            size="lg"
             onEscape={isSaving || isChanged ? undefined : onClose}
             error={error}
             footer={
@@ -119,106 +120,141 @@ const CreatorForm: React.FC<CreatorFormProps> = ({ structures, players, currentN
                 </>
             }
         >
-            <div className="space-y-6">
-                <Field label={t('creator.tournamentName')} required>
-                    {(id) => (
-                        <input
-                            id={id}
-                            data-autofocus
-                            type="text"
-                            className={inputClass}
-                            placeholder={t('creator.tournamentNamePlaceholder')}
-                            value={form.name}
-                            onChange={(e) => change({ name: e.target.value })}
-                        />
-                    )}
-                </Field>
-
-                <Field label={t('creator.structure')}>
-                    {(id) => (
-                        <select
-                            id={id}
-                            className={inputClass}
-                            value={form.structureId ?? ''}
-                            onChange={(e) => change({ structureId: Number(e.target.value) })}
-                        >
-                            {structures.map((s) => (
-                                <option key={s.id} value={s.id}>
-                                    {s.name}
-                                </option>
-                            ))}
-                        </select>
-                    )}
-                </Field>
-
-                <div className="grid grid-cols-2 gap-4">
-                    <Field label={t('creator.numTables')}>
+            <div className="space-y-8">
+                <div className="grid grid-cols-2 gap-6">
+                    <Field label={t('creator.tournamentName')} required>
                         {(id) => (
-                            <NumberInput
+                            <input
                                 id={id}
-                                min={1}
-                                aria-invalid={!isTableCountValid(form)}
-                                value={countTables(form)}
-                                onChange={(tableCount) => change({ tableCount })}
+                                data-autofocus
+                                type="text"
+                                className={inputClass}
+                                placeholder={t('creator.tournamentNamePlaceholder')}
+                                value={form.name}
+                                onChange={(e) => change({ name: e.target.value })}
                             />
                         )}
                     </Field>
-                    <Field label={t('creator.maxPlayersPerTable')}>
+                    <Field label={t('creator.structure')}>
                         {(id) => (
-                            <NumberInput
+                            <select
                                 id={id}
-                                min={2}
-                                max={10}
-                                aria-invalid={!isTableSizeValid(form)}
-                                value={form.playersPerTable}
-                                onChange={(playersPerTable) => change({ playersPerTable })}
-                            />
+                                className={inputClass}
+                                value={form.structureId ?? ''}
+                                onChange={(e) => change({ structureId: Number(e.target.value) })}
+                            >
+                                {structures.map((s) => (
+                                    <option key={s.id} value={s.id}>
+                                        {s.name}
+                                    </option>
+                                ))}
+                            </select>
                         )}
                     </Field>
                 </div>
 
-                <dl className="grid grid-cols-[1fr_auto] gap-1 rounded border border-line bg-surface-raised p-4 text-sm">
-                    <dt className="text-ink-muted">{t('creator.totalCapacity')}</dt>
-                    <dd className="text-right font-medium tabular">{tn(seats, 'creator.seat', 'creator.seats')}</dd>
-                    <dt className="text-ink-muted">{t('creator.selectedPlayers')}</dt>
-                    <dd className={`text-right font-medium tabular ${selected > seats ? 'text-danger' : ''}`}>
-                        {tn(selected, 'creator.player', 'creator.players')}
-                    </dd>
-                </dl>
-
-                <div className="divide-y divide-line rounded border border-line bg-surface-raised">
-                    {OPTIONS.map(({ key, label, description }) => (
-                        <div key={key} className="flex items-center justify-between gap-4 p-4">
-                            <div>
-                                <div className="text-sm font-medium">{t(label)}</div>
-                                <div className="mt-0.5 text-xs text-ink-muted">{t(description)}</div>
-                            </div>
-                            <Toggle
-                                label={t(label)}
-                                checked={form[key]}
-                                onChange={(value) => change({ [key]: value })}
-                            />
-                        </div>
-                    ))}
-                </div>
-
-                <Field
-                    label={t('creator.entryFee')}
-                    aside={
-                        <span className="text-xs text-ink-muted tabular">
-                            {t('creator.buyInsTotal')}: {formatMoney(selected * amountOf(form.entryFee))}
-                        </span>
-                    }
-                >
-                    {(id) => <MoneyInput id={id} value={form.entryFee} onChange={(entryFee) => change({ entryFee })} />}
-                </Field>
-
-                <PrizeFields prizes={form.prizes} onChange={(prizes) => change({ prizes })} />
                 <PlayerPicker
                     players={players}
                     selectedIds={form.playerIds}
                     onChange={(playerIds) => change({ playerIds })}
                 />
+
+                <section>
+                    <SectionTitle>{t('creator.tables')}</SectionTitle>
+                    <div className="grid grid-cols-2 gap-6">
+                        <div>
+                            <div className="grid grid-cols-2 gap-4">
+                                <Field label={t('creator.numTables')}>
+                                    {(id) => (
+                                        <NumberInput
+                                            id={id}
+                                            min={1}
+                                            aria-invalid={!isTableCountValid(form)}
+                                            value={countTables(form)}
+                                            onChange={(tableCount) => change({ tableCount })}
+                                        />
+                                    )}
+                                </Field>
+                                <Field label={t('creator.maxPlayersPerTable')}>
+                                    {(id) => (
+                                        <NumberInput
+                                            id={id}
+                                            min={2}
+                                            max={10}
+                                            aria-invalid={!isTableSizeValid(form)}
+                                            value={form.playersPerTable}
+                                            onChange={(playersPerTable) => change({ playersPerTable })}
+                                        />
+                                    )}
+                                </Field>
+                            </div>
+                            <Totals
+                                rows={[
+                                    {
+                                        label: t('creator.totalCapacity'),
+                                        value: tn(seats, 'creator.seat', 'creator.seats'),
+                                    },
+                                    {
+                                        label: t('creator.selectedPlayers'),
+                                        value: tn(selected, 'creator.player', 'creator.players'),
+                                        isTooHigh: selected > seats,
+                                    },
+                                ]}
+                            />
+                        </div>
+                        <div className="divide-y divide-line">
+                            {OPTIONS.map(({ key, label, description }) => (
+                                <div
+                                    key={key}
+                                    className="flex items-center justify-between gap-4 py-3 first:pt-0 last:pb-0"
+                                >
+                                    <div>
+                                        <div className="text-sm font-semibold">{t(label)}</div>
+                                        <div className="mt-0.5 text-xs text-ink-muted">{t(description)}</div>
+                                    </div>
+                                    <Toggle
+                                        label={t(label)}
+                                        checked={form[key]}
+                                        onChange={(value) => change({ [key]: value })}
+                                    />
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                </section>
+
+                <section>
+                    <SectionTitle>{t('creator.money')}</SectionTitle>
+                    <div className="grid grid-cols-2 items-start gap-6">
+                        {/* Stays in view beside a long list of prizes. */}
+                        <div className="sticky top-0">
+                            <Field label={t('creator.entryFee')}>
+                                {(id) => (
+                                    <MoneyInput
+                                        id={id}
+                                        value={form.entryFee}
+                                        onChange={(entryFee) => change({ entryFee })}
+                                    />
+                                )}
+                            </Field>
+                            <Totals
+                                rows={[
+                                    {
+                                        label: t('creator.buyInsTotal'),
+                                        value: formatMoney(selected * amountOf(form.entryFee)),
+                                    },
+                                    {
+                                        label: t('creator.prizesTotal'),
+                                        value: formatMoney(
+                                            form.prizes.reduce((sum, prize) => sum + amountOf(prize.amount), 0),
+                                        ),
+                                    },
+                                ]}
+                            />
+                        </div>
+                        <PrizeFields prizes={form.prizes} onChange={(prizes) => change({ prizes })} />
+                    </div>
+                </section>
             </div>
         </Modal>
     );

@@ -15,6 +15,7 @@ import {
     findProblem as findStructureProblem,
     isSameStructure,
     moveLevel,
+    summarize,
     toForm,
     toStructure,
     type EditorLevel,
@@ -160,5 +161,18 @@ describe('the form for a structure', () => {
         expect(findStructureProblem({ ...withLevels(levels), startingChips: 10.5 })).toEqual({
             key: 'editor.validationStartingChips',
         });
+    });
+
+    it('is summed up for the list, breaks included in the duration only', () => {
+        const withData = (data: string) => summarize({ id: 1, name: 'A', starting_chips: 100, data });
+        const { data } = toStructure(withLevels(addLevel(addBreak(addLevel([])))));
+        expect(withData(data)).toMatchObject({
+            levels: 2,
+            minutes: 45,
+            first: { smallBlind: 25, bigBlind: 50 },
+            last: { smallBlind: 50, bigBlind: 100 },
+        });
+        expect(withData('[]')).toMatchObject({ levels: 0, minutes: 0, first: undefined });
+        expect(withData('{oops')).toBeNull();
     });
 });
