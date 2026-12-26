@@ -23,6 +23,7 @@ vi.mock('../electron/db', () => ({
 import { TournamentManager, shuffle } from '../electron/tournament';
 import type { TournamentRow } from '../electron/db';
 import type { Level, Player, Prize } from '../shared/types';
+import { bustedPlaces } from '../src/utils/place';
 import {
     archiveTournament,
     createTournament,
@@ -418,6 +419,49 @@ describe('standings and prizes', () => {
         { place: 1, amount: 500 },
         { place: 3, amount: 200 },
     ];
+
+    it('shows the busted players in the places of the standings', () => {
+        const manager = setup({ players: 12, playersPerTable: 6, autoMerge: false, autoBalance: false });
+        const expectPlaces = (expected: [playerId: number, place: number][]) => {
+            const shown = bustedPlaces(manager.getState()).map(({ player, place }) => [player.id, place]);
+            const ranked = manager.getStandings().filter((row) => !row.isSurvivor);
+            expect(shown).toEqual(ranked.map((row) => [row.playerId, row.place]));
+            expect(shown).toEqual(expected);
+        };
+        expectPlaces([]);
+
+        for (const id of [4, 9, 2]) manager.bustPlayer(id);
+        const threeOut: [number, number][] = [
+            [2, 10],
+            [9, 11],
+            [4, 12],
+        ];
+        expectPlaces(threeOut);
+
+        // Back in the tournament but without a seat: already counts as playing.
+        manager.unbustPlayer(9);
+        expectPlaces([
+            [2, 11],
+            [4, 12],
+        ]);
+        // A mistake, corrected: the old place again.
+        manager.bustPlayer(9);
+        expectPlaces(threeOut);
+
+        // Seated again before going out: a new place.
+        manager.unbustPlayer(4);
+        manager.randomizeSeating();
+        manager.bustPlayer(4);
+        expectPlaces([
+            [4, 10],
+            [2, 11],
+            [9, 12],
+        ]);
+
+        // Down to nobody.
+        for (const id of [1, 3, 5, 6, 7, 8, 10, 11, 12]) manager.bustPlayer(id);
+        expectPlaces([12, 11, 10, 8, 7, 6, 5, 3, 1, 4, 2, 9].map((id, i) => [id, i + 1]));
+    });
 
     it('orders busted players by reverse elimination and maps prizes by place (gaps preserved)', () => {
         const manager = setup({ players: 4, playersPerTable: 9, prizes });

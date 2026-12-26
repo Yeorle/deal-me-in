@@ -7,6 +7,7 @@ import Button from '../../ui/Button';
 import ConfirmationModal from '../../ui/ConfirmationModal';
 import Earnings from '../../ui/Earnings';
 import Modal from '../../ui/Modal';
+import SectionTitle from '../../ui/SectionTitle';
 import Table from '../../ui/Table';
 import { formatDuration } from '../../utils/format';
 import { placeLabel } from '../../utils/place';
@@ -185,15 +186,16 @@ const StandingsTable: React.FC<StandingsTableProps> = ({
 
     return (
         <section>
-            <h3 className="mb-2 text-micro uppercase text-ink-muted">{title}</h3>
+            <SectionTitle className="mb-1">{title}</SectionTitle>
             <p className="mb-3 text-xs text-ink-muted">{hint}</p>
             <Table
+                isFlat
                 columns={[
                     { label: t('finalize.colPlace'), className: 'w-16' },
-                    { label: t('finalize.colPlayer') },
-                    { label: t('finalize.colPlaytime') },
-                    { label: t('finalize.colPrize'), align: 'right' },
-                    { label: t('finalize.colEarnings'), align: 'right' },
+                    { label: t('finalize.colPlayer'), className: 'min-w-40' },
+                    { label: t('finalize.colPlaytime'), className: 'min-w-28 whitespace-nowrap' },
+                    { label: t('finalize.colPrize'), align: 'right', className: 'min-w-24' },
+                    { label: t('finalize.colEarnings'), align: 'right', className: 'min-w-28 whitespace-nowrap' },
                     { label: t('finalize.colOrder'), align: 'right', className: 'w-24' },
                 ]}
             >
@@ -203,18 +205,26 @@ const StandingsTable: React.FC<StandingsTableProps> = ({
                     return (
                         <tr key={row.playerId}>
                             <td className="text-ink-muted tabular">{placeLabel(place, t)}</td>
-                            <td>
-                                <div className="flex items-center gap-2.5 font-medium">
-                                    <Avatar name={row.name} photoPath={row.photoPath} className="h-7 w-7 text-micro" />
-                                    {row.name}
+                            {/* Takes the width the other columns leave: a long name must never push
+                                the order buttons out of sight. */}
+                            <td className="w-full max-w-0">
+                                <div className="flex items-center gap-2.5">
+                                    <Avatar name={row.name} photoPath={row.photoPath} className="h-7 w-7 text-[11px]" />
+                                    <span className="truncate font-semibold" title={row.name}>
+                                        {row.name}
+                                    </span>
                                 </div>
                             </td>
-                            <td className="text-ink-soft tabular">{formatDuration(row.playtimeSec)}</td>
-                            <td className="text-right text-ink-soft tabular">{formatMoney(prize, state.currency)}</td>
+                            <td className="whitespace-nowrap text-ink-soft tabular">
+                                {formatDuration(row.playtimeSec)}
+                            </td>
+                            <td className="whitespace-nowrap text-right text-ink-soft tabular">
+                                {formatMoney(prize, state.currency)}
+                            </td>
                             <td className="text-right">
                                 <Earnings amount={prize - (state.entryFee ?? 0)} currency={state.currency} />
                             </td>
-                            <td className="whitespace-nowrap text-right">
+                            <td className="whitespace-nowrap !py-1.5 text-right">
                                 <Button
                                     size="sm"
                                     variant="quiet"

@@ -3,6 +3,7 @@ import type { Table } from '../../../shared/types';
 import { useSettings } from '../../i18n/useSettings';
 import Button from '../../ui/Button';
 import Modal from '../../ui/Modal';
+import SectionTitle from '../../ui/SectionTitle';
 
 interface SeatPickerProps {
     playerName: string;
@@ -23,19 +24,20 @@ const SeatPicker: React.FC<SeatPickerProps> = ({ playerName, tables, error, onCl
             error={error}
             footer={<Button onClick={onClose}>{t('common.cancel')}</Button>}
         >
-            <div className="space-y-4">
+            <div className="space-y-5">
                 {tables.map((table) => {
                     const free = table.seats.filter((seat) => !seat.player);
                     if (free.length === 0) return null;
                     return (
                         <section key={table.tableNumber}>
-                            <h3 className="mb-2 text-micro uppercase text-ink-muted">
+                            <SectionTitle>
                                 {t('manage.table')} {table.tableNumber}
-                            </h3>
+                            </SectionTitle>
                             <div className="flex flex-wrap gap-2">
                                 {free.map(({ seatNumber }) => (
                                     <Button
                                         key={seatNumber}
+                                        className="min-w-12"
                                         aria-label={t('seatMoves.tableSeat', {
                                             table: table.tableNumber,
                                             seat: seatNumber,

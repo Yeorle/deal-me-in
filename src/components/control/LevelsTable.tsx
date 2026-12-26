@@ -5,25 +5,33 @@ import Table from '../../ui/Table';
 import { levelNumber } from '../../utils/levels';
 
 const LevelsTable: React.FC<{ levels: Level[]; currentIndex: number }> = ({ levels, currentIndex }) => {
-    const { t } = useSettings();
+    const { t, formatNumber } = useSettings();
     return (
         <Table
             columns={[
-                { label: t('editor.colNumber'), align: 'center', className: 'w-12' },
+                { label: t('projector.level'), className: 'w-28' },
                 { label: t('editor.colBlinds') },
-                { label: t('editor.colAnte'), className: 'w-24' },
-                { label: t('editor.colDuration'), className: 'w-28' },
+                { label: t('editor.colAnte'), className: 'w-1/4' },
+                { label: t('editor.colDuration'), align: 'right', className: 'w-28' },
             ]}
         >
             {levels.map((level, i) => {
                 const isCurrent = i === currentIndex;
-                const color = isCurrent ? 'bg-accent text-white' : level.isBreak ? 'bg-surface-raised' : '';
+                const color = isCurrent
+                    ? 'bg-panel font-semibold text-white'
+                    : level.isBreak
+                      ? 'bg-surface-sunken'
+                      : '';
                 return (
                     <tr key={i} aria-current={isCurrent || undefined} className={`tabular ${color}`}>
-                        <td className="text-center">{level.isBreak ? '' : levelNumber(levels, i)}</td>
-                        <td>{level.isBreak ? t('editor.breakTime') : `${level.smallBlind} / ${level.bigBlind}`}</td>
-                        <td>{level.isBreak ? '–' : (level.ante ?? 0)}</td>
+                        <td>{level.isBreak ? '' : levelNumber(levels, i)}</td>
                         <td>
+                            {level.isBreak
+                                ? t('editor.breakTime')
+                                : `${formatNumber(level.smallBlind)} / ${formatNumber(level.bigBlind)}`}
+                        </td>
+                        <td>{level.isBreak ? '–' : formatNumber(level.ante ?? 0)}</td>
+                        <td className="text-right">
                             {Math.round(level.duration / 60)} {t('editor.minutesShort')}
                         </td>
                     </tr>

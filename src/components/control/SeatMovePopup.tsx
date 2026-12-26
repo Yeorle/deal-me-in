@@ -52,6 +52,7 @@ const SeatMovePopup: React.FC = () => {
             }
         >
             <Table
+                isFlat
                 columns={[
                     { label: t('seatMoves.player') },
                     { label: t('seatMoves.from') },
@@ -60,9 +61,14 @@ const SeatMovePopup: React.FC = () => {
             >
                 {moves.map((move, i) => (
                     <tr key={i}>
-                        <td className="font-medium">{move.playerName}</td>
-                        <td className="text-ink-soft">{describe(move.from)}</td>
-                        <td className="font-medium">{describe(move.to)}</td>
+                        {/* Read aloud, so the names are never cut off. */}
+                        <td className="break-words text-base font-semibold">{move.playerName}</td>
+                        <td className="whitespace-nowrap text-ink-muted">{describe(move.from)}</td>
+                        <td className="whitespace-nowrap">
+                            <span className="inline-block rounded bg-accent-100 px-3 py-1 text-base font-bold text-accent-700 tabular">
+                                {describe(move.to)}
+                            </span>
+                        </td>
                     </tr>
                 ))}
             </Table>
