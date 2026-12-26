@@ -21,7 +21,7 @@ function Choice<T extends string>({ label, options, value, onChange }: ChoicePro
                         type="button"
                         aria-pressed={isSelected}
                         onClick={() => onChange(option.value)}
-                        className={`flex min-h-10 items-center gap-2.5 rounded px-4 text-sm font-semibold transition-colors ${
+                        className={`flex min-h-10 items-center gap-2 rounded px-3.5 text-sm font-semibold transition-colors ${
                             isSelected ? 'bg-surface text-ink shadow-raised' : 'text-ink-muted hover:text-ink'
                         }`}
                     >

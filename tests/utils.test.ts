@@ -49,6 +49,7 @@ describe('colours', () => {
             expectReadable(ink.muted, background);
         }
         for (const text of [danger.DEFAULT, success]) expectReadable(text, palette.ground);
+        expectReadable(ink.soft, palette[200]);
         for (const background of [palette.panel, palette.panelRaised]) {
             expectReadable('#ffffff', background);
             expectReadable(palette.panelSoft, background);

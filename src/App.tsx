@@ -43,7 +43,7 @@ const AppContent: React.FC = () => {
     return (
         <div className="flex h-screen bg-surface-sunken text-ink font-sans">
             {!isStructureEditor && !isProjector && (
-                <nav className="flex w-52 shrink-0 flex-col overflow-y-auto py-6 pl-4 pr-1">
+                <nav className="flex w-[13.5rem] shrink-0 flex-col overflow-y-auto py-6 pl-4 pr-1">
                     <div className="mb-6 flex items-center gap-2.5 pl-2">
                         <img src={DEFAULT_LOGO} alt="" className="h-10 w-10" />
                         <h1 className="text-lg font-bold tracking-tight">{t('nav.appName')}</h1>
@@ -56,7 +56,7 @@ const AppContent: React.FC = () => {
                                 to={to}
                                 end={to === '/'}
                                 className={({ isActive }) =>
-                                    `flex min-h-11 items-center gap-3 rounded px-3.5 text-sm transition-colors ${isActive ? 'bg-surface font-semibold shadow-raised' : 'font-medium text-ink-muted hover:bg-ink/5 hover:text-ink'}`
+                                    `flex min-h-11 items-center gap-2.5 rounded px-3 text-sm transition-colors ${isActive ? 'bg-surface font-semibold shadow-raised' : 'font-medium text-ink-muted hover:bg-ink/5 hover:text-ink'}`
                                 }
                             >
                                 <NavIcon name={icon} />
@@ -65,7 +65,7 @@ const AppContent: React.FC = () => {
                         ))}
                     </div>
 
-                    <div className="mt-auto pl-3.5 pt-4 text-xs text-ink-muted">v{__APP_VERSION__}</div>
+                    <div className="mt-auto pl-3 pt-4 text-xs text-ink-muted">v{__APP_VERSION__}</div>
                 </nav>
             )}
 
