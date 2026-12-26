@@ -1,7 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import { chooseProjectorDisplay } from '../electron/display';
+import tailwind from '../tailwind.config';
 import { accentPalettes } from '../src/i18n/accents';
-import { dictionaries, isOne, translate } from '../src/i18n/translations';
+import { parseSettings } from '../src/i18n/parseSettings';
+import { dictionaries, isOne, translate, type TranslationKey } from '../src/i18n/translations';
+import { CLOCK_COLORS, clockLabel, clockPhase } from '../src/utils/clock';
 import { contrastRatio } from '../src/utils/contrast';
 import { currencySymbol, formatMoney } from '../src/utils/format';
 import { levelNumber, nextBlinds } from '../src/utils/levels';
@@ -30,12 +33,69 @@ describe('contrastRatio', () => {
     });
 });
 
-describe('accent colours', () => {
-    // 4.5 is what WCAG AA asks for normal text.
+// 4.5 is what WCAG AA asks for normal text.
+const expectReadable = (text: string, background: string) =>
+    expect(contrastRatio(text, background), `${text} on ${background}`).toBeGreaterThanOrEqual(4.5);
+
+describe('colours', () => {
+    const { ink, danger, success } = tailwind.theme.extend.colors;
+
     it.each(Object.entries(accentPalettes))('%s can be read', (_name, palette) => {
-        expect(contrastRatio('#ffffff', palette[500])).toBeGreaterThanOrEqual(4.5); // buttons
-        expect(contrastRatio('#ffffff', palette[600])).toBeGreaterThanOrEqual(4.5); // under the mouse
-        expect(contrastRatio(palette[500], '#f5f5f5')).toBeGreaterThanOrEqual(4.5); // text on the page
+        expectReadable('#ffffff', palette[500]); // buttons
+        expectReadable('#ffffff', palette[600]); // under the mouse
+        for (const background of ['#ffffff', palette.ground, palette.well, palette[100]]) {
+            expectReadable(palette[700], background);
+            expectReadable(ink.muted, background);
+        }
+        for (const text of [danger.DEFAULT, success]) expectReadable(text, palette.ground);
+        for (const background of [palette.panel, palette.panelRaised]) {
+            expectReadable('#ffffff', background);
+            expectReadable(palette.panelSoft, background);
+        }
+    });
+
+    it.each(Object.entries(CLOCK_COLORS))('the clock can be read: %s', (_phase, colors) => {
+        expectReadable(colors.text, colors.panel);
+        expectReadable(colors.soft, colors.panel);
+    });
+});
+
+describe('the clock', () => {
+    const levels = [
+        { smallBlind: 100, bigBlind: 200, duration: 600 },
+        { smallBlind: 0, bigBlind: 0, duration: 300, isBreak: true },
+    ];
+    const state = (over: object) => {
+        const all = { isPaused: false, elapsedTime: 100, timeLeftInLevel: 500, currentLevelIndex: 0, levels, ...over };
+        return { ...all, currentLevel: levels[all.currentLevelIndex] };
+    };
+    const t = (key: TranslationKey, vars?: Record<string, string>) => translate('en', key, vars);
+
+    it.each([
+        ['ready', 'Level 1, not started', { isPaused: true, elapsedTime: 0 }],
+        ['running', 'Level 1, running', {}],
+        ['running', 'Level 1, running', { timeLeftInLevel: 60 }],
+        ['lastMinute', 'Level 1, last minute', { timeLeftInLevel: 59 }],
+        ['running', 'Level 1, running', { timeLeftInLevel: 0 }], // after the last level
+        ['paused', 'Level 1, paused', { isPaused: true, timeLeftInLevel: 30 }],
+        ['break', 'Break', { currentLevelIndex: 1 }],
+        ['lastMinute', 'Break, last minute', { currentLevelIndex: 1, timeLeftInLevel: 30 }],
+        ['paused', 'Break, paused', { currentLevelIndex: 1, isPaused: true }],
+    ])('is %s: %s', (phase, label, over) => {
+        expect(clockPhase(state(over))).toBe(phase);
+        expect(clockLabel(state(over), t)).toBe(label);
+    });
+});
+
+describe('stored settings', () => {
+    it('start with slate, and keep what was chosen', () => {
+        expect(parseSettings({}).accentColor).toBe('slate');
+        expect(parseSettings({ accentColor: 'plum' }).accentColor).toBe('plum');
+        expect(parseSettings({ accentColor: 'nonsense' }).accentColor).toBe('slate');
+    });
+
+    it('show pine to whoever chose moss, which no longer exists', () => {
+        expect(parseSettings({ accentColor: 'moss' }).accentColor).toBe('pine');
     });
 });
 

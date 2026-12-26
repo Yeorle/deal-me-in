@@ -18,8 +18,8 @@ const Settings: React.FC = () => {
         { value: 'fr', label: t('settings.languageFrench') },
     ];
     const accents: { value: AccentName; label: string }[] = [
-        { value: 'moss', label: t('settings.accentMoss') },
         { value: 'slate', label: t('settings.accentSlate') },
+        { value: 'pine', label: t('settings.accentPine') },
         { value: 'terracotta', label: t('settings.accentTerracotta') },
         { value: 'plum', label: t('settings.accentPlum') },
         { value: 'charcoal', label: t('settings.accentCharcoal') },

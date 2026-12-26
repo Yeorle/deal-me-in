@@ -16,7 +16,7 @@ export const DEFAULT_PROJECTOR_THEME: ProjectorTheme = {
 
 export const DEFAULT_SETTINGS: AppSettings = {
     language: 'en',
-    accentColor: 'moss',
+    accentColor: 'slate',
     currency: 'EUR',
     projector: DEFAULT_PROJECTOR_THEME,
 };
