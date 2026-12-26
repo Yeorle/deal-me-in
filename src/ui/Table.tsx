@@ -10,18 +10,22 @@ interface TableProps {
     columns: Column[];
     // Shown instead of the table when there are no rows.
     empty?: string;
+    // In a dialog, which is a card already.
+    isFlat?: boolean;
+    // Lower rows, for long lists.
+    isDense?: boolean;
     children: React.ReactNode[];
 }
 
 const ALIGN = { left: 'text-left', center: 'text-center', right: 'text-right' };
 
 // A table in a frame. It scrolls sideways in a narrow window instead of hiding columns.
-const Table: React.FC<TableProps> = ({ columns, empty, children }) => (
-    <div className="overflow-x-auto rounded-lg bg-surface shadow-card">
+const Table: React.FC<TableProps> = ({ columns, empty, isFlat, isDense, children }) => (
+    <div className={`overflow-x-auto ${isFlat ? '' : 'rounded-lg bg-surface shadow-card'}`}>
         {children.length === 0 && empty ? (
             <p className="px-6 py-12 text-center text-sm text-ink-muted">{empty}</p>
         ) : (
-            <table className="w-full text-sm [&_td]:px-4 [&_td]:py-3">
+            <table className={`w-full text-sm [&_td]:px-4 ${isDense ? '[&_td]:py-2' : '[&_td]:py-3'}`}>
                 <thead className="border-b border-line-strong text-xs text-ink-muted">
                     <tr>
                         {columns.map((column, i) => (

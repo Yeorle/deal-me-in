@@ -1,6 +1,6 @@
 import React from 'react';
 
-type Variant = 'primary' | 'secondary' | 'danger' | 'quiet';
+type Variant = 'primary' | 'secondary' | 'danger' | 'quiet' | 'quietDanger' | 'quietAccent';
 
 const DISABLED = 'disabled:bg-surface-well disabled:text-ink-muted disabled:shadow-none';
 
@@ -9,7 +9,10 @@ const VARIANTS: Record<Variant, string> = {
     secondary: `bg-surface text-ink shadow-raised enabled:hover:bg-surface-raised ${DISABLED}`,
     // For whatever cannot be undone.
     danger: `bg-surface text-danger shadow-raised enabled:hover:bg-danger-soft ${DISABLED}`,
+    // For what is repeated in every row.
     quiet: 'text-ink-muted enabled:hover:bg-ink/5 enabled:hover:text-ink disabled:opacity-40',
+    quietDanger: 'text-danger enabled:hover:bg-danger-soft disabled:opacity-40',
+    quietAccent: 'text-accent-700 enabled:hover:bg-accent-100 disabled:opacity-40',
 };
 
 const SIZES = { sm: 'min-h-9 px-3 text-xs', md: 'min-h-11 px-4 text-sm' };
