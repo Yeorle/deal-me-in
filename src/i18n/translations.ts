@@ -115,6 +115,12 @@ const en = {
     'creator.createFailed': 'The tournament could not be created. Please try again.',
     'creator.create': 'Create Tournament',
 
+    // The state of the clock. {level} is "Level 6" or "Break".
+    'clock.ready': '{level}, not started',
+    'clock.running': '{level}, running',
+    'clock.lastMinute': '{level}, last minute',
+    'clock.paused': '{level}, paused',
+
     // ProjectorView
     'projector.time': 'Time',
     'projector.totalTime': 'Total Time',
@@ -243,8 +249,8 @@ const en = {
     'settings.languageFrench': 'Français',
     'settings.accentColor': 'Accent Color',
     'settings.accentColorDesc': 'Used for primary buttons, highlights and focus states.',
-    'settings.accentMoss': 'Moss',
     'settings.accentSlate': 'Slate',
+    'settings.accentPine': 'Pine',
     'settings.accentTerracotta': 'Terracotta',
     'settings.accentPlum': 'Plum',
     'settings.accentCharcoal': 'Charcoal',
@@ -480,6 +486,12 @@ const fr: Record<TranslationKey, string> = {
     'creator.createFailed': "Le tournoi n'a pas pu être créé. Veuillez réessayer.",
     'creator.create': 'Créer le tournoi',
 
+    // A break is "Pause" in French, so a stopped clock needs another word.
+    'clock.ready': '{level}, pas commencé',
+    'clock.running': '{level}, en cours',
+    'clock.lastMinute': '{level}, dernière minute',
+    'clock.paused': '{level}, chrono arrêté',
+
     // ProjectorView
     'projector.time': 'Heure',
     'projector.totalTime': 'Temps total',
@@ -610,8 +622,8 @@ const fr: Record<TranslationKey, string> = {
     'settings.languageFrench': 'Français',
     'settings.accentColor': "Couleur d'accent",
     'settings.accentColorDesc': 'Utilisée pour les boutons principaux et les éléments mis en évidence.',
-    'settings.accentMoss': 'Mousse',
     'settings.accentSlate': 'Ardoise',
+    'settings.accentPine': 'Sapin',
     'settings.accentTerracotta': 'Terre cuite',
     'settings.accentPlum': 'Prune',
     'settings.accentCharcoal': 'Charbon',

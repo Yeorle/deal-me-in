@@ -155,7 +155,7 @@ export interface SeatMove {
 }
 
 export type Language = 'en' | 'fr';
-export type AccentName = 'moss' | 'slate' | 'terracotta' | 'plum' | 'charcoal';
+export type AccentName = 'slate' | 'pine' | 'terracotta' | 'plum' | 'charcoal';
 export type CurrencyCode = 'EUR' | 'USD' | 'GBP' | 'CHF';
 
 export interface ProjectorTheme {

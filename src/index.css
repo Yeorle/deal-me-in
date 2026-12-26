@@ -41,8 +41,8 @@ body,
         font-feature-settings: 'ss01', 'cv11';
         -webkit-font-smoothing: antialiased;
         -moz-osx-font-smoothing: grayscale;
-        color: #1a1a1a;
-        background-color: #f5f5f5;
+        color: theme('colors.ink.DEFAULT');
+        background-color: theme('colors.surface.sunken');
     }
 
     body {
@@ -72,7 +72,7 @@ body,
     }
 
     *:focus-visible {
-        outline: 2px solid var(--color-accent-500);
+        outline: 2px solid theme('colors.accent.DEFAULT');
         outline-offset: 1px;
     }
 
@@ -87,11 +87,11 @@ body,
     }
 
     ::-webkit-scrollbar-thumb {
-        background: #dcdcdc;
+        background: rgb(26 29 34 / 0.25);
         border-radius: 4px;
     }
 
     ::-webkit-scrollbar-thumb:hover {
-        background: #c4c4c4;
+        background: rgb(26 29 34 / 0.4);
     }
 }
