@@ -3,14 +3,14 @@ import React from 'react';
 type Variant = 'primary' | 'secondary' | 'danger' | 'quiet';
 
 const VARIANTS: Record<Variant, string> = {
-    primary: 'bg-accent text-white enabled:hover:bg-accent-600 disabled:bg-line disabled:text-ink-muted',
-    secondary: 'bg-surface border border-line text-ink enabled:hover:bg-surface-sunken disabled:text-ink-muted',
+    primary: 'bg-accent text-white shadow-raised enabled:hover:bg-accent-600',
+    secondary: 'bg-surface text-ink shadow-raised enabled:hover:bg-surface-raised',
     // For whatever cannot be undone.
-    danger: 'bg-surface border border-line text-danger enabled:hover:bg-danger-soft disabled:text-ink-muted',
-    quiet: 'text-ink-muted enabled:hover:text-ink enabled:hover:bg-surface-sunken disabled:opacity-50',
+    danger: 'bg-surface text-danger shadow-raised enabled:hover:bg-danger-soft',
+    quiet: 'text-ink-muted enabled:hover:bg-ink/5 enabled:hover:text-ink',
 };
 
-const SIZES = { sm: 'px-3 py-1.5 text-xs', md: 'px-4 py-2 text-sm' };
+const SIZES = { sm: 'min-h-9 px-3 text-xs', md: 'min-h-11 px-4 text-sm' };
 
 interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
     variant?: Variant;
@@ -21,7 +21,7 @@ interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
 const Button: React.FC<ButtonProps> = ({ variant = 'secondary', size = 'md', className = '', ...props }) => (
     <button
         type="button"
-        className={`rounded font-medium transition-colors disabled:cursor-not-allowed ${VARIANTS[variant]} ${SIZES[size]} ${className}`}
+        className={`rounded font-semibold transition-colors disabled:cursor-not-allowed disabled:bg-surface-well disabled:text-ink-muted disabled:shadow-none ${VARIANTS[variant]} ${SIZES[size]} ${className}`}
         {...props}
     />
 );

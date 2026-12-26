@@ -48,10 +48,21 @@ export default {
                 sans: ['"DM Sans"', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'sans-serif'],
             },
             fontSize: {
-                micro: ['11px', { lineHeight: '16px', letterSpacing: '0.04em' }],
+                micro: ['12px', { lineHeight: '16px' }],
+                xs: ['13px', { lineHeight: '18px' }],
+                sm: ['15px', { lineHeight: '22px' }],
             },
             borderRadius: {
-                DEFAULT: '4px',
+                DEFAULT: '9px',
+                lg: '12px',
+                xl: '16px',
+            },
+            // Raised is what you can use, sunken is what is empty or switched off.
+            boxShadow: {
+                raised: '0 0 0 1px rgb(24 27 33 / 0.05), 0 1px 2px rgb(24 27 33 / 0.18), 0 4px 10px -4px rgb(24 27 33 / 0.25)',
+                card: '0 1px 2px rgb(24 27 33 / 0.12), 0 10px 24px -10px rgb(24 27 33 / 0.28)',
+                panel: '0 2px 4px rgb(24 27 33 / 0.3), 0 18px 36px -14px rgb(24 27 33 / 0.6)',
+                well: 'inset 0 1px 3px rgb(24 27 33 / 0.22)',
             },
         },
     },

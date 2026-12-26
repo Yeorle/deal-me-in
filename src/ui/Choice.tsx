@@ -8,7 +8,11 @@ interface ChoiceProps<T extends string> {
 // One of a few options, all visible: tabs, a language, a colour.
 function Choice<T extends string>({ label, options, value, onChange }: ChoiceProps<T>) {
     return (
-        <div role="group" aria-label={label} className="flex flex-wrap gap-2">
+        <div
+            role="group"
+            aria-label={label}
+            className="inline-flex max-w-full flex-wrap gap-1 rounded-lg bg-surface-well p-1 shadow-well"
+        >
             {options.map((option) => {
                 const isSelected = option.value === value;
                 return (
@@ -17,17 +21,12 @@ function Choice<T extends string>({ label, options, value, onChange }: ChoicePro
                         type="button"
                         aria-pressed={isSelected}
                         onClick={() => onChange(option.value)}
-                        className={`flex items-center gap-2.5 rounded border px-4 py-2 text-sm font-medium transition-colors ${
-                            isSelected
-                                ? 'border-accent bg-accent text-white'
-                                : 'border-line bg-surface text-ink hover:bg-surface-sunken'
+                        className={`flex min-h-10 items-center gap-2.5 rounded px-4 text-sm font-semibold transition-colors ${
+                            isSelected ? 'bg-surface text-ink shadow-raised' : 'text-ink-muted hover:text-ink'
                         }`}
                     >
                         {option.color && (
-                            <span
-                                className="h-4 w-4 rounded-full border border-white"
-                                style={{ backgroundColor: option.color }}
-                            />
+                            <span className="h-4 w-4 rounded-full" style={{ backgroundColor: option.color }} />
                         )}
                         {option.label}
                     </button>

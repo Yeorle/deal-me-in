@@ -98,7 +98,12 @@ const PlayerForm: React.FC<PlayerFormProps> = ({ player, onSave }) => {
                 </Field>
             </div>
             <div className="mt-4 flex flex-wrap items-center gap-3">
-                <Avatar photoPath={player?.photo_path} url={photo.url} className={player ? 'h-16 w-16' : 'h-9 w-9'} />
+                <Avatar
+                    name={player?.name}
+                    photoPath={player?.photo_path}
+                    url={photo.url}
+                    className={player ? 'h-16 w-16 text-xl' : 'h-9 w-9'}
+                />
                 <FilePicker
                     label={t('players.choosePhoto')}
                     accept="image/*"

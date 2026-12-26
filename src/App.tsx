@@ -15,15 +15,17 @@ import ErrorBoundary from './components/ErrorBoundary';
 import SoundCuePlayer from './utils/SoundCuePlayer';
 import { SettingsProvider } from './i18n/SettingsContext';
 import { useSettings } from './i18n/useSettings';
+import NavIcon, { type NavIconName } from './ui/NavIcon';
+import { DEFAULT_LOGO } from './utils/media';
 import type { TranslationKey } from './i18n/translations';
 
-const NAV: { to: string; label: TranslationKey }[] = [
-    { to: '/', label: 'nav.controlPanel' },
-    { to: '/players', label: 'nav.players' },
-    { to: '/history', label: 'nav.history' },
-    { to: '/structure', label: 'nav.structure' },
-    { to: '/settings', label: 'nav.settings' },
-    { to: '/projector-designer', label: 'nav.projectorDesigner' },
+const NAV: { to: string; label: TranslationKey; icon: NavIconName }[] = [
+    { to: '/', label: 'nav.controlPanel', icon: 'clock' },
+    { to: '/players', label: 'nav.players', icon: 'players' },
+    { to: '/history', label: 'nav.history', icon: 'history' },
+    { to: '/structure', label: 'nav.structure', icon: 'structure' },
+    { to: '/settings', label: 'nav.settings', icon: 'settings' },
+    { to: '/projector-designer', label: 'nav.projectorDesigner', icon: 'projector' },
 ];
 
 const AppContent: React.FC = () => {
@@ -41,29 +43,29 @@ const AppContent: React.FC = () => {
     return (
         <div className="flex h-screen bg-surface-sunken text-ink font-sans">
             {!isStructureEditor && !isProjector && (
-                <nav className="w-56 shrink-0 bg-surface border-r border-line flex flex-col">
-                    <div className="px-5 py-6 border-b border-line">
-                        <h1 className="text-base font-semibold tracking-tight">{t('nav.appName')}</h1>
+                <nav className="flex w-52 shrink-0 flex-col overflow-y-auto py-6 pl-4 pr-1">
+                    <div className="mb-6 flex items-center gap-2.5 pl-2">
+                        <img src={DEFAULT_LOGO} alt="" className="h-10 w-10" />
+                        <h1 className="text-lg font-bold tracking-tight">{t('nav.appName')}</h1>
                     </div>
 
-                    <div className="flex flex-col gap-1 p-3">
-                        {NAV.map(({ to, label }) => (
+                    <div className="flex flex-col gap-1">
+                        {NAV.map(({ to, label, icon }) => (
                             <NavLink
                                 key={to}
                                 to={to}
                                 end={to === '/'}
                                 className={({ isActive }) =>
-                                    `rounded px-3 py-2 text-sm transition-colors ${isActive ? 'bg-accent text-white' : 'text-ink hover:bg-line-soft'}`
+                                    `flex min-h-11 items-center gap-3 rounded px-3.5 text-sm transition-colors ${isActive ? 'bg-surface font-semibold shadow-raised' : 'font-medium text-ink-muted hover:bg-ink/5 hover:text-ink'}`
                                 }
                             >
+                                <NavIcon name={icon} />
                                 {t(label)}
                             </NavLink>
                         ))}
                     </div>
 
-                    <div className="mt-auto px-5 py-4 border-t border-line text-xs text-ink-muted">
-                        v{__APP_VERSION__}
-                    </div>
+                    <div className="mt-auto pl-3.5 pt-4 text-xs text-ink-muted">v{__APP_VERSION__}</div>
                 </nav>
             )}
 

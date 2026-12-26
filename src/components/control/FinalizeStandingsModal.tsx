@@ -205,7 +205,7 @@ const StandingsTable: React.FC<StandingsTableProps> = ({
                             <td className="text-ink-muted tabular">{placeLabel(place, t)}</td>
                             <td>
                                 <div className="flex items-center gap-2.5 font-medium">
-                                    <Avatar photoPath={row.photoPath} className="h-7 w-7" />
+                                    <Avatar name={row.name} photoPath={row.photoPath} className="h-7 w-7 text-micro" />
                                     {row.name}
                                 </div>
                             </td>

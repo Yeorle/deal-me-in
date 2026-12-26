@@ -9,10 +9,10 @@ interface CardProps {
 }
 
 const Card: React.FC<CardProps> = ({ title, description, control, children }) => (
-    <section className="mb-5 rounded border border-line bg-surface p-5">
+    <section className="mb-4 rounded-lg bg-surface p-5 shadow-card">
         <div className="flex items-start justify-between gap-4">
             <div>
-                <h3 className="text-sm font-medium text-ink">{title}</h3>
+                <h3 className="text-sm font-semibold text-ink">{title}</h3>
                 {description && <p className="mt-1 text-xs text-ink-muted">{description}</p>}
             </div>
             {control}

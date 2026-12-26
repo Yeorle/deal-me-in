@@ -17,18 +17,18 @@ const ALIGN = { left: 'text-left', center: 'text-center', right: 'text-right' };
 
 // A table in a frame. It scrolls sideways in a narrow window instead of hiding columns.
 const Table: React.FC<TableProps> = ({ columns, empty, children }) => (
-    <div className="overflow-x-auto rounded border border-line bg-surface">
+    <div className="overflow-x-auto rounded-lg bg-surface shadow-card">
         {children.length === 0 && empty ? (
             <p className="px-6 py-12 text-center text-sm text-ink-muted">{empty}</p>
         ) : (
-            <table className="w-full text-sm [&_td]:px-4 [&_td]:py-2.5">
-                <thead className="border-b border-line bg-surface-raised text-micro uppercase text-ink-muted">
+            <table className="w-full text-sm [&_td]:px-4 [&_td]:py-3">
+                <thead className="border-b border-line-strong text-xs text-ink-muted">
                     <tr>
                         {columns.map((column, i) => (
                             <th
                                 key={i}
                                 scope="col"
-                                className={`px-4 py-2.5 font-medium ${ALIGN[column.align ?? 'left']} ${column.className ?? ''}`}
+                                className={`px-4 py-2.5 font-semibold ${ALIGN[column.align ?? 'left']} ${column.className ?? ''}`}
                             >
                                 {column.label}
                             </th>

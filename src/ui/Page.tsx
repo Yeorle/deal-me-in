@@ -13,15 +13,15 @@ interface PageProps {
 
 // The frame of every page in the main window.
 const Page: React.FC<PageProps> = ({ title, width = 'wide', back, actions, children }) => (
-    <div className={`px-10 py-10 ${WIDTHS[width]}`}>
+    <div className={`px-6 py-6 ${WIDTHS[width]}`}>
         {back && (
-            <Link to={back.to} className="mb-4 inline-block text-sm text-ink-muted transition-colors hover:text-ink">
+            <Link to={back.to} className="mb-3 inline-block text-xs font-semibold text-accent-700 hover:underline">
                 ← {back.label}
             </Link>
         )}
         {title && (
-            <div className="mb-8 flex items-center justify-between gap-4">
-                <h2 className="text-xl font-semibold tracking-tight">{title}</h2>
+            <div className="mb-5 flex min-h-11 flex-wrap items-center justify-between gap-4">
+                <h2 className="text-2xl font-bold tracking-tight">{title}</h2>
                 {actions}
             </div>
         )}

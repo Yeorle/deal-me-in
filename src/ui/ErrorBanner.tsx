@@ -17,7 +17,7 @@ const ErrorBanner: React.FC<ErrorBannerProps> = ({ message, onDismiss }) => {
         >
             <span className="min-w-0 break-words">{message}</span>
             {onDismiss && (
-                <button type="button" onClick={onDismiss} className="shrink-0 font-medium underline">
+                <button type="button" onClick={onDismiss} className="shrink-0 font-semibold underline">
                     {t('common.close')}
                 </button>
             )}

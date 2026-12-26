@@ -15,7 +15,7 @@ const Field: React.FC<FieldProps> = ({ label, aside, required, className, childr
     return (
         <div className={className}>
             <div className="mb-1.5 flex items-baseline justify-between gap-3">
-                <label htmlFor={id} className="text-micro uppercase text-ink-muted">
+                <label htmlFor={id} className="text-xs font-medium text-ink-muted">
                     {label} {required && <span className="text-danger">*</span>}
                 </label>
                 {aside}
