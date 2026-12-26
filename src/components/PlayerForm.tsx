@@ -9,6 +9,7 @@ import ErrorBanner from '../ui/ErrorBanner';
 import Field from '../ui/Field';
 import FilePicker from '../ui/FilePicker';
 import { inputClass } from '../ui/inputClass';
+import SectionTitle from '../ui/SectionTitle';
 
 interface PlayerFormProps {
     // The player to change, or undefined to add one.
@@ -56,76 +57,81 @@ const PlayerForm: React.FC<PlayerFormProps> = ({ player, onSave }) => {
     };
 
     return (
-        <form onSubmit={handleSubmit} className="rounded border border-line bg-surface p-5">
-            <h3 className="mb-4 text-sm font-medium text-ink">
-                {t(player ? 'profile.editInfo' : 'players.addNewPlayer')}
-            </h3>
+        <form
+            onSubmit={handleSubmit}
+            aria-label={player ? undefined : t('players.addNewPlayer')}
+            className={`rounded-lg bg-surface shadow-card ${player ? 'p-5' : 'px-4 py-3.5'}`}
+        >
+            {player && <SectionTitle className="mb-4">{t('profile.editInfo')}</SectionTitle>}
             <ErrorBanner message={error} onDismiss={clearError} />
-            <div className={player ? 'space-y-3' : 'grid grid-cols-1 gap-3 md:grid-cols-3'}>
-                <Field label={t('players.name')} required>
-                    {(id) => (
-                        <input
-                            id={id}
-                            type="text"
-                            aria-invalid={isNameMissing}
-                            value={fields.name}
-                            onChange={(e) => change({ name: e.target.value })}
-                            className={inputClass}
-                        />
+            {/* In one line when there is room, and beside the tournaments of a player below each other. */}
+            <div className={`flex flex-wrap items-end gap-x-3 gap-y-4 ${player ? 'lg:flex-col lg:items-stretch' : ''}`}>
+                <div
+                    className={`grid flex-[999_1_30rem] grid-cols-3 gap-3 ${player ? 'lg:basis-auto lg:grid-cols-1' : ''}`}
+                >
+                    <Field label={t('players.name')} required>
+                        {(id) => (
+                            <input
+                                id={id}
+                                type="text"
+                                aria-invalid={isNameMissing}
+                                value={fields.name}
+                                onChange={(e) => change({ name: e.target.value })}
+                                className={inputClass}
+                            />
+                        )}
+                    </Field>
+                    <Field label={t('players.nickname')}>
+                        {(id) => (
+                            <input
+                                id={id}
+                                type="text"
+                                value={fields.nickname}
+                                onChange={(e) => change({ nickname: e.target.value })}
+                                className={inputClass}
+                            />
+                        )}
+                    </Field>
+                    <Field label={t('players.email')}>
+                        {(id) => (
+                            <input
+                                id={id}
+                                type="email"
+                                value={fields.email}
+                                onChange={(e) => change({ email: e.target.value })}
+                                className={inputClass}
+                            />
+                        )}
+                    </Field>
+                </div>
+                <div className="flex min-h-11 flex-auto flex-wrap items-center gap-3">
+                    <Avatar
+                        name={player?.name}
+                        photoPath={player?.photo_path}
+                        url={photo.url}
+                        className="h-9 w-9 text-xs"
+                    />
+                    <FilePicker
+                        label={t('players.choosePhoto')}
+                        accept="image/*"
+                        onPick={(file) => {
+                            photo.pick(file);
+                            setIsSaved(false);
+                        }}
+                    />
+                    {photo.url && (
+                        <Button size="sm" variant="quiet" onClick={photo.clear}>
+                            {t('players.clearPhoto')}
+                        </Button>
                     )}
-                </Field>
-                <Field label={t('players.nickname')}>
-                    {(id) => (
-                        <input
-                            id={id}
-                            type="text"
-                            value={fields.nickname}
-                            onChange={(e) => change({ nickname: e.target.value })}
-                            className={inputClass}
-                        />
-                    )}
-                </Field>
-                <Field label={t('players.email')}>
-                    {(id) => (
-                        <input
-                            id={id}
-                            type="email"
-                            value={fields.email}
-                            onChange={(e) => change({ email: e.target.value })}
-                            className={inputClass}
-                        />
-                    )}
-                </Field>
-            </div>
-            <div className="mt-4 flex flex-wrap items-center gap-3">
-                <Avatar
-                    name={player?.name}
-                    photoPath={player?.photo_path}
-                    url={photo.url}
-                    className={player ? 'h-16 w-16 text-xl' : 'h-9 w-9'}
-                />
-                <FilePicker
-                    label={t('players.choosePhoto')}
-                    accept="image/*"
-                    onPick={(file) => {
-                        photo.pick(file);
-                        setIsSaved(false);
-                    }}
-                />
-                {photo.url && (
-                    <Button size="sm" variant="quiet" onClick={photo.clear}>
-                        {t('players.clearPhoto')}
-                    </Button>
-                )}
-                <div className="ml-auto flex items-center gap-3">
-                    <span role="status" className="text-xs">
-                        {isNameMissing && <span className="text-danger">{t('players.validationName')}</span>}
-                        {isSaved && <span className="text-success">{t('profile.saved')}</span>}
-                    </span>
-                    <Button type="submit" variant="primary" disabled={isSaving}>
+                    <Button type="submit" variant="primary" className="ml-auto" disabled={isSaving}>
                         {t(player ? 'common.save' : 'players.addPlayer')}
                     </Button>
                 </div>
+            </div>
+            <div role="status" className="text-xs">
+                {isNameMissing && <p className="mt-2 text-danger">{t('players.validationName')}</p>}
+                {isSaved && <p className="mt-2 text-right text-success">{t('profile.saved')}</p>}
             </div>
         </form>
     );

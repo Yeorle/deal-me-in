@@ -9,6 +9,7 @@ import Page from '../ui/Page';
 import RowLink from '../ui/RowLink';
 import Table from '../ui/Table';
 import { formatEuropeanDateTime } from '../utils/format';
+import RowName from './RowName';
 
 const loadTournaments = () => window.api.getArchivedTournaments();
 
@@ -35,35 +36,63 @@ const TournamentHistory: React.FC = () => {
             {tournaments.status === 'ready' && (
                 <Table
                     columns={[
-                        { label: t('history.colDate') },
-                        { label: t('history.colName') },
-                        { label: t('history.colStructure') },
-                        { label: t('history.colPlayers'), align: 'right' },
+                        { label: t('history.colTournament') },
                         { label: t('history.colWinner') },
-                        { label: t('history.colPrizePool'), align: 'right' },
-                        { label: t('common.actions'), align: 'right', className: 'w-24' },
+                        { label: t('history.colPrizePool'), align: 'right', className: 'whitespace-nowrap' },
+                        { label: t('common.actions'), align: 'right' },
                     ]}
                     empty={t('history.none')}
                 >
                     {tournaments.data.map((at) => {
                         const hasResults = at.player_count > 0; // it can be archived without
                         return (
-                            <tr key={at.id} className="relative transition-colors hover:bg-surface-sunken">
-                                <td className="whitespace-nowrap text-ink-soft tabular">
-                                    {formatEuropeanDateTime(at.start_date)}
+                            <tr key={at.id} className="relative transition-colors hover:bg-surface-raised">
+                                <td className="w-full">
+                                    <div className="flex">
+                                        <RowName
+                                            title={[at.name, at.structure_name].filter(Boolean).join('\n')}
+                                            note={
+                                                <div className="flex flex-wrap gap-x-4">
+                                                    <span className="tabular">
+                                                        {formatEuropeanDateTime(at.start_date)}
+                                                    </span>
+                                                    <span className="truncate">{at.structure_name}</span>
+                                                </div>
+                                            }
+                                        >
+                                            <RowLink to={`/history/${at.id}`}>{at.name}</RowLink>
+                                        </RowName>
+                                    </div>
                                 </td>
                                 <td>
-                                    <RowLink to={`/history/${at.id}`}>{at.name}</RowLink>
+                                    <div className="w-36 [overflow-wrap:anywhere] lg:w-56">
+                                        {!hasResults && '–'}
+                                        {hasResults &&
+                                            (at.winner_name || (
+                                                <span className="italic text-ink-muted">
+                                                    {t('common.deletedPlayer')}
+                                                </span>
+                                            ))}
+                                    </div>
                                 </td>
-                                <td className="text-ink-soft">{at.structure_name || '–'}</td>
-                                <td className="text-right text-ink-soft tabular">
-                                    {hasResults ? at.player_count : '–'}
-                                </td>
-                                <td className="text-ink-soft">
-                                    {hasResults ? at.winner_name || t('common.deletedPlayer') : '–'}
-                                </td>
-                                <td className="text-right text-ink-soft tabular">
-                                    {hasResults ? formatMoney(at.prize_pool, at.currency) : '–'}
+                                <td className="whitespace-nowrap text-right tabular">
+                                    {hasResults ? (
+                                        <>
+                                            {formatMoney(at.prize_pool, at.currency)}
+                                            <div className="text-xs text-ink-muted">
+                                                {t(
+                                                    at.player_count === 1
+                                                        ? 'history.playerCount'
+                                                        : 'history.playersCount',
+                                                    {
+                                                        n: at.player_count,
+                                                    },
+                                                )}
+                                            </div>
+                                        </>
+                                    ) : (
+                                        '–'
+                                    )}
                                 </td>
                                 <td className="text-right">
                                     <Button
