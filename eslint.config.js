@@ -37,7 +37,7 @@ export default defineConfig(
         files: ['tests/**'],
         rules: { ...unsafeRulesOff, '@typescript-eslint/unbound-method': 'off' },
     },
-    { files: ['*.js', '.github/*.mjs'], languageOptions: { globals: globals.node } },
+    { files: ['*.js', '.github/*.mjs', 'build/*.mjs'], languageOptions: { globals: globals.node } },
     {
         files: ['src/**'],
         extends: [reactHooks.configs.flat.recommended, reactRefresh.configs.vite()],
