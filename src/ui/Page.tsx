@@ -20,7 +20,7 @@ const Page: React.FC<PageProps> = ({ title, width = 'wide', back, actions, child
             </Link>
         )}
         {title && (
-            <div className="mb-5 flex min-h-11 flex-wrap items-center justify-between gap-4">
+            <div className="mb-4 flex min-h-11 flex-wrap items-center justify-between gap-4">
                 <h2 className="text-2xl font-bold tracking-tight">{title}</h2>
                 {actions}
             </div>

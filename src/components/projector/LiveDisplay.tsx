@@ -9,7 +9,7 @@ import Figure, { Label } from './Figure';
 import Logo from './Logo';
 import Panel from './Panel';
 import PrizeList from './PrizeList';
-import { fit, GAP, PADDING, PANEL_WIDTH, SIDE_WIDTH, size } from './size';
+import { fit, GAP, PADDING, PANEL_WIDTH, SIDE_WIDTH, size, widthOf } from './size';
 import { NO_TEXT_EFFECTS, panelOf } from './theme';
 import { useWallClock } from './useWallClock';
 
@@ -145,9 +145,10 @@ const BlindsRow: React.FC<{ state: TournamentState }> = ({ state: { levels, curr
     const isBreakNext = !isBreak && !!levels[currentLevelIndex + 1]?.isBreak;
     return (
         <div
-            // Long amounts need a line each.
-            className="flex flex-wrap items-end justify-between"
-            style={{ columnGap: size(2), rowGap: size(0.6) }}
+            // Long amounts need a line each. There is always room for two lines, or the clock would
+            // jump when the blinds reach four digits.
+            className="flex flex-wrap content-end items-end justify-between"
+            style={{ columnGap: size(2), rowGap: size(0.6), minHeight: size(15.6) }}
         >
             {main && <Blinds label={t(isBreak ? 'clock.afterBreak' : 'clock.blinds')} level={main} fontSize={6} />}
             {following && (
@@ -181,13 +182,15 @@ const PrizesAndPlayers: React.FC<DisplayProps> = ({ state, theme }) => {
     const { playersRemaining, totalEntries, startingChips = 0 } = state;
     const averageStack = playersRemaining > 0 ? Math.round((totalEntries * startingChips) / playersRemaining) : 0;
     const average = averageStack > 0 ? formatNumber(averageStack) : '–';
+    const entries = t('projector.ofEntries', { n: totalEntries });
+    const playersScale = Math.min(1, SIDE_WIDTH / (widthOf(`${playersRemaining} `) * 6.2 + widthOf(entries) * 2.5));
     return (
         <aside className="flex min-h-0 flex-col justify-between">
             <PrizeList prizes={state.prizes} currency={state.currency} colors={panelOf(theme)} />
-            <Figure label={t('projector.players')} valueSize={6.2}>
+            <Figure label={t('projector.players')} valueSize={6.2 * playersScale}>
                 {playersRemaining}{' '}
-                <span className="font-medium tracking-tight" style={{ fontSize: size(2.5) }}>
-                    {t('projector.ofEntries', { n: totalEntries })}
+                <span className="font-medium tracking-tight" style={{ fontSize: size(2.5 * playersScale) }}>
+                    {entries}
                 </span>
             </Figure>
             <Figure label={t('projector.avgStack')} valueSize={fit(average, 4.8, SIDE_WIDTH)}>

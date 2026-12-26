@@ -79,7 +79,7 @@ const PlayerManagement: React.FC = () => {
                                     <Button
                                         variant="quiet"
                                         size="sm"
-                                        className="relative hover:!text-danger"
+                                        className="relative -mr-3 hover:!text-danger"
                                         aria-label={`${t('common.delete')}: ${player.name}`}
                                         onClick={() => {
                                             setPlayerToDelete(player);

@@ -1,11 +1,11 @@
-import React, { useId, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import type { TournamentState } from '../../../shared/types';
 import { useAction } from '../../hooks/useAction';
 import { useSettings } from '../../i18n/useSettings';
 import Digits from '../../ui/Digits';
 import ErrorBanner from '../../ui/ErrorBanner';
 import { CLOCK_COLORS, type ClockColors, clockLabel, clockPhase } from '../../utils/clock';
-import { formatClock, formatDuration, formatHMS } from '../../utils/format';
+import { formatClock, formatHMS } from '../../utils/format';
 import { blindsToShow } from '../../utils/levels';
 import TimeSlider from './TimeSlider';
 
@@ -19,7 +19,7 @@ const CALM: ClockColors = {
 };
 
 const ClockPanel: React.FC<{ state: TournamentState }> = ({ state }) => {
-    const { t, tn } = useSettings();
+    const { t, tn, formatDuration } = useSettings();
     const { error, run, clearError } = useAction();
     const waitingId = useId();
     // What the slider shows while the operator drags it. It means nothing anymore once the
@@ -28,11 +28,19 @@ const ClockPanel: React.FC<{ state: TournamentState }> = ({ state }) => {
 
     const isRunning = !state.isPaused;
     const waiting = state.unassignedPlayers.length;
+    // Randomize disappears once everyone has a seat. Play comes next.
+    const play = useRef<HTMLButtonElement>(null);
+    const hadWaiting = useRef(waiting > 0);
+    useEffect(() => {
+        if (hadWaiting.current && waiting === 0 && document.activeElement === document.body) play.current?.focus();
+        hadWaiting.current = waiting > 0;
+    }, [waiting]);
     // Everyone needs a seat before the clock starts, but a running clock can always be paused.
     const isPlayDisabled = waiting > 0 && !isRunning;
     const duration = state.currentLevel?.duration ?? 0;
     const timeLeft = drag?.level === state.currentLevelIndex ? drag.timeLeft : state.timeLeftInLevel;
     const isBreak = !!state.currentLevel?.isBreak;
+    const isBreakNext = !isBreak && !!state.nextLevel?.isBreak;
     const { main, following } = blindsToShow(state.levels, state.currentLevelIndex);
     // Null without another break, and 0 during one.
     const untilBreak = state.timeUntilNextBreak
@@ -66,13 +74,24 @@ const ClockPanel: React.FC<{ state: TournamentState }> = ({ state }) => {
             >
                 <div className="flex items-baseline justify-between gap-4 text-[color:var(--clock-soft)]">
                     <h3 className="text-sm font-bold min-[1260px]:text-base">{clockLabel(state, t)}</h3>
-                    <span className="text-xs min-[1260px]:text-sm">
-                        <Digits>{t('controlPanel.elapsed', { time: formatDuration(state.elapsedTime) })}</Digits>
-                    </span>
+                    <div className="flex items-center gap-4 text-xs min-[1260px]:text-sm">
+                        <span>{t('controlPanel.elapsed', { time: formatDuration(state.elapsedTime) })}</span>
+                        {/* Above the buttons, so that they stay under the mouse when it appears. */}
+                        {waiting > 0 && (
+                            <span
+                                id={waitingId}
+                                className="-my-1 w-52 rounded bg-surface py-1 text-center text-xs font-semibold text-danger min-[1260px]:w-[216px]"
+                            >
+                                {tn(waiting, 'manage.playerNeedsSeat', 'manage.playersNeedSeats')}
+                            </span>
+                        )}
+                    </div>
                 </div>
 
-                {/* One row if there is room. Otherwise the blinds go below the time and the buttons. */}
-                <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-1.5 min-[1260px]:flex-nowrap">
+                {/* One row if there is room. Otherwise the blinds go below the time and the buttons.
+                    Nothing here may move when the time, the level or the state changes: the
+                    operator has the mouse on the button. */}
+                <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-1.5 min-[1260px]:grid min-[1260px]:min-h-[118px] min-[1260px]:grid-cols-[272px_minmax(0,1.35fr)_minmax(0,1fr)_216px]">
                     <div
                         className="whitespace-nowrap text-[64px] font-semibold leading-none tracking-tight min-[1260px]:text-[length:min(88px,430px/var(--length))]"
                         // The whole level counts, or the size would change when 100:00 becomes 99:59.
@@ -81,22 +100,23 @@ const ClockPanel: React.FC<{ state: TournamentState }> = ({ state }) => {
                         <Digits>{formatClock(timeLeft)}</Digits>
                     </div>
 
-                    <div className="order-last flex basis-full gap-x-12 min-[1260px]:contents">
+                    <div className="order-last grid min-h-[84px] basis-full grid-cols-[1.35fr_1fr] gap-x-5 min-[1260px]:contents">
                         {main && (
                             <Blinds
                                 label={t(isBreak ? 'clock.afterBreak' : 'clock.blinds')}
                                 blinds={main}
-                                size="text-[length:min(34px,560px/var(--length))] min-[1260px]:text-[length:min(46px,450px/var(--length))]"
+                                size="text-[length:min(34px,560px/var(--length))] min-[1260px]:text-[length:min(46px,420px/var(--length))]"
                             />
                         )}
-                        {following ? (
+                        {main && following && (
                             <Blinds
-                                label={t(isBreak ? 'clock.then' : 'clock.next')}
+                                label={t(isBreak ? 'clock.then' : isBreakNext ? 'clock.afterBreak' : 'clock.next')}
                                 blinds={following}
                                 size="text-[length:min(22px,380px/var(--length))] min-[1260px]:text-[length:min(26px,312px/var(--length))]"
                                 untilBreak={untilBreak}
                             />
-                        ) : (
+                        )}
+                        {main && !following && (
                             <div className="self-center">
                                 <p className="text-lg font-semibold">{t('clock.lastLevel')}</p>
                                 <UntilBreak seconds={untilBreak} />
@@ -104,41 +124,30 @@ const ClockPanel: React.FC<{ state: TournamentState }> = ({ state }) => {
                         )}
                     </div>
 
-                    <div className="flex w-52 shrink-0 flex-col items-center gap-2 min-[1260px]:w-[216px]">
-                        <div className="flex w-full gap-2">
-                            <SkipButton
-                                label={t('controlPanel.prevLevel')}
-                                onClick={() => run(() => window.api.previousLevel())}
-                                iconClass="rotate-180"
-                            />
-                            <button
-                                type="button"
-                                onClick={() =>
-                                    run(() => (isRunning ? window.api.pauseTimer() : window.api.startTimer()))
-                                }
-                                disabled={isPlayDisabled}
-                                aria-describedby={waiting > 0 ? waitingId : undefined}
-                                className={`min-h-12 flex-1 rounded-lg text-base font-bold transition-colors disabled:cursor-not-allowed disabled:bg-black/15 disabled:text-[color:var(--clock-soft)] disabled:shadow-well min-[1260px]:min-h-[60px] ${
-                                    phase === 'paused'
-                                        ? 'bg-ink text-white shadow-raised enabled:hover:bg-ink-soft'
-                                        : 'bg-surface text-ink shadow-raised enabled:hover:bg-line-soft'
-                                }`}
-                            >
-                                {t(isRunning ? 'controlPanel.pause' : 'controlPanel.play')}
-                            </button>
-                            <SkipButton
-                                label={t('controlPanel.nextLevel')}
-                                onClick={() => run(() => window.api.nextLevel())}
-                            />
-                        </div>
-                        {waiting > 0 && (
-                            <p
-                                id={waitingId}
-                                className="rounded bg-surface px-2.5 py-1 text-center text-xs font-semibold text-danger"
-                            >
-                                {tn(waiting, 'manage.playerNeedsSeat', 'manage.playersNeedSeats')}
-                            </p>
-                        )}
+                    <div className="flex w-52 shrink-0 gap-2 min-[1260px]:w-[216px]">
+                        <SkipButton
+                            label={t('controlPanel.prevLevel')}
+                            onClick={() => run(() => window.api.previousLevel())}
+                            iconClass="rotate-180"
+                        />
+                        <button
+                            ref={play}
+                            type="button"
+                            onClick={() => run(() => (isRunning ? window.api.pauseTimer() : window.api.startTimer()))}
+                            disabled={isPlayDisabled}
+                            aria-describedby={waiting > 0 ? waitingId : undefined}
+                            className={`min-h-12 flex-1 rounded-lg text-base font-bold transition-colors disabled:cursor-not-allowed disabled:bg-black/15 disabled:text-[color:var(--clock-soft)] disabled:shadow-well min-[1260px]:min-h-[60px] ${
+                                phase === 'paused'
+                                    ? 'bg-ink text-white shadow-raised enabled:hover:bg-ink-soft'
+                                    : 'bg-surface text-ink shadow-raised enabled:hover:bg-line-soft'
+                            }`}
+                        >
+                            {t(isRunning ? 'controlPanel.pause' : 'controlPanel.play')}
+                        </button>
+                        <SkipButton
+                            label={t('controlPanel.nextLevel')}
+                            onClick={() => run(() => window.api.nextLevel())}
+                        />
                     </div>
                 </div>
 

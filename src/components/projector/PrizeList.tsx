@@ -25,7 +25,7 @@ const PrizeList: React.FC<{ prizes: Prize[]; currency?: string; colors: PanelCol
     currency,
     colors,
 }) => {
-    const { t, tn, formatMoney } = useSettings();
+    const { t, formatMoney } = useSettings();
     const paid = paidPlaces(prizes);
     const hidden = paid.length > MAX_ROWS ? paid.length - (MAX_ROWS - 1) : 0;
     const shown = paid.slice(0, paid.length - hidden).map(({ place, amount }) => ({
@@ -66,7 +66,7 @@ const PrizeList: React.FC<{ prizes: Prize[]; currency?: string; colors: PanelCol
                     {hidden > 0 && (
                         <div className="font-medium text-[color:var(--proj-soft)]">
                             <span style={{ fontSize: `${PLACE_SIZE}em` }}>
-                                {tn(hidden, 'projector.morePrize', 'projector.morePrizes')}
+                                {t('projector.morePrizes', { n: hidden })}
                             </span>
                         </div>
                     )}

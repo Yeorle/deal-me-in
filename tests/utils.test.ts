@@ -2,11 +2,12 @@ import { describe, it, expect } from 'vitest';
 import { chooseProjectorDisplay } from '../electron/display';
 import tailwind from '../tailwind.config';
 import { accentPalettes } from '../src/i18n/accents';
+import { DEFAULT_PROJECTOR_THEME } from '../src/i18n/defaults';
 import { parseSettings } from '../src/i18n/parseSettings';
 import { dictionaries, isOne, translate, type TranslationKey } from '../src/i18n/translations';
 import { CLOCK_COLORS, clockLabel, clockPhase } from '../src/utils/clock';
 import { contrastRatio } from '../src/utils/contrast';
-import { currencySymbol, formatMoney } from '../src/utils/format';
+import { currencySymbol, formatDuration, formatMoney } from '../src/utils/format';
 import { initials } from '../src/utils/initials';
 import { blindsToShow, levelNumber, nextBlinds } from '../src/utils/levels';
 
@@ -105,6 +106,17 @@ describe('the blinds on the control panel', () => {
     });
 });
 
+describe('durations', () => {
+    it.each([
+        [0, '0m', '0 min'],
+        [47 * 60 + 59, '47m', '47 min'],
+        [2 * 3600 + 5 * 60, '2h 05m', '2 h 05'],
+    ])('of %i seconds follow the language', (seconds, en, fr) => {
+        expect(formatDuration(seconds, 'en')).toBe(en);
+        expect(formatDuration(seconds, 'fr').replace(/\s/g, ' ')).toBe(fr);
+    });
+});
+
 describe('initials', () => {
     it.each([
         ['Marcus Oyelaran', 'MO'],
@@ -120,6 +132,11 @@ describe('stored settings', () => {
         expect(parseSettings({}).accentColor).toBe('slate');
         expect(parseSettings({ accentColor: 'plum' }).accentColor).toBe('plum');
         expect(parseSettings({ accentColor: 'nonsense' }).accentColor).toBe('slate');
+    });
+
+    it('never mix a color of a damaged projector design with a default one', () => {
+        const projector = { backgroundColor: '#ffffff', textColor: 5 };
+        expect(parseSettings({ projectorTheme: JSON.stringify(projector) }).projector).toEqual(DEFAULT_PROJECTOR_THEME);
     });
 
     it('show pine to whoever chose moss, which no longer exists', () => {

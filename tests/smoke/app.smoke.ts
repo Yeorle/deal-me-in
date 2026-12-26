@@ -43,7 +43,7 @@ async function launch(appFolder = root): Promise<Page> {
         if (m.type() === 'error') problems.push(`console error: ${m.text()}`);
     });
     await resize('index.html');
-    await button(page, 'New Tournament').waitFor(); // with and without a tournament
+    await button(page, 'New tournament').waitFor(); // with and without a tournament
     return page;
 }
 
@@ -74,18 +74,18 @@ test('a tournament can be created, played, resumed after a crash and saved', asy
     let page = await launch();
 
     // Create: all 10 demo players are preselected.
-    await button(page, 'New Tournament').click();
+    await button(page, 'New tournament').click();
     await page.getByPlaceholder('e.g. Friday Night Poker').fill('Smoke Night');
-    await page.getByLabel('Number of Tables').fill('2');
-    await page.getByLabel('Max Players / Table').fill('5'); // full tables, so one bust moves nobody
+    await page.getByLabel('Number of tables').fill('2');
+    await page.getByLabel('Max players / table').fill('5'); // full tables, so one bust moves nobody
     // Typed, not filled in: a comma used to get lost on an English system.
-    await page.getByLabel('Entry Fee').click();
+    await page.getByLabel('Entry fee').click();
     await page.keyboard.type('7,50');
     await page.getByLabel('Prize: 1st').fill('1,000'); // one, or a thousand?
     await page.getByText('Enter amounts like 20 or 7.50.').waitFor();
-    expect(await button(page, 'Create Tournament').isDisabled()).toBe(true);
+    expect(await button(page, 'Create tournament').isDisabled()).toBe(true);
     await page.getByLabel('Prize: 1st').fill('75');
-    await button(page, 'Create Tournament').click();
+    await button(page, 'Create tournament').click();
 
     // The clock cannot start while anyone needs a seat, and the button says so.
     await button(page, 'Randomize').waitFor();
@@ -113,7 +113,7 @@ test('a tournament can be created, played, resumed after a crash and saved', asy
     await buttonsFor(page, 'Unbust').click();
     await page.getByRole('dialog').getByRole('button', { name: 'Unbust' }).click();
     await buttonsFor(page, 'Seat…').click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Table 1 Seat 1' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Table 1, seat 1' }).click();
     await expect.poll(async () => (await state(page)).unassignedPlayers).toEqual([]);
     expect((await state(page)).tables[0].seats[0].player).not.toBeNull();
     await page.getByRole('dialog').waitFor({ state: 'detached' });
@@ -133,7 +133,7 @@ test('a tournament can be created, played, resumed after a crash and saved', asy
     await page.getByRole('link', { name: 'Players' }).click();
     await buttonsFor(page, 'Delete').first().click();
     await page.getByRole('dialog').getByRole('checkbox').check();
-    await page.getByRole('dialog').getByRole('button', { name: 'Confirm Delete' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Confirm delete' }).click();
     await page.getByText('This player is in a running tournament (Smoke Night).', { exact: false }).waitFor();
 
     // The app dies without warning. Nothing already done may be lost. Ask the app for
@@ -149,19 +149,19 @@ test('a tournament can be created, played, resumed after a crash and saved', asy
     expect(afterCrash.bustedPlayers.map((p) => p.id)).toEqual(beforeCrash.bustedPlayers.map((p) => p.id));
 
     // The projector opens in its own window.
-    const [projector] = await Promise.all([app!.waitForEvent('window'), button(page, 'Open Projector').click()]);
+    const [projector] = await Promise.all([app!.waitForEvent('window'), button(page, 'Open projector').click()]);
     await resize('#/projector');
     await projector.getByText('Smoke Night').waitFor();
-    await button(page, 'Close Projector').click();
-    await button(page, 'Open Projector').waitFor();
+    await button(page, 'Close projector').click();
+    await button(page, 'Open projector').waitFor();
 
     // Save the results and read them back from the history.
     await button(page, 'Terminate').click();
-    await button(page, 'Save Results & Archive').click();
-    await page.getByText('No tournament currently running.').waitFor();
+    await button(page, 'Save results & archive').click();
+    await page.getByText('No tournament is open.').waitFor();
     await page.getByRole('link', { name: 'History' }).click();
     await page.getByText('Smoke Night').click();
-    await page.getByText('RANKINGS', { exact: false }).waitFor();
+    await page.getByText('Standings', { exact: false }).waitFor();
     await page.getByRole('cell', { name: '+€67.50' }).waitFor(); // decimals only when there are any
     await page.getByRole('cell', { name: '€75', exact: true }).waitFor();
 
@@ -178,9 +178,9 @@ test('a tournament can be created, played, resumed after a crash and saved', asy
 test('several tournaments can be open, and ending one leads back to the others', async () => {
     const page = await launch();
     const create = async (name: string, tables: string) => {
-        await button(page, 'New Tournament').click();
+        await button(page, 'New tournament').click();
         await page.getByPlaceholder('e.g. Friday Night Poker').fill(name);
-        const count = page.getByLabel('Number of Tables');
+        const count = page.getByLabel('Number of tables');
         await count.fill(tables);
         // Scrolling with the pointer over a focused field must not change it. Small steps,
         // as from a trackpad: Chromium ignores large ones here.
@@ -190,7 +190,7 @@ test('several tournaments can be open, and ending one leads back to the others',
             await page.waitForTimeout(20);
         }
         expect(await count.inputValue()).toBe(tables);
-        await button(page, 'Create Tournament').click();
+        await button(page, 'Create tournament').click();
         await expect.poll(async () => (await state(page)).name).toBe(name);
     };
 
@@ -206,14 +206,14 @@ test('several tournaments can be open, and ending one leads back to the others',
         .getByRole('dialog', { name: 'Archive without results?' })
         .getByRole('button', { name: 'Archive without results' })
         .click();
-    await page.getByText('No tournament currently running.').waitFor();
+    await page.getByText('No tournament is open.').waitFor();
 
-    await buttonsFor(page, 'Switch to').click();
+    await buttonsFor(page, 'Open').click();
     await expect.poll(async () => (await state(page)).name).toBe('Main Event');
     expect((await state(page)).tables).toHaveLength(3);
 
     // The projector stays open after the last tournament, without a clock at zero.
-    const [projector] = await Promise.all([app!.waitForEvent('window'), button(page, 'Open Projector').click()]);
+    const [projector] = await Promise.all([app!.waitForEvent('window'), button(page, 'Open projector').click()]);
     await resize('#/projector');
     projector.setDefaultTimeout(10_000);
     await projector.getByText('Main Event').waitFor();
@@ -239,9 +239,9 @@ test('several tournaments can be open, and ending one leads back to the others',
 
 test('failures are shown, and a broken window recovers', async () => {
     const page = await launch();
-    await button(page, 'New Tournament').click();
+    await button(page, 'New tournament').click();
     await page.getByPlaceholder('e.g. Friday Night Poker').fill('Bad Luck');
-    await button(page, 'Create Tournament').click();
+    await button(page, 'Create tournament').click();
     await button(page, 'Randomize').click();
     await button(page, 'OK').click();
 
@@ -254,7 +254,7 @@ test('failures are shown, and a broken window recovers', async () => {
     await button(page, 'Pause').click();
 
     await button(page, 'Terminate').click();
-    await button(page, 'Save Results & Archive').click();
+    await button(page, 'Save results & archive').click();
     await page.getByText('The tournament could not be archived.', { exact: false }).waitFor();
     expect((await state(page)).isActive).toBe(true);
 
@@ -302,7 +302,7 @@ test('the roster works with the keyboard alone, and says when it cannot be loade
     const page = await launch();
 
     // A dialog takes the keyboard, closes with Escape and gives the focus back.
-    const newTournament = button(page, 'New Tournament');
+    const newTournament = button(page, 'New tournament');
     await page.getByRole('link', { name: 'Players' }).click();
     const deleteButton = page.getByRole('button', { name: 'Delete: Daniel Negreanu' });
     await deleteButton.focus();
@@ -320,7 +320,7 @@ test('the roster works with the keyboard alone, and says when it cannot be loade
 
     // A player opens from the keyboard, and changes are saved.
     await page.getByRole('link', { name: 'Daniel Negreanu' }).press('Enter');
-    await page.getByRole('heading', { name: 'Player Info' }).waitFor(); // the roster has the same fields
+    await page.getByRole('heading', { name: 'Player info' }).waitFor(); // the roster has the same fields
     await page.getByLabel('Nickname').fill('Kid Poker II');
     await page.getByLabel('Nickname').press('Enter');
     await page.getByText('Saved', { exact: true }).waitFor();
@@ -328,17 +328,17 @@ test('the roster works with the keyboard alone, and says when it cannot be loade
     await page.getByText('Kid Poker II').waitFor();
 
     // An empty name is refused and explained; a complete one is added.
-    await button(page, 'Add Player').click();
+    await button(page, 'Add player').click();
     await page.getByText('A name is required.').waitFor();
     await page.getByLabel('Name', { exact: false }).first().fill('New Face');
-    await button(page, 'Add Player').click();
+    await button(page, 'Add player').click();
     await page.getByRole('link', { name: 'New Face' }).waitFor();
     expect(problems).toEqual([]);
 
     // A roster that cannot be read is not an empty roster.
     const db = new Database(path.join(dataDir, 'poker_manager.db'));
     db.exec('ALTER TABLE Players RENAME TO Hidden');
-    await page.getByRole('link', { name: 'Control Panel' }).click();
+    await page.getByRole('link', { name: 'Control panel' }).click();
     await newTournament.waitFor();
     await page.getByRole('link', { name: 'Players' }).click();
     await page.getByText('This could not be loaded.').waitFor();
@@ -415,7 +415,7 @@ test('menus, dialogs and errors follow the language, and a backup can be restore
 test('a form shows errors in view, and Escape does not throw away what was entered', async () => {
     const page = await launch();
     await app!.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(900, 600));
-    await button(page, 'New Tournament').click();
+    await button(page, 'New tournament').click();
     const name = page.getByPlaceholder('e.g. Friday Night Poker');
     await name.fill('Kept');
     for (let i = 0; i < 3; i++) await page.keyboard.press('Escape');
@@ -425,7 +425,7 @@ test('a form shows errors in view, and Escape does not throw away what was enter
     const db = new Database(path.join(dataDir, 'poker_manager.db'));
     db.exec("CREATE TRIGGER broken BEFORE INSERT ON Tournaments BEGIN SELECT RAISE(ABORT, 'disk full'); END");
     await page.getByText('The Poker Brat').scrollIntoViewIfNeeded();
-    await button(page, 'Create Tournament').click();
+    await button(page, 'Create tournament').click();
     const error = page.getByText('The tournament could not be created.', { exact: false });
     await error.waitFor();
     const isInView = await error.evaluate((e) => {
@@ -435,14 +435,14 @@ test('a form shows errors in view, and Escape does not throw away what was enter
     expect(isInView).toBe(true);
     db.exec('DROP TRIGGER broken');
     db.close();
-    await button(page, 'Create Tournament').click();
+    await button(page, 'Create tournament').click();
 
     // The order of the players still in is kept as well, and the clock waits.
     await button(page, 'Randomize').click();
     await button(page, 'OK').click();
     await button(page, 'Play').click();
     await button(page, 'Terminate').click();
-    const finalize = page.getByRole('dialog', { name: 'Finalize Standings' });
+    const finalize = page.getByRole('dialog', { name: 'Finalize standings' });
     await finalize
         .getByRole('button', { name: /^Move down:/ })
         .first()
@@ -460,8 +460,8 @@ test('a structure that cannot be read does not block the editor window', async (
     const db = new Database(path.join(dataDir, 'poker_manager.db'));
     db.exec("UPDATE Structures SET data = '{oops' WHERE name = 'Standard Turbo'");
     db.close();
-    await page.getByRole('link', { name: 'Structure' }).click();
-    const edit = button(page, 'Edit');
+    await page.getByRole('link', { name: 'Structures' }).click();
+    const edit = buttonsFor(page, 'Edit');
     const [editor] = await Promise.all([app!.waitForEvent('window'), edit.first().click()]);
     await resize('structure-editor');
     editor.setDefaultTimeout(10_000);
@@ -525,6 +525,7 @@ test('long amounts fit on the projector', async () => {
                 const texts = document.createTreeWalker(document.querySelector('#root')!, NodeFilter.SHOW_TEXT);
                 const isCutOff = (text: Node) => {
                     const element = text.parentElement!;
+                    if (element.closest('.sr-only')) return false; // the same text is visible next to it
                     const range = document.createRange();
                     range.selectNodeContents(text);
                     const box = range.getBoundingClientRect();
@@ -551,9 +552,9 @@ test('long amounts fit on the projector', async () => {
 test('the structure editor never loses or overwrites work', async () => {
     const page = await launch();
     const names = () => page.evaluate(async () => (await window.api.getStructures()).map((s) => s.name));
-    await page.getByRole('link', { name: 'Structure' }).click();
+    await page.getByRole('link', { name: 'Structures' }).click();
 
-    const [editor] = await Promise.all([app!.waitForEvent('window'), button(page, 'Edit').first().click()]);
+    const [editor] = await Promise.all([app!.waitForEvent('window'), buttonsFor(page, 'Edit').first().click()]);
     const name = editor.getByPlaceholder('e.g. Weekly Turbo');
     const question = editor.getByRole('dialog');
     await expect.poll(() => name.inputValue()).toBe('Standard Turbo');
@@ -562,26 +563,26 @@ test('the structure editor never loses or overwrites work', async () => {
 
     // Asking for a new structure with unsaved changes: keep them, then discard them.
     await name.fill('Changed');
-    await button(page, 'Create New Structure').click();
+    await button(page, 'Create new structure').click();
     await question.getByRole('button', { name: 'Cancel' }).click();
     expect(await name.inputValue()).toBe('Changed');
-    await button(page, 'Create New Structure').click();
+    await button(page, 'Create new structure').click();
     await question.getByRole('button', { name: 'Discard changes' }).click();
     await expect.poll(() => name.inputValue()).toBe('');
 
     // The new structure is added; it used to replace the one that was open before.
     await name.fill('Brand New');
-    await button(editor, 'Add Level').click();
-    await button(editor, 'Add Break').click();
+    await button(editor, 'Add level').click();
+    await button(editor, 'Add break').click();
     // A cleared field is not a 0, and must be filled in before saving.
-    const duration = editor.getByLabel('Break Time: Duration');
+    const duration = editor.getByLabel('Break: Duration');
     await duration.fill('');
     await button(editor, 'Save').click();
     await editor.getByText('Every break must last at least 1 minute', { exact: false }).waitFor();
     await duration.pressSequentially('5');
     expect(await duration.inputValue()).toBe('5');
     // The break goes first, without a mouse.
-    await editor.getByRole('button', { name: 'Move up: Break Time' }).press('Enter');
+    await editor.getByRole('button', { name: 'Move up: Break' }).press('Enter');
     await button(editor, 'Save').click();
     await editor.getByText('Structure saved successfully!').waitFor();
     expect(await names()).toEqual(['Standard Turbo', 'Deep Stack', 'Brand New']);

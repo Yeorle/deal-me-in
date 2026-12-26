@@ -188,7 +188,7 @@ const EffectControls: React.FC<EffectControlsProps> = ({ color, onColor, sizeLab
             <ColorInput label={t('projectorDesigner.color')} value={color} onChange={onColor} />
             <div className="min-w-[12rem] flex-1">
                 <label htmlFor={id} className="mb-1.5 block text-xs text-ink-muted">
-                    {sizeLabel}: {size} px
+                    {sizeLabel} ({size} px)
                 </label>
                 <input
                     id={id}

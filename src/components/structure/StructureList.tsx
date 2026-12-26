@@ -8,7 +8,6 @@ import ConfirmationModal from '../../ui/ConfirmationModal';
 import ErrorBanner from '../../ui/ErrorBanner';
 import LoadError from '../../ui/LoadError';
 import Page from '../../ui/Page';
-import { formatDuration } from '../../utils/format';
 import { summarize } from './structureForm';
 
 const loadStructures = () => window.api.getStructures();
@@ -85,7 +84,7 @@ interface StructureCardProps {
 }
 
 const StructureCard: React.FC<StructureCardProps> = ({ structure, onEdit, onDelete }) => {
-    const { t, formatNumber } = useSettings();
+    const { t, formatNumber, formatDuration } = useSettings();
     const summary = summarize(structure);
     const blinds = (level?: { smallBlind: number | null; bigBlind: number | null }) =>
         level ? `${formatNumber(level.smallBlind ?? 0)} / ${formatNumber(level.bigBlind ?? 0)}` : '–';
@@ -108,10 +107,21 @@ const StructureCard: React.FC<StructureCardProps> = ({ structure, onEdit, onDele
                 ))}
             </dl>
             <div className="mt-auto flex gap-2">
-                <Button size="sm" className="flex-1" onClick={onEdit}>
+                <Button
+                    size="sm"
+                    className="flex-1"
+                    aria-label={`${t('common.edit')}: ${structure.name}`}
+                    onClick={onEdit}
+                >
                     {t('common.edit')}
                 </Button>
-                <Button size="sm" variant="danger" className="flex-1" onClick={onDelete}>
+                <Button
+                    size="sm"
+                    variant="quiet"
+                    className="flex-1 hover:!text-danger"
+                    aria-label={`${t('common.delete')}: ${structure.name}`}
+                    onClick={onDelete}
+                >
                     {t('common.delete')}
                 </Button>
             </div>

@@ -9,6 +9,7 @@ export interface SettingsContextValue extends AppSettings {
     // In the currency of the settings, unless the tournament has its own.
     formatMoney: (amount: number, currency?: string) => string;
     formatNumber: (n: number) => string;
+    formatDuration: (seconds: number) => string;
     setLanguage: (language: Language) => Promise<void>;
     setAccentColor: (accent: AccentName) => Promise<void>;
     setCurrency: (currency: CurrencyCode) => Promise<void>;

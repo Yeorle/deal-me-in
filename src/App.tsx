@@ -56,7 +56,7 @@ const AppContent: React.FC = () => {
                                 to={to}
                                 end={to === '/'}
                                 className={({ isActive }) =>
-                                    `flex min-h-11 items-center gap-2.5 rounded px-3 text-sm transition-colors ${isActive ? 'bg-surface font-semibold shadow-raised' : 'font-medium text-ink-muted hover:bg-ink/5 hover:text-ink'}`
+                                    `flex min-h-11 items-center gap-2.5 rounded px-3 text-sm transition-colors ${isActive ? 'bg-surface font-semibold shadow-raised ring-1 ring-accent' : 'font-medium text-ink-muted hover:bg-ink/5 hover:text-ink'}`
                                 }
                             >
                                 <NavIcon name={icon} />
@@ -69,7 +69,7 @@ const AppContent: React.FC = () => {
                 </nav>
             )}
 
-            <main className="flex-1 overflow-auto bg-surface-sunken text-ink relative">
+            <main className={`relative flex-1 overflow-auto ${isProjector ? '' : '[scrollbar-gutter:stable]'}`}>
                 <Routes>
                     <Route path="/" element={<ControlPanel />} />
                     <Route path="/players" element={<PlayerManagement />} />

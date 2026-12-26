@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppSettings, ProjectorTheme } from '../../shared/types';
-import { formatMoney, formatNumber } from '../utils/format';
+import { formatDuration, formatMoney, formatNumber } from '../utils/format';
 import { isOne, translate } from './translations';
 import { applyAccent } from './accents';
 import { SettingsContext, SettingsContextValue } from './context';
@@ -59,6 +59,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
             tn: (n, one, other) => translate(settings.language, isOne(n, settings.language) ? one : other, { n }),
             formatMoney: (amount, currency) => formatMoney(amount, currency ?? settings.currency, settings.language),
             formatNumber: (n) => formatNumber(n, settings.language),
+            formatDuration: (seconds) => formatDuration(seconds, settings.language),
             setLanguage: (language) => window.api.setSetting('language', language),
             setAccentColor: (accent) => window.api.setSetting('accentColor', accent),
             setCurrency: (currency) => window.api.setSetting('currency', currency),

@@ -45,7 +45,6 @@ const PlayerPicker: React.FC<PlayerPickerProps> = ({ players, selectedIds, onCha
                             key={player.id}
                             type="button"
                             aria-pressed={isSelected}
-                            title={player.name}
                             onClick={() =>
                                 onChange(
                                     isSelected
@@ -53,7 +52,7 @@ const PlayerPicker: React.FC<PlayerPickerProps> = ({ players, selectedIds, onCha
                                         : [...selectedIds, player.id],
                                 )
                             }
-                            className={`flex min-h-11 items-center gap-2.5 rounded px-3 py-1.5 text-left transition-colors ${
+                            className={`flex min-h-[52px] items-center gap-2.5 rounded px-3 py-1.5 text-left transition-colors ${
                                 isSelected
                                     ? 'bg-surface text-ink shadow-raised hover:bg-surface-raised'
                                     : 'bg-surface-well text-ink-muted shadow-well hover:text-ink'
@@ -61,7 +60,9 @@ const PlayerPicker: React.FC<PlayerPickerProps> = ({ players, selectedIds, onCha
                         >
                             <Tick isOn={isSelected} />
                             <span className="min-w-0 flex-1">
-                                <span className="block truncate text-sm font-semibold">{player.name}</span>
+                                <span className="block truncate text-sm font-semibold" title={player.name}>
+                                    {player.name}
+                                </span>
                                 <span className="block truncate text-xs text-ink-muted">{player.nickname}</span>
                             </span>
                         </button>
@@ -76,7 +77,7 @@ const Tick: React.FC<{ isOn: boolean }> = ({ isOn }) => (
     <span
         aria-hidden
         className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-[5px] ${
-            isOn ? 'bg-accent text-white' : 'border border-line-field'
+            isOn ? 'bg-accent text-white' : 'border border-ink-muted'
         }`}
     >
         {isOn && (

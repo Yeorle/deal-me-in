@@ -9,7 +9,7 @@ import Page from '../ui/Page';
 import RowLink from '../ui/RowLink';
 import SectionTitle from '../ui/SectionTitle';
 import Table from '../ui/Table';
-import { formatDuration, formatEuropeanDateTime } from '../utils/format';
+import { formatEuropeanDateTime } from '../utils/format';
 import { placeLabel } from '../utils/place';
 import PlayerForm from './PlayerForm';
 import RecordPanel, { Figure } from './RecordPanel';
@@ -21,7 +21,7 @@ const PlayerProfile: React.FC = () => {
     const profile = useLoad(useCallback(() => window.api.getPlayerProfile(id), [id]));
 
     return (
-        <Page width="medium" back={{ to: '/players', label: t('profile.back') }}>
+        <Page back={{ to: '/players', label: t('profile.back') }}>
             {profile.status === 'failed' && <LoadError onRetry={profile.reload} />}
             {profile.status === 'ready' && !profile.data && (
                 <p className="text-lg font-semibold">{t('profile.notFound')}</p>
@@ -49,7 +49,7 @@ const PlayerProfile: React.FC = () => {
 };
 
 const PlayerPanel: React.FC<{ profile: PlayerProfileData }> = ({ profile }) => {
-    const { t, currency } = useSettings();
+    const { t, currency, formatDuration } = useSettings();
     const { player, stats, earnings_by_currency } = profile;
     // One total per currency: amounts in different currencies cannot be added up.
     const totals = earnings_by_currency.length > 0 ? earnings_by_currency : [{ currency, total: 0 }];
@@ -90,7 +90,7 @@ const PlayerPanel: React.FC<{ profile: PlayerProfileData }> = ({ profile }) => {
 };
 
 const PlayHistory: React.FC<{ profile: PlayerProfileData }> = ({ profile: { history } }) => {
-    const { t } = useSettings();
+    const { t, formatDuration } = useSettings();
     return (
         <section>
             <SectionTitle>{t('profile.playHistory')}</SectionTitle>

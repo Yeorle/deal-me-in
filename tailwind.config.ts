@@ -6,7 +6,6 @@ export default {
         extend: {
             colors: {
                 accent: {
-                    50: 'var(--accent-50)',
                     100: 'var(--accent-100)',
                     200: 'var(--accent-200)',
                     DEFAULT: 'var(--accent-500)',
@@ -48,7 +47,6 @@ export default {
                 sans: ['"DM Sans"', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'sans-serif'],
             },
             fontSize: {
-                micro: ['12px', { lineHeight: '16px' }],
                 xs: ['13px', { lineHeight: '18px' }],
                 sm: ['15px', { lineHeight: '22px' }],
             },
@@ -61,7 +59,7 @@ export default {
             boxShadow: {
                 raised: '0 0 0 1px rgb(24 27 33 / 0.05), 0 1px 2px rgb(24 27 33 / 0.18), 0 4px 10px -4px rgb(24 27 33 / 0.25)',
                 card: '0 1px 2px rgb(24 27 33 / 0.12), 0 10px 24px -10px rgb(24 27 33 / 0.28)',
-                panel: '0 2px 4px rgb(24 27 33 / 0.3), 0 18px 36px -14px rgb(24 27 33 / 0.6)',
+                panel: '0 1px 2px rgb(24 27 33 / 0.2), 0 18px 36px -14px rgb(24 27 33 / 0.6)',
                 well: 'inset 0 1px 3px rgb(24 27 33 / 0.22)',
             },
         },
