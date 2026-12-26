@@ -6,7 +6,7 @@ import { parseSettings } from '../src/i18n/parseSettings';
 import { dictionaries, isOne, translate, type TranslationKey } from '../src/i18n/translations';
 import { CLOCK_COLORS, clockLabel, clockPhase } from '../src/utils/clock';
 import { contrastRatio } from '../src/utils/contrast';
-import { currencySymbol, formatMoney } from '../src/utils/format';
+import { currencySymbol, formatDuration, formatMoney } from '../src/utils/format';
 import { initials } from '../src/utils/initials';
 import { blindsToShow, levelNumber, nextBlinds } from '../src/utils/levels';
 
@@ -102,6 +102,17 @@ describe('the blinds on the control panel', () => {
     ])('%s', (_when, index, main, following) => {
         const shown = blindsToShow(levels, index);
         expect([shown.main?.smallBlind, shown.following?.smallBlind]).toEqual([main, following]);
+    });
+});
+
+describe('durations', () => {
+    it.each([
+        [0, '0m', '0 min'],
+        [47 * 60 + 59, '47m', '47 min'],
+        [2 * 3600 + 5 * 60, '2h 05m', '2 h 05'],
+    ])('of %i seconds follow the language', (seconds, en, fr) => {
+        expect(formatDuration(seconds, 'en')).toBe(en);
+        expect(formatDuration(seconds, 'fr').replace(/\s/g, ' ')).toBe(fr);
     });
 });
 

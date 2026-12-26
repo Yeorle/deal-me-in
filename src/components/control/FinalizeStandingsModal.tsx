@@ -9,7 +9,6 @@ import Earnings from '../../ui/Earnings';
 import Modal from '../../ui/Modal';
 import SectionTitle from '../../ui/SectionTitle';
 import Table from '../../ui/Table';
-import { formatDuration } from '../../utils/format';
 import { placeLabel } from '../../utils/place';
 
 interface Standings {
@@ -181,7 +180,7 @@ const StandingsTable: React.FC<StandingsTableProps> = ({
     disabled,
     onReorder,
 }) => {
-    const { t, formatMoney } = useSettings();
+    const { t, formatMoney, formatDuration } = useSettings();
     if (rows.length === 0) return null;
 
     return (

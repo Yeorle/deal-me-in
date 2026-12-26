@@ -10,7 +10,7 @@ import Page from '../ui/Page';
 import RowLink from '../ui/RowLink';
 import SectionTitle from '../ui/SectionTitle';
 import Table from '../ui/Table';
-import { formatDuration, formatEuropeanDateTime } from '../utils/format';
+import { formatEuropeanDateTime } from '../utils/format';
 import { placeLabel } from '../utils/place';
 import RecordPanel, { Figure } from './RecordPanel';
 import RowName from './RowName';
@@ -37,7 +37,7 @@ const TournamentResultsView: React.FC = () => {
 };
 
 const Results: React.FC<TournamentResultsData> = ({ tournament, results }) => {
-    const { t, formatMoney } = useSettings();
+    const { t, formatMoney, formatDuration } = useSettings();
     const money = (n: number) => formatMoney(n, tournament.currency);
     const prizePool = results.reduce((sum, r) => sum + r.prize, 0);
     const winner = results.find((r) => r.place === 1); // there is none when it was archived without results

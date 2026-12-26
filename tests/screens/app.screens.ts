@@ -351,7 +351,7 @@ const mainWindow = (language: Language, sizes: Size[], editorSizes: Size[]) =>
         await page.getByRole('dialog').getByText('Fedor Holz').waitFor();
         await shoot(page, 'dialog-new-tournament');
         await shoot(page, 'dialog-new-tournament-visible', 'visible');
-        await closeDialog(page, t('common.close'));
+        await closeDialog(page, t('common.cancel'));
 
         // 18 entries start at three tables. With four of them out, two tables of 8 are left.
         await createTournament(page, { structureId });

@@ -49,7 +49,7 @@ const TournamentCreator: React.FC<TournamentCreatorProps> = ({ currentName, onCl
             <Modal
                 title={t('creator.title')}
                 onEscape={onClose}
-                footer={<Button onClick={onClose}>{t('common.close')}</Button>}
+                footer={<Button onClick={onClose}>{t('common.cancel')}</Button>}
             >
                 <LoadError onRetry={choices.reload} />
             </Modal>
@@ -112,7 +112,7 @@ const CreatorForm: React.FC<CreatorFormProps> = ({ structures, players, currentN
                         {problem && t(problem)}
                     </span>
                     <Button variant="quiet" onClick={onClose} disabled={isSaving}>
-                        {t('common.close')}
+                        {t('common.cancel')}
                     </Button>
                     <Button variant="primary" onClick={handleCreate} disabled={isSaving || !!problem}>
                         {t(isSaving ? 'creator.creating' : 'creator.create')}

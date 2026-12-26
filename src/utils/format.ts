@@ -83,11 +83,12 @@ export const formatHMS = (totalSeconds: number): string => {
     return `${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
 };
 
-// Human-readable duration from a number of seconds, e.g. "2h 05m", "47m", "0m".
-export const formatDuration = (totalSeconds: number): string => {
+// "2h 05m" or "47m", and in French "2 h 05" or "47 min": there, m is a metre.
+export const formatDuration = (totalSeconds: number, language: Language): string => {
     const s = Math.max(0, Math.floor(totalSeconds || 0));
     const hours = Math.floor(s / 3600);
     const minutes = Math.floor((s % 3600) / 60);
-    if (hours > 0) return `${hours}h ${String(minutes).padStart(2, '0')}m`;
-    return `${minutes}m`;
+    const padded = String(minutes).padStart(2, '0');
+    if (language === 'fr') return hours > 0 ? `${hours}\u00a0h\u00a0${padded}` : `${minutes}\u00a0min`;
+    return hours > 0 ? `${hours}h ${padded}m` : `${minutes}m`;
 };

@@ -5,7 +5,7 @@ import { useSettings } from '../../i18n/useSettings';
 import Digits from '../../ui/Digits';
 import ErrorBanner from '../../ui/ErrorBanner';
 import { CLOCK_COLORS, type ClockColors, clockLabel, clockPhase } from '../../utils/clock';
-import { formatClock, formatDuration, formatHMS } from '../../utils/format';
+import { formatClock, formatHMS } from '../../utils/format';
 import { blindsToShow } from '../../utils/levels';
 import TimeSlider from './TimeSlider';
 
@@ -19,7 +19,7 @@ const CALM: ClockColors = {
 };
 
 const ClockPanel: React.FC<{ state: TournamentState }> = ({ state }) => {
-    const { t, tn } = useSettings();
+    const { t, tn, formatDuration } = useSettings();
     const { error, run, clearError } = useAction();
     const waitingId = useId();
     // What the slider shows while the operator drags it. It means nothing anymore once the
@@ -33,6 +33,7 @@ const ClockPanel: React.FC<{ state: TournamentState }> = ({ state }) => {
     const duration = state.currentLevel?.duration ?? 0;
     const timeLeft = drag?.level === state.currentLevelIndex ? drag.timeLeft : state.timeLeftInLevel;
     const isBreak = !!state.currentLevel?.isBreak;
+    const isBreakNext = !isBreak && !!state.nextLevel?.isBreak;
     const { main, following } = blindsToShow(state.levels, state.currentLevelIndex);
     // Null without another break, and 0 during one.
     const untilBreak = state.timeUntilNextBreak
@@ -67,7 +68,7 @@ const ClockPanel: React.FC<{ state: TournamentState }> = ({ state }) => {
                 <div className="flex items-baseline justify-between gap-4 text-[color:var(--clock-soft)]">
                     <h3 className="text-sm font-bold min-[1260px]:text-base">{clockLabel(state, t)}</h3>
                     <span className="text-xs min-[1260px]:text-sm">
-                        <Digits>{t('controlPanel.elapsed', { time: formatDuration(state.elapsedTime) })}</Digits>
+                        {t('controlPanel.elapsed', { time: formatDuration(state.elapsedTime) })}
                     </span>
                 </div>
 
@@ -91,7 +92,7 @@ const ClockPanel: React.FC<{ state: TournamentState }> = ({ state }) => {
                         )}
                         {following ? (
                             <Blinds
-                                label={t(isBreak ? 'clock.then' : 'clock.next')}
+                                label={t(isBreak ? 'clock.then' : isBreakNext ? 'clock.afterBreak' : 'clock.next')}
                                 blinds={following}
                                 size="text-[length:min(22px,380px/var(--length))] min-[1260px]:text-[length:min(26px,312px/var(--length))]"
                                 untilBreak={untilBreak}
