@@ -7,10 +7,12 @@ interface ConfirmationModalProps {
     onClose: () => void;
     onConfirm: () => void;
     title: string;
+    subtitle?: string;
     message: string;
     // Must be ticked first: for what deletes data.
     checkboxLabel?: string;
     confirmButtonText: string;
+    cancelButtonText?: string;
     isDestructive?: boolean;
     // Why the confirmed action failed. The dialog stays open to try again.
     error?: string | null;
@@ -21,9 +23,11 @@ const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
     onClose,
     onConfirm,
     title,
+    subtitle,
     message,
     checkboxLabel,
     confirmButtonText,
+    cancelButtonText,
     isDestructive = false,
     error = null,
 }) => {
@@ -33,12 +37,13 @@ const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
     return (
         <Modal
             title={title}
+            subtitle={subtitle}
             onEscape={onClose}
             error={error}
             footer={
                 <>
                     <Button variant="quiet" onClick={onClose}>
-                        {t('common.cancel')}
+                        {cancelButtonText ?? t('common.cancel')}
                     </Button>
                     <Button
                         variant={isDestructive ? 'danger' : 'primary'}

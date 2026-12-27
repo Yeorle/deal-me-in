@@ -87,6 +87,7 @@ export const tournamentHandlers = {
     seatPlayer: (playerId, table, seat) => tournamentManager.seatPlayer(playerId, table, seat),
     bustPlayer: (id) => tournamentManager.bustPlayer(id),
     unbustPlayer: (id) => tournamentManager.unbustPlayer(id),
+    undo: (actionId) => tournamentManager.undo(actionId),
     getStandings: () => tournamentManager.getStandings(),
     finalizeTournament: (survivorIds, eliminatedIds) => tournamentManager.finalize(survivorIds, eliminatedIds),
     stopTournament: () => tournamentManager.reset(),

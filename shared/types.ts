@@ -146,7 +146,7 @@ export interface PlayerProfileData {
 
 export type SeatLocation = { kind: 'unassigned' } | { kind: 'seat'; tableNumber: number; seatNumber: number };
 
-export type SeatMoveReason = 'random' | 'manual' | 'merge' | 'balance' | 'final-table';
+export type SeatMoveReason = 'random' | 'manual' | 'merge' | 'balance' | 'final-table' | 'undo';
 
 export interface SeatMove {
     playerName: string;
@@ -201,6 +201,9 @@ export interface AppSettings {
     sound: SoundSettings;
 }
 
+// What the operator can take back.
+export type UndoAction = 'bust' | 'unbust' | 'seat' | 'draw' | 'nextLevel' | 'previousLevel' | 'setTime';
+
 export interface TournamentState {
     id?: number;
     currentLevelIndex: number;
@@ -230,6 +233,8 @@ export interface TournamentState {
     // The last attempt to save failed: changes since then would be lost if the
     // app closed now.
     saveFailed: boolean;
+    // The last thing the operator did, if it can be undone: window.api.undo(id).
+    undo?: { id: number; action: UndoAction; playerNames: string[] };
 }
 
 export type SoundCue = 'level-warning' | 'level-start' | 'break-start' | 'eliminate';

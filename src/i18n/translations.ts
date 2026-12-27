@@ -239,6 +239,21 @@ const en = {
     'manage.unbustMessage': '{name} will be back in the tournament and needs a seat before the clock can start.',
 
     // SeatMovePopup
+    'undo.button': 'Undo',
+    'undo.title': 'Undo the last action?',
+    'undo.confirm': 'Undo',
+    'undo.keep': 'Cancel',
+    'undo.bust': 'Bust {name}',
+    'undo.unbust': 'Unbust {name}',
+    'undo.seat': 'Give {name} a seat',
+    'undo.draw': 'Randomize',
+    'undo.nextLevel': 'Next level',
+    'undo.previousLevel': 'Previous level',
+    'undo.setTime': 'Adjust time',
+    'undo.playersMessage':
+        'Everyone gets back the seat and the place they had before. If tables were changed because of it, that is undone as well. The clock keeps its time.',
+    'undo.clockMessage': 'The clock goes back to where it would be without this change.',
+
     'seatMoves.title': 'Seat changes',
     'seatMoves.player': 'Player',
     'seatMoves.from': 'From',
@@ -251,6 +266,7 @@ const en = {
     'seatMoves.reasonMerge': 'Tables merged',
     'seatMoves.reasonBalance': 'Tables balanced',
     'seatMoves.reasonFinalTable': 'Final table draw',
+    'seatMoves.reasonUndo': 'Last action undone',
 
     // Settings
     'settings.title': 'Settings',
@@ -627,6 +643,22 @@ const fr: Record<TranslationKey, string> = {
         '{name} sera de retour dans le tournoi et devra recevoir un siège avant de relancer le chrono.',
 
     // SeatMovePopup
+    'undo.button': 'Annuler',
+    'undo.title': 'Annuler la dernière action ?',
+    // Not « Annuler » for either: it would say both.
+    'undo.confirm': "Annuler l'action",
+    'undo.keep': 'Ne rien changer',
+    'undo.bust': 'Éliminer {name}',
+    'undo.unbust': 'Réintégrer {name}',
+    'undo.seat': 'Placer {name}',
+    'undo.draw': 'Tirer au sort',
+    'undo.nextLevel': 'Niveau suivant',
+    'undo.previousLevel': 'Niveau précédent',
+    'undo.setTime': 'Ajuster le temps',
+    'undo.playersMessage':
+        "Chacun retrouve le siège et la place qu'il avait avant. Si des tables ont changé à cause de cette action, c'est annulé aussi. Le chrono garde son temps.",
+    'undo.clockMessage': 'Le chrono revient là où il serait sans ce changement.',
+
     'seatMoves.title': 'Changements de siège',
     'seatMoves.player': 'Joueur',
     'seatMoves.from': 'Depuis',
@@ -639,6 +671,7 @@ const fr: Record<TranslationKey, string> = {
     'seatMoves.reasonMerge': 'Fusion des tables',
     'seatMoves.reasonBalance': 'Équilibrage auto',
     'seatMoves.reasonFinalTable': 'Tirage de la table finale',
+    'seatMoves.reasonUndo': 'Dernière action annulée',
 
     // Settings
     'settings.title': 'Paramètres',

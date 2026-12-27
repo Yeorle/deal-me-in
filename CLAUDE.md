@@ -39,7 +39,8 @@ Use these skills; they name every place that has to change together:
 
 ### The tournament
 
-- **Rules go into the modules, side effects into `manager.ts`.** `clock.ts`, `seating.ts`, `standings.ts` and `snapshot.ts` change one plain object and know nothing of Electron, the database or windows.
+- **Rules go into the modules, side effects into `manager.ts`.** `clock.ts`, `seating.ts`, `standings.ts`, `undo.ts` and `snapshot.ts` change one plain object and know nothing of Electron, the database or windows.
+- **Every action that changes the tournament goes through `act()` in `manager.ts`**, or undo takes it back without saying so. What must survive an undo, such as a new name, is changed in all copies.
 - **Pages never keep a copy of the tournament.** They render what `useTournamentState()` returns. `null` means that it has not arrived yet, not that nothing runs (`isActive` is false).
 - **People waiting for a seat count as playing.** Never take away a seat they need, or the night is blocked: Play is disabled while anyone waits.
 - **"Is this player out?" means "are they in `bustedPlayers`?"** An empty seat says nothing. The order of that list decides the places.
