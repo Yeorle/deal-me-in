@@ -20,11 +20,21 @@ export function buy(t: Tournament, playerId: number, kind: PurchaseKind): boolea
     const isOut = t.bustedPlayers.some((p) => p.id === playerId);
     if (kind === 'addOn' && (isOut || purchasesOf(t, playerId, 'addOn').length > 0)) return false;
 
-    if (isOut) {
-        // Not a mistake that is being corrected: their next elimination is a new one.
+    if (kind === 'rebuy') {
+        // Really back, so their next elimination is a new one. That also counts for someone who
+        // was brought back before and still waits for a seat.
         bringBack(t, playerId);
         forgetElimination(t, playerId);
     }
     t.purchases.push({ playerId, kind, price: offer.price, chips: offer.chips });
+    return true;
+}
+
+// Takes back the player's last rebuy or add-on that was recorded by mistake. Where they are in
+// the tournament stays as it is. Returns false if there is none.
+export function removePurchase(t: Tournament, playerId: number, kind: PurchaseKind): boolean {
+    const last = purchasesOf(t, playerId, kind).at(-1);
+    if (!last) return false;
+    t.purchases = t.purchases.filter((p) => p !== last);
     return true;
 }

@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import type { TournamentState } from '../../../shared/types';
 import { useAction } from '../../hooks/useAction';
 import { useLoad } from '../../hooks/useLoad';
@@ -24,6 +24,7 @@ const AddPlayersDialog: React.FC<AddPlayersDialogProps> = ({ state, onClose }) =
     const { error, run } = useAction();
     const [selectedIds, setSelectedIds] = useState<number[]>([]);
     const [newName, setNewName] = useState('');
+    const nameField = useRef<HTMLInputElement>(null);
     const [isSaving, setIsSaving] = useState(false);
 
     const entered = playerIdsOf(state);
@@ -36,20 +37,27 @@ const AddPlayersDialog: React.FC<AddPlayersDialogProps> = ({ state, onClose }) =
         setIsSaving(false);
         return isSaved;
     };
-    const handleNewPlayer = (e: React.SubmitEvent) => {
+    const name = newName.trim();
+    // Puts the name that was typed on the roster and selects it.
+    const addToRoster = async (): Promise<number[]> => {
+        if (!name) return selectedIds;
+        const ids = [...selectedIds, await window.api.addPlayer({ name, nickname: '', email: '' })];
+        setSelectedIds(ids);
+        setNewName('');
+        roster.reload();
+        return ids;
+    };
+    const handleNewPlayer = async (e: React.SubmitEvent) => {
         e.preventDefault();
-        const name = newName.trim();
         if (!name || isSaving) return;
-        void save(async () => {
-            const id = await window.api.addPlayer({ name, nickname: '', email: '' });
-            setSelectedIds((ids) => [...ids, id]);
-            setNewName('');
-            roster.reload();
-        });
+        await save(addToRoster);
+        nameField.current?.focus(); // there may be another one, and the button is disabled now
     };
+    // Whoever types a name and goes straight to "Add" means that player too.
     const handleEnter = async () => {
-        if (await save(() => window.api.enterPlayers(selectedIds))) onClose();
+        if (await save(async () => window.api.enterPlayers(await addToRoster()))) onClose();
     };
+    const count = selectedIds.length + (name ? 1 : 0);
 
     return (
         <Modal
@@ -66,10 +74,8 @@ const AddPlayersDialog: React.FC<AddPlayersDialogProps> = ({ state, onClose }) =
                     <Button variant="quiet" onClick={onClose} disabled={isSaving}>
                         {t('common.cancel')}
                     </Button>
-                    <Button variant="primary" onClick={handleEnter} disabled={isSaving || selectedIds.length === 0}>
-                        {selectedIds.length === 0
-                            ? t('lateEntry.add')
-                            : tn(selectedIds.length, 'lateEntry.addOne', 'lateEntry.addMany')}
+                    <Button variant="primary" onClick={handleEnter} disabled={isSaving || count === 0}>
+                        {count === 0 ? t('lateEntry.add') : tn(count, 'lateEntry.addOne', 'lateEntry.addMany')}
                     </Button>
                 </>
             }
@@ -87,6 +93,7 @@ const AddPlayersDialog: React.FC<AddPlayersDialogProps> = ({ state, onClose }) =
                     <Field label={t('lateEntry.newPlayer')} className="flex-1">
                         {(id) => (
                             <input
+                                ref={nameField}
                                 id={id}
                                 type="text"
                                 className={inputClass}
@@ -95,7 +102,7 @@ const AddPlayersDialog: React.FC<AddPlayersDialogProps> = ({ state, onClose }) =
                             />
                         )}
                     </Field>
-                    <Button type="submit" disabled={isSaving || !newName.trim()}>
+                    <Button type="submit" disabled={isSaving || !name}>
                         {t('lateEntry.addToRoster')}
                     </Button>
                 </form>

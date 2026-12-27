@@ -10,6 +10,7 @@ import {
     toConfig,
     type TournamentForm,
 } from '../src/components/creator/tournamentForm';
+import { followSuggestion } from '../src/components/creator/offersForm';
 import {
     addBreak,
     addLevel,
@@ -94,6 +95,7 @@ describe('the form for a new tournament', () => {
         ['creator.invalidLevel', { lastEntryLevel: 0 }],
         ['creator.invalidLevel', { rebuy: { price: 10, chips: 100, lastLevel: 1.5 } }],
         ['creator.invalidChips', { rebuy: { price: 10, chips: null, lastLevel: null } }],
+        ['creator.priceMissing', { rebuy: { price: null, chips: 100, lastLevel: null } }],
         ['creator.invalidChips', { addOn: { price: 10, chips: 0, lastLevel: null } }],
         ['creator.invalidAmount', { addOn: { price: NaN, chips: 100, lastLevel: null } }],
         ['creator.invalidAmount', { prizes: [{ key: 0, amount: NaN }] }],
@@ -121,9 +123,17 @@ describe('the form for a new tournament', () => {
         expect(toPrizeRows([])).toEqual([{ key: 0, amount: null }]);
     });
 
+    it('lets a rebuy follow the entry fee and the chips until they are changed', () => {
+        const suggestion = (price: number | null, chips: number) => ({ price, chips, lastLevel: null });
+        const offers = { lastEntryLevel: null, rebuy: suggestion(null, 100), addOn: suggestion(5, 100) };
+        const after = followSuggestion(offers, suggestion(null, 100), suggestion(20, 250));
+        expect(after.rebuy).toEqual(suggestion(20, 250));
+        expect(after.addOn).toEqual(suggestion(5, 250));
+    });
+
     it('takes over rebuys and add-ons, also free ones', () => {
         const rebuy = { price: 20, chips: 5000, lastLevel: 4 };
-        const config = toConfig(form({ rebuy, addOn: { price: null, chips: 2000, lastLevel: null } }));
+        const config = toConfig(form({ rebuy, addOn: { price: 0, chips: 2000, lastLevel: null } }));
         expect(config).toMatchObject({ rebuy, addOn: { price: 0, chips: 2000, lastLevel: null } });
     });
 

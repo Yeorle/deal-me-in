@@ -1898,6 +1898,32 @@ describe('rebuys and add-ons', () => {
         expect(paid(manager, 1)).toBe(70);
     });
 
+    it('counts someone who still waits after an un-bust as back in play', () => {
+        const manager = setup({ players: 6 });
+        for (const id of [1, 2, 3]) manager.bustPlayer(id);
+        manager.unbustPlayer(1);
+        manager.buy(1, 'rebuy');
+        manager.bustPlayer(1); // before they got a seat
+        expect(manager.getState().bustedPlayers.map((p) => p.id)).toEqual([2, 3, 1]);
+    });
+
+    it('can take back one that was recorded by mistake, long after', () => {
+        const manager = setup({ players: 6 });
+        manager.buy(1, 'rebuy');
+        manager.setOffers({ rebuy: { price: 30, chips: 8000, lastLevel: null }, addOn: null, lastEntryLevel: null });
+        manager.buy(1, 'rebuy');
+        manager.buy(2, 'rebuy');
+        manager.bustPlayer(1);
+        manager.removePurchase(1, 'rebuy');
+        expect(paid(manager, 1)).toBe(70); // the last one is gone
+        expect(paid(manager, 2)).toBe(80);
+        expect(manager.getState().bustedPlayers.map((p) => p.id)).toEqual([1]);
+        const { undo } = manager.getState();
+        manager.removePurchase(1, 'addOn');
+        manager.removePurchase(3, 'rebuy');
+        expect(manager.getState().undo).toEqual(undo);
+    });
+
     it('sells one add-on to each player who is still in', () => {
         const manager = setup({ players: 6 });
         manager.bustPlayer(1);
@@ -1967,11 +1993,13 @@ describe('rebuys and add-ons', () => {
     it('reads a damaged state without inventing money', () => {
         const good = { playerId: 1, kind: 'rebuy', price: 20, chips: 5000 };
         const bad = [null, { ...good, price: '20' }, { ...good, kind: 'gift' }, { ...good, chips: -1 }, { price: 5 }];
-        const state = { purchases: [good, ...bad], rebuy: { price: 5 }, addOn: 'yes', lastEntryLevel: -3 };
+        const prizes = [1, 1e12, 2.5].map((place) => ({ place, amount: 10 }));
+        const state = { prizes, purchases: [good, ...bad], rebuy: { price: 5 }, addOn: 'yes', lastEntryLevel: -3 };
         vi.mocked(getRunningTournament).mockReturnValueOnce(savedRow({ state: JSON.stringify(state) }));
         const manager = newManager();
         manager.load();
         expect(manager.getState()).toMatchObject({
+            prizes: [{ place: 1, amount: 10 }],
             purchases: [good],
             rebuy: null,
             addOn: null,

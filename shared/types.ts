@@ -244,6 +244,7 @@ export type UndoAction =
     | 'prizes'
     | 'rebuy'
     | 'addOn'
+    | 'removePurchase'
     | 'offers';
 
 export interface TournamentState {

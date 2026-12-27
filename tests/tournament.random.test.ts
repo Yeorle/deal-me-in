@@ -124,7 +124,7 @@ interface Setup {
 }
 
 type Operation =
-    | { do: 'enter' | 'bust' | 'unbust' | 'rebuy' | 'addOn'; id: number }
+    | { do: 'enter' | 'bust' | 'unbust' | 'rebuy' | 'addOn' | 'removePurchase'; id: number }
     | { do: 'seat'; id: number; pick: number }
     | { do: 'prizes'; first: number }
     | { do: 'wait' | 'setTimeLeft'; seconds: number }
@@ -163,7 +163,7 @@ function randomOperation(random: () => number, players: number): Operation {
     const id = 1 + Math.floor(random() * players);
     const roll = random();
     if (roll < 0.3) return { do: 'bust', id };
-    if (roll < 0.34) return { do: roll < 0.325 ? 'rebuy' : 'addOn', id };
+    if (roll < 0.34) return { do: roll < 0.32 ? 'rebuy' : roll < 0.332 ? 'addOn' : 'removePurchase', id };
     if (roll < 0.43) return { do: 'unbust', id };
     if (roll < 0.47) return { do: 'undo' };
     if (roll < 0.54) return { do: 'randomize' };
@@ -286,12 +286,19 @@ function play(seed: number, setup: Setup, operations: Operation[]) {
                 if (!model.entered.includes(operation.id)) break;
                 model.rebuys.push(operation.id);
                 // Really back, unlike after an un-bust.
-                if (model.out.delete(operation.id)) model.exits.delete(operation.id);
+                model.out.delete(operation.id);
+                model.exits.delete(operation.id);
                 break;
             case 'addOn':
                 manager.buy(operation.id, 'addOn');
                 if (wasPlaying && !model.addOns.includes(operation.id)) model.addOns.push(operation.id);
                 break;
+            case 'removePurchase': {
+                manager.removePurchase(operation.id, 'rebuy');
+                const last = model.rebuys.lastIndexOf(operation.id);
+                if (last >= 0) model.rebuys.splice(last, 1);
+                break;
+            }
             case 'prizes':
                 model.prizes = [{ place: 1, amount: operation.first }];
                 manager.setPrizes(model.prizes);

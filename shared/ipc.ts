@@ -60,6 +60,7 @@ export interface ApiRequests {
     setOffers(offers: Offers): void;
     // Someone who is out comes back with a rebuy and waits for a seat.
     buy(playerId: number, kind: PurchaseKind): void;
+    removePurchase(playerId: number, kind: PurchaseKind): void; // the last one, recorded by mistake
     getStandings(): StandingRow[];
     // Both lists best place first. Returns the id of the archived tournament.
     finalizeTournament(survivorIds: number[], eliminatedIds: number[]): number | null;
@@ -136,6 +137,7 @@ export const REQUESTS: Record<keyof ApiRequests, true> = {
     setPrizes: true,
     setOffers: true,
     buy: true,
+    removePurchase: true,
     getStandings: true,
     finalizeTournament: true,
     stopTournament: true,

@@ -49,7 +49,10 @@ export const playerHandlers = {
     },
 
     deletePlayer(id) {
+        tournamentManager.persist(); // the last save can have failed
         const runningTournaments = getRunningTournamentsWithPlayer(id);
+        const { name = '' } = tournamentManager.getState();
+        if (tournamentManager.hasPlayer(id) && !runningTournaments.includes(name)) runningTournaments.push(name);
         const deleted = runningTournaments.length === 0;
         if (deleted) deletePlayer(id);
         return { deleted, runningTournaments };

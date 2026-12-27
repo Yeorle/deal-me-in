@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import type { PlayerForm as PlayerFormData, PlayerRecord } from '../../shared/types';
 import { useAction } from '../hooks/useAction';
+import { useFocusRescue } from '../hooks/useFocusRescue';
 import { usePickedPhoto } from '../hooks/usePickedPhoto';
 import { useSettings } from '../i18n/useSettings';
 import Avatar from '../ui/Avatar';
@@ -28,6 +29,8 @@ const PlayerForm: React.FC<PlayerFormProps> = ({ player, onSave }) => {
     const { t } = useSettings();
     const [fields, setFields] = useState(() => toFields(player));
     const photo = usePickedPhoto();
+    const pickButton = useRef<HTMLButtonElement>(null);
+    const rescueFocus = useFocusRescue(pickButton);
     const { error, run, clearError } = useAction();
     const reading = useAction('players.photoUnreadable');
     const [isSaving, setIsSaving] = useState(false);
@@ -123,6 +126,7 @@ const PlayerForm: React.FC<PlayerFormProps> = ({ player, onSave }) => {
                         className="h-9 w-9 text-xs"
                     />
                     <FilePicker
+                        buttonRef={pickButton}
                         label={t('players.choosePhoto')}
                         accept="image/*"
                         onPick={(file) => {
@@ -138,6 +142,7 @@ const PlayerForm: React.FC<PlayerFormProps> = ({ player, onSave }) => {
                             onClick={() => {
                                 photoButton.action();
                                 setIsSaved(false);
+                                rescueFocus(); // without a photo to go back to, the button goes away
                             }}
                         >
                             {photoButton.label}

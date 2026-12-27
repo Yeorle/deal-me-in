@@ -15,7 +15,7 @@ const MuteButton: React.FC<MuteButtonProps> = ({ run }) => {
             variant={isMuted ? 'secondary' : 'quiet'}
             aria-pressed={isMuted}
             aria-label={t('controlPanel.mute')}
-            title={t('controlPanel.mute')}
+            title={t(isMuted ? 'controlPanel.unmute' : 'controlPanel.mute')}
             onClick={() => run(() => updateSound({ isMuted: !isMuted }))}
         >
             <svg

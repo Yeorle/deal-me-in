@@ -48,6 +48,8 @@ const OffersFields: React.FC<OffersFieldsProps> = ({ form, onChange, suggestion,
                                 <Field label={t('offers.price')} className="min-w-36 flex-1">
                                     {(id) => (
                                         <MoneyInput
+                                            // It keeps what is typed: a new suggestion needs a new field.
+                                            key={String(suggestion.price)}
                                             id={id}
                                             currency={currency}
                                             value={offer.price}

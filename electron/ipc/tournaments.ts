@@ -126,6 +126,7 @@ export const tournamentHandlers = {
         checkOffers(offers);
         tournamentManager.setOffers(offers);
     },
+    removePurchase: (playerId, kind) => tournamentManager.removePurchase(playerId, kind),
     buy: (playerId, kind) => tournamentManager.buy(playerId, kind),
     getStandings: () => tournamentManager.getStandings(),
     finalizeTournament: (survivorIds, eliminatedIds) => tournamentManager.finalize(survivorIds, eliminatedIds),

@@ -439,6 +439,14 @@ async function controlPanelParts({ page, t }: Session, shoot: Shoot, playerName:
     await closeDialog(page, t('common.cancel'));
     await press(page, t('controlPanel.menuPlayers'));
 
+    // Someone who is out and had bought something.
+    await page.evaluate(async () => {
+        const { tables } = await window.api.getTournamentState();
+        const { id } = tables[0].seats.find((seat) => seat.player)!.player!;
+        await window.api.buy(id, 'rebuy');
+        await window.api.bustPlayer(id);
+    });
+    await shoot(page, `${prefix}control-busted-after-rebuy`);
     await press(page, t('manage.unbust'));
     await dialogOpen(page);
     await shoot(page, `${prefix}dialog-unbust`);

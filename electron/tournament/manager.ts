@@ -35,7 +35,7 @@ import {
 } from './seating';
 import { readSnapshot, toSnapshot } from './snapshot';
 import { extraPaid, purchasesOf, totalChips, totalPaid } from './money';
-import { buy, changeOffers } from './rebuys';
+import { buy, changeOffers, removePurchase } from './rebuys';
 import { bringBack, eliminate, rankPlayers } from './standings';
 import {
     changePrizes,
@@ -371,6 +371,15 @@ export class TournamentManager {
             openTablesForWaiting(this.t);
             return [];
         });
+    }
+
+    public removePurchase(playerId: number, kind: PurchaseKind) {
+        this.act('removePurchase', [playerId], () => (removePurchase(this.t, playerId, kind) ? [] : null));
+    }
+
+    // Whether someone is in the tournament that is loaded, which can be ahead of the database.
+    public hasPlayer(playerId: number): boolean {
+        return everyone(this.t).some((p) => p.id === playerId);
     }
 
     // After an edit in the roster. Undefined leaves a value as it is, null removes it.
