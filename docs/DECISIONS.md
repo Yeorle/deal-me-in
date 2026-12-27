@@ -48,6 +48,14 @@ easy to rewrite, columns that are missing in an old backup get a default, and pe
 inside. An import replaces everything: merging two sets of players and results has no right
 answer in many cases.
 
+## A damaged database is looked for at every start, and can still be opened
+
+SQLite only notices a damaged page when it reads it, which can be weeks later or in the middle of
+a night. Checking everything takes some milliseconds. But often only an old tournament is damaged,
+and an app that refuses to start is worse than that. So the operator can open the database as it is
+as long as the players and the running tournaments can be read. The app does not try to save parts
+of a damaged database: nobody could tell what is missing. The file is kept for someone who can.
+
 ## After an import the windows reload, the app does not restart
 
 `app.relaunch()` does nothing in an AppImage, and in development it ends the server.

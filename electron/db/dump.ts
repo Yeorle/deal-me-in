@@ -88,8 +88,7 @@ export function getAllRowsForExport(): DataDumpRows {
 // Full-replace restore: wipe all five tables and re-insert with original ids
 // (TournamentResults references player_id/tournament_id, Tournaments references
 // structure_id). One transaction so any failure leaves the previous data intact.
-export function replaceAllData(rows: DataDumpRows) {
-    const database = getDB();
+export function replaceAllData(rows: DataDumpRows, database = getDB()) {
     const insertPlayer = database.prepare(`
     INSERT INTO Players (id, name, nickname, email, photo_path, is_deleted)
     VALUES (@id, @name, @nickname, @email, @photo_path, @is_deleted)
