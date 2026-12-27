@@ -46,7 +46,11 @@ export default defineConfig({
         __APP_VERSION__: JSON.stringify(pkg.version),
     },
     // The licenses of the libraries that end up in the app.
-    build: { license: LICENSES },
+    build: {
+        license: LICENSES,
+        // The app's own pages, and the one it serves to phones.
+        rolldownOptions: { input: ['index.html', 'phone.html'] },
+    },
     plugins: [
         react(),
         injectCsp(),
