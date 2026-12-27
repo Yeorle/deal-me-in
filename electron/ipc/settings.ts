@@ -10,6 +10,7 @@ const EDITABLE: Record<SettingKey, true> = {
     accentColor: true,
     currency: true,
     projectorTheme: true,
+    sound: true,
 };
 
 // The image files a projector theme refers to.

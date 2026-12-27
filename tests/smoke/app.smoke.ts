@@ -470,6 +470,88 @@ test('the control panel opens where it was, also after a crash', async () => {
     await expect.poll(() => inWindow('read')).toEqual({ ...moved, isMaximized: true });
 });
 
+test('the sounds can be made quieter and muted, and stay so', async () => {
+    let page = await launch();
+    // The sounds are not in the page, so remember each one that plays.
+    const listen = () =>
+        page.evaluate(() => {
+            const played: HTMLMediaElement[] = [];
+            Object.assign(window, { played });
+            const play = HTMLMediaElement.prototype.play;
+            HTMLMediaElement.prototype.play = function () {
+                played.push(this);
+                return play.call(this);
+            };
+        });
+    const played = () =>
+        page.evaluate(() =>
+            (window as unknown as { played: HTMLMediaElement[] }).played.map(({ volume, muted }) => ({
+                volume,
+                muted,
+            })),
+        );
+    await listen();
+    await page.getByRole('link', { name: 'Settings' }).click();
+    await button(page, 'Play a sound').click();
+    await expect.poll(played).toEqual([{ volume: 1, muted: false }]);
+    await page.getByRole('slider').focus();
+    for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowLeft');
+    await page.getByText('Volume (80%)').waitFor();
+    await expect.poll(played).toEqual([{ volume: 0.8, muted: false }]); // at once
+    // It never gets silent this way.
+    await page.keyboard.press('Home');
+    await page.getByText('Volume (5%)').waitFor();
+    for (let i = 0; i < 9; i++) await page.keyboard.press('ArrowRight');
+    await page.getByText('Volume (50%)').waitFor();
+    // Moved faster than it can be saved, it must not jump back to where it was.
+    const seen = await page.evaluate(async () => {
+        const slider = document.querySelector<HTMLInputElement>('input[type=range]')!;
+        const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+        const seen: string[] = [];
+        for (let volume = 55; volume <= 95; volume += 5) {
+            setValue.call(slider, String(volume));
+            slider.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+        const end = performance.now() + 300;
+        while (performance.now() < end) {
+            await new Promise((resolve) => setTimeout(resolve));
+            seen.push(slider.value);
+        }
+        return [...new Set(seen)];
+    });
+    expect(seen).toEqual(['95']);
+    for (let i = 0; i < 9; i++) await page.keyboard.press('ArrowLeft');
+    await page.getByText('Volume (50%)').waitFor();
+
+    await page.getByRole('link', { name: 'Control panel' }).click();
+    await button(page, 'New tournament').click();
+    await page.getByPlaceholder('e.g. Friday Night Poker').fill('Quiet Night');
+    await button(page, 'Create tournament').click();
+    await button(page, 'Randomize').click();
+    await button(page, 'OK').click();
+    const mute = button(page, 'Mute sounds');
+    expect(await mute.getAttribute('aria-pressed')).toBe('false');
+    await mute.click();
+    await expect.poll(() => mute.getAttribute('aria-pressed')).toBe('true');
+    await expect.poll(played).toEqual([{ volume: 0.5, muted: true }]);
+    await bustFirstSeatedPlayer(page);
+    await expect.poll(played).toEqual([
+        { volume: 0.5, muted: true },
+        { volume: 0.5, muted: true },
+    ]);
+
+    // Still muted the next time, and as loud as before afterwards.
+    await quitApp(app!);
+    page = await launch();
+    await listen();
+    expect(await button(page, 'Mute sounds').getAttribute('aria-pressed')).toBe('true');
+    await button(page, 'Mute sounds').click();
+    await expect.poll(() => button(page, 'Mute sounds').getAttribute('aria-pressed')).toBe('false');
+    await bustFirstSeatedPlayer(page);
+    await expect.poll(played).toEqual([{ volume: 0.5, muted: false }]);
+    expect(problems).toEqual([]);
+});
+
 test('menus, dialogs and errors follow the language, and a backup can be restored', async () => {
     const page = await launch();
     const menu = () => app!.evaluate(({ Menu }) => Menu.getApplicationMenu()?.items.map((item) => item.label) ?? []);

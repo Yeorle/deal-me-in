@@ -57,6 +57,7 @@ const en = {
     'controlPanel.adjustTime': 'Adjust time',
     'controlPanel.openProjector': 'Open projector',
     'controlPanel.closeProjector': 'Close projector',
+    'controlPanel.mute': 'Mute sounds',
     'controlPanel.terminate': 'Terminate',
     'controlPanel.views': 'Show',
     'controlPanel.elapsed': 'Elapsed {time}',
@@ -265,6 +266,11 @@ const en = {
     'settings.currencyUSD': 'US dollar ($)',
     'settings.currencyGBP': 'British pound (£)',
     'settings.currencyCHF': 'Swiss franc (CHF)',
+    'settings.sound': 'Sounds',
+    'settings.soundDesc':
+        'At the start of a level or a break, just before it ends, and when a player is out. During a tournament you can also mute them at the top of the control panel.',
+    'settings.soundVolume': 'Volume ({n}%)',
+    'settings.soundTest': 'Play a sound',
     'settings.backup': 'Backup',
     'settings.backupDesc':
         'Export all data (players, tournaments, structures, results, settings, photos) to a single backup file, or restore from one. Anyone who has the file can read the names, emails and photos in it.',
@@ -430,6 +436,7 @@ const fr: Record<TranslationKey, string> = {
     'controlPanel.adjustTime': 'Ajuster le temps',
     'controlPanel.openProjector': 'Ouvrir le projecteur',
     'controlPanel.closeProjector': 'Fermer le projecteur',
+    'controlPanel.mute': 'Couper le son',
     'controlPanel.terminate': 'Terminer',
     'controlPanel.views': 'Afficher',
     'controlPanel.elapsed': 'Écoulé : {time}',
@@ -643,6 +650,11 @@ const fr: Record<TranslationKey, string> = {
     'settings.currencyUSD': 'Dollar US ($)',
     'settings.currencyGBP': 'Livre sterling (£)',
     'settings.currencyCHF': 'Franc suisse (CHF)',
+    'settings.sound': 'Sons',
+    'settings.soundDesc':
+        "Au début d'un niveau ou d'une pause, juste avant la fin, et quand un joueur est éliminé. Pendant un tournoi, vous pouvez aussi les couper en haut du tableau de bord.",
+    'settings.soundVolume': 'Volume ({n} %)',
+    'settings.soundTest': 'Écouter un son',
     'settings.backup': 'Sauvegarde',
     'settings.backupDesc':
         "Exportez toutes les données (joueurs, tournois, structures, résultats, paramètres, photos) dans un fichier de sauvegarde unique, ou restaurez-en un. Toute personne qui a le fichier peut lire les noms, e-mails et photos qu'il contient.",

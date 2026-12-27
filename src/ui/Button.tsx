@@ -15,7 +15,7 @@ const VARIANTS: Record<Variant, string> = {
     quietAccent: 'text-accent-700 enabled:hover:bg-accent-100 disabled:opacity-40',
 };
 
-const SIZES = { sm: 'min-h-9 px-3 text-xs', md: 'min-h-11 px-4 text-sm' };
+const SIZES = { sm: 'min-h-9 px-3 text-xs', md: 'min-h-11 px-4 text-sm', icon: 'min-h-11 w-11' };
 
 interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
     variant?: Variant;

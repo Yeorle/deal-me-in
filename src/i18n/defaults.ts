@@ -16,9 +16,13 @@ export const DEFAULT_PROJECTOR_THEME: ProjectorTheme = {
     textOutlineWidth: 2,
 };
 
+// Quiet, but not silent.
+export const MIN_VOLUME = 5;
+
 export const DEFAULT_SETTINGS: AppSettings = {
     language: 'en',
     accentColor: 'slate',
     currency: 'EUR',
     projector: DEFAULT_PROJECTOR_THEME,
+    sound: { volume: 100, isMuted: false },
 };

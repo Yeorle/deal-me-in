@@ -49,7 +49,7 @@ const Panel: React.FC<PanelProps> = ({ state, hasFailed, reload }) => {
                 <h2
                     ref={heading}
                     tabIndex={-1}
-                    className="line-clamp-2 min-w-32 flex-1 [outline-style:none] break-words text-xl font-bold leading-6 tracking-tight min-[1260px]:text-2xl min-[1260px]:leading-7"
+                    className="line-clamp-2 min-w-28 flex-1 [outline-style:none] break-words text-xl font-bold leading-6 tracking-tight min-[1260px]:text-2xl min-[1260px]:leading-7"
                     title={title}
                 >
                     {title}

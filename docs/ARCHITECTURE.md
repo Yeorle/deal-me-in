@@ -209,7 +209,7 @@ standalone.
 | `/structure` | `StructureList` | Structure cards; opens the editor window |
 | `/structure-editor` | `StructureEditor` | Separate window; edits one structure, asks before it discards changes |
 | `/projector` | `ProjectorView` | Separate fullscreen window; room display themed by the projector settings |
-| `/settings` | `Settings` | Language / accent color / currency / backup |
+| `/settings` | `Settings` | Language / accent color / currency / sounds / backup |
 | `/projector-designer` | `ProjectorDesigner` | Theme editor for the projector (background, text color, logo, shadow/outline) with live preview |
 
 Where things are:
@@ -237,7 +237,7 @@ Tournaments        id · name · start_date · end_date · status('running'|'arc
 TournamentResults  id · tournament_id(FK, CASCADE) · player_id(FK, no cascade) ·
                    place · playtime_sec · prize · entry_fee ·
                    UNIQUE(tournament_id, player_id)
-Settings           key · value        (language, accentColor, currency, projectorTheme;
+Settings           key · value        (language, accentColor, currency, projectorTheme, sound;
                    and the app's own: activeTournamentId, projectorDisplayId,
                    controlPanelPlace)
 ```
@@ -297,7 +297,7 @@ Settings live in the SQLite `Settings` key/value table, not in localStorage — 
 windows share them. `SettingsProvider` fetches on mount, subscribes to the
 `onSettingsUpdate` (sent to every window after each change), checks the
 raw values with `parseSettings()`, and exposes `{ language, accentColor, currency,
-projector, t(), tn(), formatMoney(), formatNumber(), formatDuration(), set*, updateProjectorTheme() }` via `useSettings()`.
+projector, sound, t(), tn(), formatMoney(), formatNumber(), formatDuration(), set*, updateProjectorTheme(), updateSound() }` via `useSettings()`.
 
 - **Texts of the main process** (menus, dialogs, errors) are in `electron/texts.ts`, since the two processes share no code outside `shared/`. `applyLanguage()` sets the language for them.
 - **Language**: until the operator chooses one, nothing is stored and the language of the system counts, also after the import of a backup without one. `chooseLanguage()` in the main process decides, and `getPageSettings()` gives the pages the result, so menus and pages cannot differ. The pages show nothing until they have the settings.
@@ -305,6 +305,7 @@ projector, t(), tn(), formatMoney(), formatNumber(), formatDuration(), set*, upd
 - **Accent theming**: `applyAccent()` writes the palette of the accent colour (`src/i18n/accents.ts`) onto CSS custom properties, which the Tailwind tokens refer to. That includes the page (`surface-sunken`), what is empty (`surface-well`) and the calm clock (`panel`). `tests/utils.test.ts` checks that every text can be read on them. `moss`, from before 1.2, is read as `pine`.
 - **Currency**: the *app* currency setting applies to new tournaments. Anything about an existing tournament, live or archived, must use its own snapshot: `formatMoney(amount, tournament.currency)`.
 - **Projector theme**: stored as a JSON blob under the `projectorTheme` key, hardened by `parseProjectorTheme` (hex-color and range validation) so a corrupt value can never break the projector window.
+- **Sound**: a JSON blob under the `sound` key, `{ volume, isMuted }`. The volume is never 0, so muting is the only way to be silent and keeps the volume for later. A damaged value counts as full volume.
 
 ## Media and assets
 
@@ -321,7 +322,8 @@ with `webUtils.getPathForFile` in the preload (the old `File.path` is empty unde
 sandbox).
 
 Sound cues are bundled mp3s in `src/assets/sounds/`, played only in the primary window
-(see the timer engine section).
+(see the timer engine section). `src/utils/sounds.ts` plays them with the volume of the settings,
+and changes that at once for one that is playing.
 
 ## Backups
 
@@ -382,6 +384,7 @@ Backups from older versions of the app always import; a newer format version is 
 | `tests/backup.test.ts` | reading, checking and rewriting backups |
 | `tests/ipc.test.ts`, `tests/texts.test.ts` | the handlers, and the texts of the main process |
 | `tests/forms.test.ts`, `tests/utils.test.ts` | the rules of the forms, the state of the clock, amounts, translations, colours |
+| `tests/sounds.test.ts` | the volume of the sounds, and how it is stored |
 | `tests/projector.test.ts` | the colours and sizes on the projector, and the stored design |
 | `tests/docs.test.ts` | links and file names in the documentation |
 | `tests/website.test.ts` | the website links to every file of a release, and has all its own files |
