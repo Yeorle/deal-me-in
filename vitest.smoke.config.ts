@@ -8,5 +8,7 @@ export default defineConfig({
         environment: 'node',
         testTimeout: 90_000,
         hookTimeout: 30_000,
+        // One second is the default, and too short for a window to open on a busy Windows machine.
+        expect: { poll: { timeout: 10_000 } },
     },
 });
