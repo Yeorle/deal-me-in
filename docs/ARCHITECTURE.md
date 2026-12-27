@@ -257,7 +257,7 @@ Where things are:
 - **`src/components/creator/`** and **`src/components/structure/`**: the form for a new tournament, and the structures. What the forms accept is decided in `tournamentForm.ts` and `structureForm.ts`, which know nothing of React and are covered by `tests/forms.test.ts`.
 - **`src/components/`**: the other pages.
 - **`src/ui/`**: the parts every screen is made of, such as `Button`, `Modal`, `Table`, and `MoveButtons` to change an order without dragging.
-- **`src/utils/clock.ts`**: what the clock is doing (`clockPhase()`), how to say it (`clockLabel()`) and the colours for it (`CLOCK_COLORS`). The control panel and the projector both take them from there. Phases without a colour of their own are calm: the accent colour on the control panel, the operator's design on the projector.
+- **`src/utils/clock.ts`**: what the clock is doing (`clockPhase()`), how to say it (`clockLabel()`) and the colours for it (`CLOCK_COLORS`). The control panel and the projector both take them from there. Phases without a colour of their own are calm: the accent colour, or on the projector the operator's design.
 - **`src/hooks/`**: `useTournamentState()` gives a window the tournament as the main process last announced it. `useLoad()` loads what a page shows, and can say that it failed. `useAction()` runs what the operator asked for and keeps the error to show.
 
 Text and money go through `useSettings()`: `t()` and `tn()` for texts (`tn` picks singular or plural), and `formatMoney(amount, currency?)`. Pass the tournament's own currency; without one it uses the settings. Decimals only show when there are any.
@@ -345,7 +345,7 @@ projector, sound, t(), tn(), formatMoney(), formatNumber(), formatDuration(), se
 - **i18n**: `translations.ts` holds flat `en`/`fr` dictionaries; `TranslationKey` is derived from the `en` object so `t()` is fully typed. `{placeholders}` are interpolated by `translate()`.
 - **Accent theming**: `applyAccent()` writes the palette of the accent colour (`src/i18n/accents.ts`) onto CSS custom properties, which the Tailwind tokens refer to. That includes the page (`surface-sunken`), what is empty (`surface-well`) and the calm clock (`panel`). `tests/utils.test.ts` checks that every text can be read on them. `moss`, from before 1.2, is read as `pine`.
 - **Currency**: the *app* currency setting applies to new tournaments. Anything about an existing tournament, live or archived, must use its own snapshot: `formatMoney(amount, tournament.currency)`.
-- **Projector theme**: stored as a JSON blob under the `projectorTheme` key, hardened by `parseProjectorTheme` (hex-color and range validation) so a corrupt value can never break the projector window.
+- **Projector theme**: a JSON blob under the `projectorTheme` key, with only what the operator chose. `parseDesign()` (`src/i18n/projectorDesign.ts`) reads it and drops what is not valid, so a corrupt value can never break the projector window. `resolveDesign()` fills in the rest: the background from the accent colour, a text colour that can be read on it, and the defaults. `useSettings()` gives both, `projector` to show and `projectorDesign` to know what was chosen.
 - **Sound**: a JSON blob under the `sound` key, `{ volume, isMuted }`. The volume is never 0, so muting is the only way to be silent and keeps the volume for later. A damaged value counts as full volume.
 
 ## Media and assets

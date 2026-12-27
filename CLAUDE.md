@@ -76,6 +76,7 @@ The installed app has no console. When something the operator asked for fails, s
 - A clickable table row is a `RowLink` in a `relative` row, not an `onClick` on the row.
 - `MoneyInput` for money, `NumberInput` for whole numbers. Both tell an empty field (`null`) from 0.
 - Show money with `formatMoney(amount, currency)` and the tournament's own currency.
+- `projector` from `useSettings()` is complete, `projectorDesign` only has what the operator chose. Store nothing else, or it stops following the accent colour.
 - On the projector, take every size from `size()`. Pixels or `vw` cut something off on some screens.
 - Raised (`shadow-raised`) is what can be used, sunken (`bg-surface-well shadow-well`) is what is empty or switched off. Windows high contrast mode finds them by these classes (`src/index.css`).
 - The `danger` button confirms what cannot be undone. The button that asks for it is a quiet one.

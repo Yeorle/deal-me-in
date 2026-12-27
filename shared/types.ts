@@ -226,7 +226,7 @@ export interface AppSettings {
     language: Language;
     accentColor: AccentName;
     currency: CurrencyCode;
-    projector: ProjectorTheme;
+    projector: Partial<ProjectorTheme>; // only what the operator chose
     sound: SoundSettings;
 }
 
