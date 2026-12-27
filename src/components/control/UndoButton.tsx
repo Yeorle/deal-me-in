@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import type { TournamentState } from '../../../shared/types';
 import { useAction } from '../../hooks/useAction';
+import { useFocusRescue } from '../../hooks/useFocusRescue';
 import type { TranslationKey } from '../../i18n/translations';
 import { useSettings } from '../../i18n/useSettings';
 import Button from '../../ui/Button';
@@ -12,6 +13,8 @@ const MESSAGES: Partial<Record<LastAction['action'], TranslationKey>> = {
     nextLevel: 'undo.clockMessage',
     previousLevel: 'undo.clockMessage',
     setTime: 'undo.clockMessage',
+    enter: 'undo.enterMessage',
+    removePurchase: 'undo.removePurchaseMessage',
     prizes: 'undo.prizesMessage',
     offers: 'undo.offersMessage',
     rebuy: 'undo.buyMessage',
@@ -20,13 +23,17 @@ const MESSAGES: Partial<Record<LastAction['action'], TranslationKey>> = {
 
 // Takes back the last thing the operator did. It asks first, because undoing cannot be undone.
 const UndoButton: React.FC<{ lastAction: TournamentState['undo'] }> = ({ lastAction }) => {
-    const { t } = useSettings();
+    const { t, tn } = useSettings();
     const { error, run, clearError } = useAction();
     // The action the dialog is about. It stays the same whatever happens meanwhile.
     const [toUndo, setToUndo] = useState<LastAction | null>(null);
     const place = useRef<HTMLDivElement>(null);
+    const rescueFocus = useFocusRescue(place);
 
-    const describe = ({ action, playerNames }: LastAction) => t(`undo.${action}`, { name: playerNames.join(', ') });
+    const describe = ({ action, playerNames }: LastAction) =>
+        t(`undo.${action}`, {
+            name: playerNames.length > 1 ? tn(playerNames.length, 'creator.player', 'creator.players') : playerNames[0],
+        });
     const close = () => {
         setToUndo(null);
         clearError();
@@ -34,17 +41,14 @@ const UndoButton: React.FC<{ lastAction: TournamentState['undo'] }> = ({ lastAct
     const undo = async ({ id }: LastAction) => {
         if (!(await run(() => window.api.undo(id)))) return;
         close();
-        // With nothing left to undo, the button is disabled and loses the focus.
-        requestAnimationFrame(() => {
-            if (document.activeElement === document.body) place.current?.focus({ preventScroll: true });
-        });
+        rescueFocus(); // with nothing left to undo, the button is disabled
     };
 
     return (
         <div ref={place} tabIndex={-1} className="flex min-w-0 [outline-style:none]">
             <Button
                 variant="quiet"
-                className="flex min-w-0 items-center gap-2"
+                className="flex min-w-0 max-w-72 items-center gap-2"
                 disabled={!lastAction}
                 aria-label={lastAction && t('undo.what', { action: describe(lastAction) })}
                 title={lastAction && t('undo.what', { action: describe(lastAction) })}

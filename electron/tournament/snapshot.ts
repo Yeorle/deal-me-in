@@ -37,10 +37,13 @@ const readTable = (v: Json, i: number): Table => ({
     seats: objects(v.seats).map((s, j) => ({ seatNumber: number(s.seatNumber, j + 1), player: readPlayer(s.player) })),
 });
 
+// More would make a list of that many fields.
+const MAX_PLACE = 1000;
+
 const readPrizes = (v: unknown): Prize[] =>
     objects(v)
         .map((p) => ({ place: number(p.place, 0), amount: number(p.amount, 0) }))
-        .filter((p) => p.place > 0);
+        .filter((p) => Number.isInteger(p.place) && p.place > 0 && p.place <= MAX_PLACE);
 
 const isAmount = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0;
 

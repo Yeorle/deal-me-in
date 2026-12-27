@@ -57,6 +57,10 @@ const buttonsFor = (page: Page | Locator, action: string) =>
     page.getByRole('button', { name: new RegExp(`^${action}: `) });
 const state = (page: Page) => page.evaluate(() => window.api.getTournamentState());
 
+// The keyboard must not start at the top of the window again after an action.
+const expectFocusIsKept = (page: Page) =>
+    expect.poll(() => page.evaluate(() => document.activeElement !== document.body)).toBe(true);
+
 const seating = (s: TournamentState) => s.tables.map((t) => t.seats.map((seat) => seat.player?.id ?? null));
 
 // Answers the system's dialogs, which a test cannot click.
@@ -94,14 +98,15 @@ test('a tournament can be created, played, resumed after a crash and saved', asy
     await page.getByLabel('Number of tables').fill('2');
     await page.getByLabel('Max players / table').fill('5'); // full tables, so one bust moves nobody
     // Typed, not filled in: a comma used to get lost on an English system.
+    await page.getByRole('switch', { name: 'Rebuys' }).click();
+    await page.getByText('Enter what a rebuy or an add-on costs').waitFor();
     await page.getByLabel('Entry fee').click();
     await page.keyboard.type('7,50');
     await page.getByLabel('Prize: 1st').fill('1,000'); // one, or a thousand?
     await page.getByText('Enter amounts like 20 or 7.50.').waitFor();
     expect(await button(page, 'Create tournament').isDisabled()).toBe(true);
     await page.getByLabel('Prize: 1st').fill('75');
-    // It suggests the entry fee and the starting chips.
-    await page.getByRole('switch', { name: 'Rebuys' }).click();
+    // It suggested the starting chips, and the entry fee as soon as that was there.
     const rebuys = page.getByRole('group', { name: 'Rebuys' });
     expect(await rebuys.getByLabel('Price').inputValue()).toBe('7.5');
     expect(await rebuys.getByLabel('Chips').inputValue()).toBe('10000');
@@ -171,6 +176,7 @@ test('a tournament can be created, played, resumed after a crash and saved', asy
     await buttonsFor(page, 'Unbust').click();
     await page.getByRole('dialog').getByRole('button', { name: 'Unbust' }).click();
     await expect.poll(async () => (await state(page)).unassignedPlayers.length).toBe(1);
+    await expectFocusIsKept(page);
     await buttonsFor(page.getByRole('listitem').filter({ hasText: 'Seat…' }), 'Bust').click();
     await page.getByRole('dialog').getByRole('button', { name: 'Bust' }).click();
     await expect.poll(async () => (await state(page)).playersRemaining).toBe(9);
@@ -188,16 +194,33 @@ test('a tournament can be created, played, resumed after a crash and saved', asy
     await button(page, 'Add players').click();
     await page.getByRole('dialog').getByText('Everyone on your roster is in this tournament.').waitFor();
     await page.getByLabel('Someone new').fill('Late Lena');
-    await page.keyboard.press('Enter');
-    await page.getByRole('dialog').getByRole('button', { name: 'Late Lena', pressed: true }).waitFor();
     await button(page, 'Add 1 player').click();
     await expect.poll(async () => (await state(page)).totalEntries).toBe(11);
     await page.getByRole('dialog').waitFor({ state: 'detached' });
     // They lose everything and buy in again right away: they keep their place.
     await buttonsFor(page, 'Bust').last().click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Rebuy' }).click();
+    // A worn mouse clicks twice within milliseconds. That is one rebuy.
+    await page
+        .getByRole('dialog')
+        .getByRole('button', { name: 'Rebuy' })
+        .evaluate((rebuy: HTMLElement) => {
+            rebuy.click();
+            rebuy.click();
+        });
     await expect.poll(async () => (await state(page)).purchases.length).toBe(1);
     expect(await state(page)).toMatchObject({ playersRemaining: 10, totalChips: 120000 });
+    await page.getByRole('dialog').waitFor({ state: 'detached' });
+    await page.getByRole('listitem').getByText('1 rebuy', { exact: true }).waitFor();
+    await page.getByRole('status').getByText('Rebuy recorded', { exact: false }).waitFor({ state: 'attached' });
+    expect((await state(page)).purchases).toHaveLength(1);
+    // One that was recorded by mistake can be removed later, and that can be undone.
+    await buttonsFor(page, 'More').last().click();
+    await button(page, 'Remove: Rebuy').click();
+    await expect.poll(async () => (await state(page)).purchases).toEqual([]);
+    await page.getByRole('dialog').waitFor({ state: 'detached' });
+    await page.getByRole('button', { name: /^Undo: Remove what / }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Undo' }).click();
+    await expect.poll(async () => (await state(page)).purchases.length).toBe(1);
     await page.getByRole('dialog').waitFor({ state: 'detached' });
     // More is paid, and the prizes change with it.
     await button(page, 'Prizes').click();
@@ -342,10 +365,23 @@ test('failures are shown, and a broken window recovers', async () => {
     await button(page, 'Save results & archive').click();
     await page.getByText('The tournament could not be archived.', { exact: false }).waitFor();
     expect((await state(page)).isActive).toBe(true);
+    await button(page, 'Cancel').click();
 
+    // Someone comes late. The database does not know yet, but they cannot be deleted.
+    const lateId = await page.evaluate(async () => {
+        const id = await window.api.addPlayer({ name: 'Late Lena', nickname: '', email: '' });
+        await window.api.enterPlayers([id]);
+        return id;
+    });
+    const tryToDelete = () => page.evaluate((id) => window.api.deletePlayer(id), lateId);
+    expect(await tryToDelete()).toEqual({ deleted: false, runningTournaments: ['Bad Luck'] });
     db.exec('DROP TRIGGER broken');
     db.close();
-    await button(page, 'Cancel').click();
+    expect(await tryToDelete()).toEqual({ deleted: false, runningTournaments: ['Bad Luck'] });
+    await button(page, 'Undo: Add Late Lena').click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Undo' }).click();
+    await page.getByRole('dialog').waitFor({ state: 'detached' });
+    expect(await tryToDelete()).toMatchObject({ deleted: true });
     await button(page, 'Play').click();
     await warning.waitFor({ state: 'detached' });
 

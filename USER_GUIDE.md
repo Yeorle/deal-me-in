@@ -101,11 +101,11 @@ The color of the clock says what it is doing, here and on the projector:
 
 ### Adding players who come late
 
-Click **+ Player** above the tables, choose who has arrived, and click **Add**. Someone new only needs a name: type it under **Someone new** and it goes on your roster.
+Click **+ Player** above the tables, choose who has arrived, and click **Add**. Someone new only needs a name: type it under **Someone new**. Use **Add to the roster** when there are several.
 
 They need a seat, like everyone else: **Randomize**, **Seat…** or drag. If the room is full, a table opens for them. The clock runs on, and their playing time starts now. They count as entries, and each pays the entry fee.
 
-If you set a limit for late registration, the app says when it is over. It still lets you add someone: that is up to you.
+If you set a limit for late registration, the app says so in this dialog when it is over. It still lets you add someone: that is up to you.
 
 ### Rebuys and add-ons
 
@@ -114,6 +114,7 @@ If the tournament has rebuys:
 - **A player loses all their chips and buys in again:** click **Bust** as usual, then **Rebuy** instead of **Bust**. They keep their seat and were never out.
 - **A player who is already out buys in again:** click **Unbust**, then **Rebuy**. They need a seat. **Unbust** without a rebuy is for correcting a mistake: nothing is paid.
 - **A player who is still in** buys a rebuy or an add-on with **⋯** beside their name. It also shows what they have bought.
+- **You recorded one by mistake:** right away, use **Undo**. Later, click **⋯** and **Remove**: only the payment and the chips go, and nothing else changes. For a player who is out, click the rebuys below their name.
 
 The app counts every rebuy and add-on in what the players have paid, in the average stack, and in the earnings of the results. When the time you set is over, **Bust** no longer offers a rebuy, but you can still allow one with **⋯** or **Unbust**.
 
@@ -125,7 +126,7 @@ The **Prizes** tab shows what the players have paid, what they can win, and what
 
 ### Undoing a mistake
 
-**Undo**, above the tables, takes back the last thing you did, and says what that was: a player you added, a bust or an unbust, a seat, a move, a draw, a rebuy, the prizes, a level you skipped, or a change of the time. Click it again to go back further.
+**Undo**, above the tables, takes back the last thing you did, and says what that was: a player you added, a bust or an unbust, a seat, a move, a draw, a rebuy, the prizes, a level you skipped, or a change of the time. Click it again to go back further. In a small window, only the dialog says what it was.
 
 - **Players:** everyone gets back the seat and the place they had, also when a table was closed or players were moved because of the mistake. If someone has to change seats again, the clock pauses and the **Seat changes** popup says who. The clock keeps its time.
 - **Clock:** it goes back to where it would be without the change. If you skipped a level by mistake 20 seconds ago, you get the old level back, 20 seconds further on.
@@ -184,7 +185,7 @@ The **History** section lists every past tournament with its date, name, structu
 **Click a tournament** to open its results page:
 
 - The **winner**, and a summary (structure, players, entry fee, prize pool, duration).
-- The full **standings** — place, player, playtime, prize, and earnings. Green earnings mean a profit, red a loss.
+- The full **standings** — place, player with their rebuys and add-ons, playtime, prize, and earnings. Green earnings mean a profit, red a loss.
 - Click any (non-deleted) player to jump to their profile.
 
 Use **Delete** on a row to permanently remove a tournament and its results. This cannot be undone.

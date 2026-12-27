@@ -41,7 +41,7 @@ const LiveTournament: React.FC<{ state: TournamentState }> = ({ state }) => {
                             <input
                                 type="search"
                                 aria-label={t('manage.searchPlaceholder')}
-                                placeholder={t('manage.searchPlaceholder')}
+                                placeholder={t('manage.searchShort')}
                                 className={`${inputClass} min-w-32 max-w-xs flex-1`}
                                 value={search}
                                 onChange={(e) => setSearch(e.target.value)}

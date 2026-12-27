@@ -9,6 +9,7 @@ interface ConfirmationModalProps {
     title: string;
     subtitle?: string;
     message: string;
+    note?: string; // a second, less important paragraph
     // Must be ticked first: for what deletes data.
     checkboxLabel?: string;
     confirmButtonText: string;
@@ -28,6 +29,7 @@ const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
     title,
     subtitle,
     message,
+    note,
     checkboxLabel,
     confirmButtonText,
     cancelButtonText,
@@ -62,6 +64,7 @@ const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
             }
         >
             <p className="text-sm text-ink-soft">{message}</p>
+            {note && <p className="mt-3 text-xs text-ink-muted">{note}</p>}
             {checkboxLabel && (
                 <label className="mt-5 flex cursor-pointer select-none items-center gap-2 text-sm text-ink-soft">
                     <input
