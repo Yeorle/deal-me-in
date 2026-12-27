@@ -9,7 +9,7 @@ import { removeEmails } from './saved-state';
 // function at the end. Never edit or reorder the ones that have been released.
 //
 // See the change-db-schema skill for everything else a new column or table needs.
-const MIGRATIONS: ((db: Database) => void)[] = [baseline];
+const MIGRATIONS: ((db: Database) => void)[] = [baseline, rebuys];
 
 // Brings the database up to date in one transaction: it either succeeds completely or
 // changes nothing. An existing database is copied to `backupDir` first; pass null for
@@ -110,4 +110,13 @@ function baseline(db: Database) {
 
     // Deleting a structure used to leave references to it behind.
     db.exec('UPDATE Tournaments SET structure_id = NULL WHERE structure_id NOT IN (SELECT id FROM Structures)');
+}
+
+// Version 2. What a player bought besides the entry. Nobody could before.
+function rebuys(db: Database) {
+    db.exec(`
+        ALTER TABLE TournamentResults ADD COLUMN rebuys INTEGER NOT NULL DEFAULT 0;
+        ALTER TABLE TournamentResults ADD COLUMN add_ons INTEGER NOT NULL DEFAULT 0;
+        ALTER TABLE TournamentResults ADD COLUMN extra_paid REAL NOT NULL DEFAULT 0;
+    `);
 }

@@ -5,12 +5,13 @@ import Button from '../../ui/Button';
 import Table from '../../ui/Table';
 import { placeLabel } from '../../utils/place';
 import { paidPlaces } from '../../utils/prizes';
+import OffersDialog from './OffersDialog';
 import PrizesDialog from './PrizesDialog';
 import PrizeTotals from './PrizeTotals';
 
 const PrizesPanel: React.FC<{ state: TournamentState }> = ({ state }) => {
     const { t, formatMoney } = useSettings();
-    const [isChanging, setIsChanging] = useState(false);
+    const [dialog, setDialog] = useState<'prizes' | 'offers' | null>(null);
     const paid = paidPlaces(state.prizes);
 
     return (
@@ -31,12 +32,14 @@ const PrizesPanel: React.FC<{ state: TournamentState }> = ({ state }) => {
                 </Table>
             </div>
             <div className="min-w-64 max-w-sm flex-1">
-                <PrizeTotals state={state} prizes={state.prizes} />
-                <Button className="mt-4" onClick={() => setIsChanging(true)}>
-                    {t('prizes.change')}
-                </Button>
+                <PrizeTotals state={state} prizes={state.prizes} hasDetails />
+                <div className="mt-4 flex flex-wrap gap-2">
+                    <Button onClick={() => setDialog('prizes')}>{t('prizes.change')}</Button>
+                    <Button onClick={() => setDialog('offers')}>{t('offers.button')}</Button>
+                </div>
             </div>
-            {isChanging && <PrizesDialog state={state} onClose={() => setIsChanging(false)} />}
+            {dialog === 'prizes' && <PrizesDialog state={state} onClose={() => setDialog(null)} />}
+            {dialog === 'offers' && <OffersDialog state={state} onClose={() => setDialog(null)} />}
         </div>
     );
 };

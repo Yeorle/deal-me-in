@@ -53,9 +53,11 @@ On the **Control panel**, click **New tournament** and fill in:
 - **Auto-balance tables** — when on, the app moves players (and pauses the clock) when tables become uneven by 2 or more. Who moves is drawn at random.
 - **Auto-merge tables** — when on, the app collapses a table once the remaining players fit on fewer tables. The clock pauses.
 - **Final table draw** — when on, the app pauses the clock and draws new seats for everyone once the remaining players fit on one table.
-- **Entry fee** — the amount each player pays to enter, in your chosen currency. Type decimals with a point or a comma, such as `7.50` or `7,50`. A player's earnings for the tournament are their prize minus this fee, so a player who doesn't cash ends up negative. Leave it at 0 for a free game.
+- **Entry fee** — the amount each player pays to enter, in your chosen currency. Type decimals with a point or a comma, such as `7.50` or `7,50`. A player's earnings for the tournament are their prize minus this fee and any rebuys, so a player who doesn't cash ends up negative. Leave it at 0 for a free game.
 - **Prize distribution** — add a payout amount per finishing place, with **+ Add place** for more. Empty places are ignored. **Total entry fees** and **Total prizes** show whether they match.
 - **Late registration** — the level until which new players may enter, or empty for no limit. It includes the break after that level.
+- **Rebuys** — switch this on if players may buy in again. Enter the price, how many chips they get, and until which level. The app suggests the entry fee and the starting chips.
+- **Add-ons** — the same for extra chips that everyone still in can buy once, often during the first break.
 
 The three options for the tables are **on** unless you switch them off.
 
@@ -105,13 +107,25 @@ They need a seat, like everyone else: **Randomize**, **Seat…** or drag. If the
 
 If you set a limit for late registration, the app says when it is over. It still lets you add someone: that is up to you.
 
+### Rebuys and add-ons
+
+If the tournament has rebuys:
+
+- **A player loses all their chips and buys in again:** click **Bust** as usual, then **Rebuy** instead of **Bust**. They keep their seat and were never out.
+- **A player who is already out buys in again:** click **Unbust**, then **Rebuy**. They need a seat. **Unbust** without a rebuy is for correcting a mistake: nothing is paid.
+- **A player who is still in** buys a rebuy or an add-on with **⋯** beside their name. It also shows what they have bought.
+
+The app counts every rebuy and add-on in what the players have paid, in the average stack, and in the earnings of the results. When the time you set is over, **Bust** no longer offers a rebuy, but you can still allow one with **⋯** or **Unbust**.
+
+Did you forget to switch rebuys on, or does the limit move? Click **Rebuys and limits** on the **Prizes** tab. What has been bought already keeps its price.
+
 ### Changing the prizes
 
-The **Prizes** tab shows what the players have paid, what they can win, and what is left. When someone comes late, there is more to win: click **Change prizes** and enter the new amounts. The projector shows them at once.
+The **Prizes** tab shows what the players have paid, what they can win, and what is left. When someone comes late or buys in again, there is more to win: click **Change prizes** and enter the new amounts. The projector shows them at once.
 
 ### Undoing a mistake
 
-**Undo**, above the tables, takes back the last thing you did, and says what that was: a player you added, a bust or an unbust, a seat, a move, a draw, the prizes, a level you skipped, or a change of the time. Click it again to go back further.
+**Undo**, above the tables, takes back the last thing you did, and says what that was: a player you added, a bust or an unbust, a seat, a move, a draw, a rebuy, the prizes, a level you skipped, or a change of the time. Click it again to go back further.
 
 - **Players:** everyone gets back the seat and the place they had, also when a table was closed or players were moved because of the mistake. If someone has to change seats again, the clock pauses and the **Seat changes** popup says who. The clock keeps its time.
 - **Clock:** it goes back to where it would be without the change. If you skipped a level by mistake 20 seconds ago, you get the old level back, 20 seconds further on.
@@ -135,7 +149,7 @@ Click **Open projector** at the top of the **Control panel** to open a full-scre
 - The wall clock, total elapsed time, and a **countdown to the next break**.
 - The big level countdown in [its colors](#4-running-the-clock), current blinds/ante, and the **next** level's blinds. Before a break, it shows the blinds that follow it. During the last level it says so.
 - The **prizes** (up to 12 places).
-- **Players** still in, of all who entered, and the **average stack**.
+- **Players** still in, of all who entered, the number of **rebuys**, and the **average stack**.
 
 It updates live and needs no interaction. While no tournament is running, it shows your logo and the time.
 
@@ -151,7 +165,7 @@ When you're done, click **Terminate** at the top of the **Control panel**. The c
 
 - Players **still in** are listed at the top. Use the **↑ / ↓** arrows to put them in their finishing order (1st, 2nd, …). Usually you'll just confirm the winner.
 - **Busted** players are already placed by the order they busted out (first out = last place). Their playtime is how long they lasted. If two players were busted in the wrong order, correct it with the arrows.
-- Each row shows the place, playtime, prize, and **earnings** (prize minus the entry fee).
+- Each row shows the place, playtime, prize, and **earnings** (prize minus everything they paid).
 
 Then choose:
 

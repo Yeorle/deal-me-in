@@ -14,10 +14,16 @@ after each change. Windows keep nothing. Sending everything costs about 2 ms a s
 They change one plain object. That makes them easy to test, also with thousands of random
 tournaments, and it makes features such as undo a matter of keeping a copy of that object.
 
+## Rebuys are a list, not a counter
+
+Each one is written down with its price and its chips. With a counter, a price that is corrected in
+the middle of the night would change what everyone paid before. The list also makes the totals
+easy to check.
+
 ## Limits by level are reminders
 
-Late registration ends with a level the operator chose, and the app says so. It does not refuse
-anyone after it: the operator may have forgotten to enter a player who sat down in time, or make
+Late registration, rebuys and add-ons end with a level the operator chose, and the app says so. It
+does not refuse anyone after it: the operator may have forgotten to enter a player who sat down in time, or make
 an exception. An app that knows better than the person running the night leads to wrong results,
 because people find a way around it. The break after the last level still counts, since that is
 when people register.

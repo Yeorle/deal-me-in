@@ -224,7 +224,7 @@ const StandingsTable: React.FC<StandingsTableProps> = ({
                                 {formatMoney(prize, state.currency)}
                             </td>
                             <td className="text-right">
-                                <Earnings amount={prize - (state.entryFee ?? 0)} currency={state.currency} />
+                                <Earnings amount={prize - row.paid} currency={state.currency} />
                             </td>
                             <td className="whitespace-nowrap !py-1.5 text-right">
                                 <MoveButtons

@@ -67,6 +67,8 @@ function initialize(
             prizes,
             entryFee: meta.entryFee,
             lastEntryLevel: 1,
+            rebuy: { price: 20, chips: 5000, lastLevel: 1 },
+            addOn: { price: 10, chips: 3000, lastLevel: null },
             currency: meta.currency,
             tableCount,
         },
@@ -1862,6 +1864,119 @@ describe('rules the operator relies on', () => {
         vi.advanceTimersByTime(5_000);
         expect(manager.getState().isPaused).toBe(true);
         expect(logged).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe('rebuys and add-ons', () => {
+    const REBUY = { price: 20, chips: 5000, lastLevel: 1 };
+    const paid = (manager: TournamentManager, id: number) =>
+        manager.getStandings().find((r) => r.playerId === id)!.paid;
+
+    it('leaves a player who buys in again in their seat', () => {
+        const manager = setup({ players: 6 });
+        manager.startTimer();
+        const before = manager.getState();
+        manager.buy(1, 'rebuy');
+        const after = manager.getState();
+        expect(after.tables).toEqual(before.tables);
+        expect(after).toMatchObject({ isPaused: false, playersRemaining: 6, totalEntries: 6 });
+        expect(after).toMatchObject({ totalPaid: 320, totalChips: 65000 });
+        expect(paid(manager, 1)).toBe(70);
+        expect(paid(manager, 2)).toBe(50);
+        manager.pauseTimer();
+    });
+
+    it('brings back a player who is out, whose next elimination is a new one', () => {
+        const manager = setup({ players: 6 });
+        manager.bustPlayer(1);
+        manager.bustPlayer(2);
+        manager.buy(1, 'rebuy');
+        expect(manager.getState().unassignedPlayers.map((p) => p.id)).toEqual([1]);
+        // Out again before they sat down: not the correction of a mistake.
+        manager.bustPlayer(1);
+        expect(manager.getState().bustedPlayers.map((p) => p.id)).toEqual([2, 1]);
+        expect(paid(manager, 1)).toBe(70);
+    });
+
+    it('sells one add-on to each player who is still in', () => {
+        const manager = setup({ players: 6 });
+        manager.bustPlayer(1);
+        manager.buy(1, 'addOn');
+        manager.buy(2, 'addOn');
+        manager.buy(2, 'addOn');
+        manager.buy(99, 'addOn');
+        manager.buy(99, 'rebuy');
+        expect(manager.getState().purchases).toEqual([{ playerId: 2, kind: 'addOn', price: 10, chips: 3000 }]);
+    });
+
+    it('sells nothing that is not offered', () => {
+        const manager = setup({ players: 6 });
+        manager.setOffers({ rebuy: null, addOn: null, lastEntryLevel: null });
+        const before = manager.getState();
+        manager.buy(1, 'rebuy');
+        manager.buy(1, 'addOn');
+        expect(manager.getState()).toEqual(before);
+    });
+
+    it('keeps what was paid when the price changes', () => {
+        const manager = setup({ players: 6 });
+        manager.buy(1, 'rebuy');
+        manager.setOffers({ rebuy: { price: 30, chips: 8000, lastLevel: null }, addOn: null, lastEntryLevel: 3 });
+        manager.buy(1, 'rebuy');
+        expect(paid(manager, 1)).toBe(100);
+        expect(manager.getState().totalChips).toBe(73000);
+        expect(manager.getState().lateEntry.lastLevel).toBe(3);
+    });
+
+    it('says when the time for it is over, and still allows it', () => {
+        const manager = setup({ players: 6 });
+        expect(manager.getState()).toMatchObject({ rebuy: { ...REBUY, isOpen: true }, addOn: { isOpen: true } });
+        manager.goToNextLevel();
+        expect(manager.getState()).toMatchObject({ rebuy: { isOpen: false }, addOn: { isOpen: true } });
+        manager.buy(1, 'rebuy');
+        expect(paid(manager, 1)).toBe(70);
+    });
+
+    it('is undone with everything it brought', () => {
+        const manager = setup({ players: 6 });
+        manager.bustPlayer(1);
+        const { tables, bustedPlayers, totalPaid, totalChips } = manager.getState();
+        manager.buy(1, 'rebuy');
+        expect(manager.getState().undo).toMatchObject({ action: 'rebuy', playerNames: ['Player 1'] });
+        manager.undo(manager.getState().undo!.id);
+        expect(manager.getState()).toMatchObject({ tables, bustedPlayers, totalPaid, totalChips, purchases: [] });
+    });
+
+    it('comes through a restart into the results', () => {
+        const manager = setup({ players: 3, prizes: [{ place: 1, amount: 200 }] });
+        manager.buy(1, 'rebuy');
+        manager.buy(1, 'rebuy');
+        manager.buy(1, 'addOn');
+        const state = JSON.stringify(vi.mocked(updateTournamentState).mock.calls.at(-1)![1]);
+        vi.mocked(getRunningTournament).mockReturnValueOnce(savedRow({ state }));
+        const restarted = newManager();
+        restarted.load();
+        const { purchases, totalPaid, totalChips, rebuy, addOn } = manager.getState();
+        expect(restarted.getState()).toMatchObject({ purchases, totalPaid, totalChips, rebuy, addOn });
+        restarted.finalize([1, 2, 3]);
+        const [, results] = vi.mocked(finalizeTournament).mock.calls.at(-1)!;
+        expect(results[0]).toMatchObject({ player_id: 1, entry_fee: 50, rebuys: 2, add_ons: 1, extra_paid: 50 });
+        expect(results[1]).toMatchObject({ player_id: 2, entry_fee: 50, rebuys: 0, add_ons: 0, extra_paid: 0 });
+    });
+
+    it('reads a damaged state without inventing money', () => {
+        const good = { playerId: 1, kind: 'rebuy', price: 20, chips: 5000 };
+        const bad = [null, { ...good, price: '20' }, { ...good, kind: 'gift' }, { ...good, chips: -1 }, { price: 5 }];
+        const state = { purchases: [good, ...bad], rebuy: { price: 5 }, addOn: 'yes', lastEntryLevel: -3 };
+        vi.mocked(getRunningTournament).mockReturnValueOnce(savedRow({ state: JSON.stringify(state) }));
+        const manager = newManager();
+        manager.load();
+        expect(manager.getState()).toMatchObject({
+            purchases: [good],
+            rebuy: null,
+            addOn: null,
+            lateEntry: { lastLevel: null },
+        });
     });
 });
 

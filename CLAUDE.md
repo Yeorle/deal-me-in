@@ -39,7 +39,7 @@ Use these skills; they name every place that has to change together:
 
 ### The tournament
 
-- **Rules go into the modules, side effects into `manager.ts`.** `clock.ts`, `seating.ts`, `standings.ts`, `undo.ts` and `snapshot.ts` change one plain object and know nothing of Electron, the database or windows.
+- **Rules go into the modules, side effects into `manager.ts`.** `clock.ts`, `seating.ts`, `standings.ts`, `rebuys.ts`, `money.ts`, `undo.ts` and `snapshot.ts` change one plain object and know nothing of Electron, the database or windows.
 - **Every action that changes the tournament goes through `act()` in `manager.ts`**, or undo takes it back without saying so. What must survive an undo, such as a new name, is changed in all copies.
 - **Pages never keep a copy of the tournament.** They render what `useTournamentState()` returns. `null` means that it has not arrived yet, not that nothing runs (`isActive` is false).
 - **People waiting for a seat count as playing.** Never take away a seat they need, or the night is blocked: Play is disabled while anyone waits.
@@ -54,7 +54,7 @@ Use these skills; they name every place that has to change together:
 ### Data
 
 - `TournamentResults` is the only source for history and statistics. Never derive them from the `state` JSON.
-- Earnings are `prize − entry_fee`, computed when shown and never stored. Never add up different currencies.
+- Earnings are `prize − entry_fee − extra_paid`, computed when shown and never stored. Never add up different currencies.
 - **Never edit a released migration** (`electron/db/migrations.ts`); add one.
 - A deleted player's row stays, without a name (`is_deleted = 1`), so joins must tolerate it. Keep personal data out of the state: only what `toPlayer()` copies, never `email`.
 - Delete images only with `deleteMedia()`: paths can come from an imported backup.

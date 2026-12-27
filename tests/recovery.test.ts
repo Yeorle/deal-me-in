@@ -54,7 +54,8 @@ function fillDatabase() {
     const state = { filler: 'x'.repeat(300_000), tables: [], unassignedPlayers: [], bustedPlayers: [] };
     const meta = { entryFee: 20, currency: 'EUR', structureId: 1, structureName: 'Standard Turbo' };
     const id = db.createTournament('Friday Night', state, meta);
-    db.finalizeTournament(id, [{ player_id: zoe, place: 1, playtime_sec: 600, prize: 50, entry_fee: 20 }]);
+    const paid = { entry_fee: 20, rebuys: 0, add_ons: 0, extra_paid: 0 };
+    db.finalizeTournament(id, [{ player_id: zoe, place: 1, playtime_sec: 600, prize: 50, ...paid }]);
     db.getDB().exec('VACUUM'); // no free pages, where damage would not matter
 }
 

@@ -13,6 +13,9 @@ interface ConfirmationModalProps {
     checkboxLabel?: string;
     confirmButtonText: string;
     cancelButtonText?: string;
+    // Something else to do instead, between the two buttons.
+    alternativeText?: string;
+    onAlternative?: () => void;
     isDestructive?: boolean;
     // Why the confirmed action failed. The dialog stays open to try again.
     error?: string | null;
@@ -28,6 +31,8 @@ const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
     checkboxLabel,
     confirmButtonText,
     cancelButtonText,
+    alternativeText,
+    onAlternative,
     isDestructive = false,
     error = null,
 }) => {
@@ -45,6 +50,7 @@ const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
                     <Button variant="quiet" onClick={onClose}>
                         {cancelButtonText ?? t('common.cancel')}
                     </Button>
+                    {alternativeText && <Button onClick={onAlternative}>{alternativeText}</Button>}
                     <Button
                         variant={isDestructive ? 'danger' : 'primary'}
                         onClick={onConfirm}

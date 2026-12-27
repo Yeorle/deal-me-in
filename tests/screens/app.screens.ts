@@ -248,6 +248,8 @@ const createTournament = (page: Page, config: Partial<CreateTournamentConfig> & 
             shuffleFinalTable: true,
             entryFee: 20,
             lastEntryLevel: 4,
+            rebuy: { price: 20, chips: 20000, lastLevel: 4 },
+            addOn: { price: 10, chips: 10000, lastLevel: null },
             prizes: toPrizes([180, 110, 70]),
             ...config,
         },
@@ -264,10 +266,19 @@ const bust = (page: Page, howMany: number) =>
         }
     }, howMany);
 
+// Three rebuys and an add-on, by those who are still in.
+const buy = (page: Page) =>
+    page.evaluate(async () => {
+        const ids = (await window.api.getStandings()).map((row) => row.playerId);
+        for (const i of [0, 0, 3]) await window.api.buy(ids[i], 'rebuy');
+        await window.api.buy(ids[0], 'addOn');
+    });
+
 // Tournaments that were played to the end, each with another winner.
 async function addHistory({ page, dataDir }: Session, tournaments: Parameters<typeof createTournament>[1][]) {
     for (const [i, config] of tournaments.entries()) {
         await createTournament(page, config);
+        await buy(page);
         await page.evaluate(async (first) => {
             const ids = (await window.api.getStandings()).map((row) => row.playerId);
             await window.api.finalizeTournament([...ids.slice(first), ...ids.slice(0, first)], []);
@@ -361,10 +372,15 @@ const mainWindow = (language: Language, sizes: Size[], editorSizes: Size[]) =>
         await dialogOpen(page);
         await closeDialog(page, t('seatMoves.ok'));
         await bust(page, 4);
+        await buy(page);
         await dialogOpen(page);
         await shoot(page, 'dialog-seat-moves');
         await closeDialog(page, t('seatMoves.ok'));
         await shoot(page, 'control-not-started');
+        await press(page, t('manage.bust'));
+        await dialogOpen(page);
+        await shoot(page, 'dialog-bust-or-rebuy');
+        await closeDialog(page, t('common.cancel'));
 
         const id = await passTwoHours(session, structureId);
         await page.getByText('Friday Night Poker').waitFor();
@@ -417,7 +433,16 @@ async function controlPanelParts({ page, t }: Session, shoot: Shoot, playerName:
     await dialogOpen(page);
     await shoot(page, `${prefix}dialog-prizes`);
     await closeDialog(page, t('common.cancel'));
+    await press(page, t('offers.button'));
+    await dialogOpen(page);
+    await shoot(page, `${prefix}dialog-offers`);
+    await closeDialog(page, t('common.cancel'));
     await press(page, t('controlPanel.menuPlayers'));
+
+    await press(page, t('manage.unbust'));
+    await dialogOpen(page);
+    await shoot(page, `${prefix}dialog-unbust`);
+    await closeDialog(page, t('common.cancel'));
 
     await press(page, t('manage.bust'));
     await dialogOpen(page);
@@ -488,6 +513,7 @@ const projectorWindow = (language: Language) =>
         await createTournament(page, { structureId });
         await page.evaluate(() => window.api.randomizeSeating());
         await bust(page, 4);
+        await buy(page);
         await shoot(projector, 'not-started');
         await switchTournament(page, await passTwoHours(session, structureId));
         await showClock(page, (name) => shoot(projector, name));

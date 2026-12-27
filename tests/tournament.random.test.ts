@@ -97,6 +97,8 @@ function initialize(
             prizes,
             entryFee: meta.entryFee,
             lastEntryLevel: null,
+            rebuy: { price: 20, chips: 5000, lastLevel: 1 },
+            addOn: { price: 10, chips: 3000, lastLevel: null },
             currency: meta.currency,
             tableCount,
         },
@@ -122,7 +124,7 @@ interface Setup {
 }
 
 type Operation =
-    | { do: 'enter' | 'bust' | 'unbust'; id: number }
+    | { do: 'enter' | 'bust' | 'unbust' | 'rebuy' | 'addOn'; id: number }
     | { do: 'seat'; id: number; pick: number }
     | { do: 'prizes'; first: number }
     | { do: 'wait' | 'setTimeLeft'; seconds: number }
@@ -160,7 +162,8 @@ function randomSetup(random: () => number): Setup {
 function randomOperation(random: () => number, players: number): Operation {
     const id = 1 + Math.floor(random() * players);
     const roll = random();
-    if (roll < 0.34) return { do: 'bust', id };
+    if (roll < 0.3) return { do: 'bust', id };
+    if (roll < 0.34) return { do: roll < 0.325 ? 'rebuy' : 'addOn', id };
     if (roll < 0.43) return { do: 'unbust', id };
     if (roll < 0.47) return { do: 'undo' };
     if (roll < 0.54) return { do: 'randomize' };
@@ -187,7 +190,10 @@ const withoutClock = (s: TournamentState) => ({
     timeLeftInLevel: null,
     timeUntilNextBreak: null,
     elapsedTime: null,
-    lateEntry: null, // open or not depends on the level
+    // Open or not depends on the level.
+    lateEntry: null,
+    rebuy: null,
+    addOn: null,
 });
 // How far into the structure the clock is.
 const position = (s: TournamentState) =>
@@ -249,6 +255,8 @@ function play(seed: number, setup: Setup, operations: Operation[]) {
         exits: new Map<number, { order: number; playtime: number }>(),
         out: new Set<number>(),
         prizes: setup.prizes,
+        rebuys: [] as number[], // the player of each
+        addOns: [] as number[],
     };
     // What every action that can be undone started from, the last one at the end.
     let undoable = [{ state: created, model: structuredClone(model) }];
@@ -273,6 +281,17 @@ function play(seed: number, setup: Setup, operations: Operation[]) {
                 model.enteredAt = new Map(model.enteredAt).set(id, before.elapsedTime);
                 break;
             }
+            case 'rebuy':
+                manager.buy(operation.id, 'rebuy');
+                if (!model.entered.includes(operation.id)) break;
+                model.rebuys.push(operation.id);
+                // Really back, unlike after an un-bust.
+                if (model.out.delete(operation.id)) model.exits.delete(operation.id);
+                break;
+            case 'addOn':
+                manager.buy(operation.id, 'addOn');
+                if (wasPlaying && !model.addOns.includes(operation.id)) model.addOns.push(operation.id);
+                break;
             case 'prizes':
                 model.prizes = [{ place: 1, amount: operation.first }];
                 manager.setPrizes(model.prizes);
@@ -379,6 +398,14 @@ function play(seed: number, setup: Setup, operations: Operation[]) {
         if (after.tables.length > 0)
             expect(freeSeats(after).length, 'a free seat for everyone waiting').toBeGreaterThanOrEqual(waiting.length);
 
+        // Money and chips.
+        const count = (ids: number[], id: number) => ids.filter((x) => x === id).length;
+        const entries = model.entered.length;
+        expect(after.totalPaid, 'paid').toBe(10 * entries + 20 * model.rebuys.length + 10 * model.addOns.length);
+        expect(after.totalChips, 'chips').toBe(
+            1000 * entries + 5000 * model.rebuys.length + 3000 * model.addOns.length,
+        );
+
         // Standings: every place once, with its own prize and a possible playtime.
         const standings = manager.getStandings();
         expect(
@@ -393,6 +420,12 @@ function play(seed: number, setup: Setup, operations: Operation[]) {
             bustedPlaces(after).map(({ player, place }) => [player.id, place]),
             'places on the control panel',
         ).toEqual(standings.filter((r) => !r.isSurvivor).map((r) => [r.playerId, r.place]));
+        expect(
+            standings.map((r) => r.paid),
+            'paid by each player',
+        ).toEqual(
+            standings.map((r) => 10 + 20 * count(model.rebuys, r.playerId) + 10 * count(model.addOns, r.playerId)),
+        );
         const left = standings.map((r) => r.playtimeSec + (model.enteredAt.get(r.playerId) ?? 0));
         expect(left, 'nobody outlasts someone who placed higher').toEqual([...left].sort((a, b) => b - a));
         expect(left, 'playtime').toEqual(
@@ -429,7 +462,10 @@ function play(seed: number, setup: Setup, operations: Operation[]) {
         // Replaying the announced moves must lead to the actual seating.
         const expected = locations(before);
         if (operation.do === 'bust') expected.delete(`P${operation.id}`);
-        if (operation.do === 'unbust' && before.bustedPlayers.some((p) => p.id === operation.id))
+        if (
+            (operation.do === 'unbust' || operation.do === 'rebuy') &&
+            before.bustedPlayers.some((p) => p.id === operation.id)
+        )
             expected.set(`P${operation.id}`, 'unassigned');
         if (operation.do === 'enter' && after.totalEntries > before.totalEntries)
             expected.set(`P${operation.id}`, 'unassigned');

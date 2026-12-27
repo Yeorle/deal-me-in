@@ -1,4 +1,4 @@
-import type { Level, Player, Prize, Table } from '../../shared/types';
+import type { Level, Offer, Player, Prize, Purchase, Table } from '../../shared/types';
 import type { TournamentRow } from '../db';
 import { emptyTournament, survivors, toPlayer, validTableSize, type Tournament } from './state';
 
@@ -41,6 +41,20 @@ const readPrizes = (v: unknown): Prize[] =>
     objects(v)
         .map((p) => ({ place: number(p.place, 0), amount: number(p.amount, 0) }))
         .filter((p) => p.place > 0);
+
+const isAmount = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0;
+
+const readOffer = (v: unknown): Offer | null =>
+    isObject(v) && isAmount(v.price) && isAmount(v.chips)
+        ? { price: v.price, chips: v.chips, lastLevel: level(v.lastLevel) }
+        : null;
+
+const readPurchases = (v: unknown): Purchase[] =>
+    objects(v).flatMap(({ playerId, kind, price, chips }) =>
+        typeof playerId === 'number' && (kind === 'rebuy' || kind === 'addOn') && isAmount(price) && isAmount(chips)
+            ? { playerId, kind, price, chips }
+            : [],
+    );
 
 function readNumbersById(v: unknown): Record<number, number> {
     const entries = isObject(v) ? Object.entries(v) : [];
@@ -92,6 +106,9 @@ export function readSnapshot(row: TournamentRow): Tournament | null {
         bustNumber,
         totalEntries: number(state.totalEntries, 0),
         lastEntryLevel: level(state.lastEntryLevel),
+        rebuy: readOffer(state.rebuy),
+        addOn: readOffer(state.addOn),
+        purchases: readPurchases(state.purchases),
         playersPerTable: validTableSize(state.playersPerTable),
         tableCount: number(state.tableCount, defaults.tableCount),
         autoBalance: boolean(state.autoBalance, defaults.autoBalance),

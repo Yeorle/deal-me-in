@@ -123,6 +123,8 @@ all the side effects:
 | `clock.ts` | real time into tournament time: levels, late ticks, sleep |
 | `seating.ts` | draws, merging, balancing, the final table |
 | `standings.ts` | eliminations, places and prizes |
+| `rebuys.ts` | rebuys and add-ons |
+| `money.ts` | sums: what was paid, and the chips on the tables |
 | `undo.ts` | copies of the tournament from before each action |
 | `snapshot.ts` | writing and reading the `state` column |
 | `manager.ts` | `TournamentManager`: applies one action, saves once, tells the windows once |
@@ -263,6 +265,7 @@ Tournaments        id · name · start_date · end_date · status('running'|'arc
                    state(JSON) · entry_fee · currency · structure_id · structure_name
 TournamentResults  id · tournament_id(FK, CASCADE) · player_id(FK, no cascade) ·
                    place · playtime_sec · prize · entry_fee ·
+                   rebuys · add_ons · extra_paid ·
                    UNIQUE(tournament_id, player_id)
 Settings           key · value        (language, accentColor, currency, projectorTheme, sound;
                    and the app's own: activeTournamentId, projectorDisplayId,
@@ -273,7 +276,7 @@ Design rules that everything else depends on:
 
 - **Snapshots over joins for money/labels.** `Tournaments` copies `entry_fee`, `currency`, and `structure_name` at creation time, and `TournamentResults` copies `entry_fee` per row — so history stays correct when settings or structures change or get deleted later.
 - **`TournamentResults` is the canonical reporting source.** History and profile pages query it (via `getTournamentResults` / `getPlayerProfile` with their aggregate SQL); nothing re-derives results from the `state` JSON.
-- **Earnings are never stored.** `earnings = prize − entry_fee` is computed on read: per row in the renderer, totals per currency in `getPlayerProfile()`.
+- **Earnings are never stored.** `earnings = prize − entry_fee − extra_paid` is computed on read: per row in the renderer, totals per currency in `getPlayerProfile()`.
 - **Soft delete.** `deletePlayer()` sets `is_deleted = 1`, blanks `name` (legacy `NOT NULL`), nulls the PII columns, deletes the photo file, and scrubs the player from every tournament's `state` JSON snapshot. `getPlayers()` filters deleted rows and `getPlayerProfile()` returns `null` for them; result joins keep them, rendered as `???` (`common.deletedPlayer`). The handler refuses it while the player is in a running tournament: without them, everyone below would move up a place, prizes included.
 - **State snapshots are PII-sanitized.** `toPlayer()` keeps only `id`/`name`/`nickname`/`photo_path` of each player — never `email`.
 - **Units gotcha.** `Structures.data` stores level `duration` in **minutes**; the `createTournament` handler multiplies by 60 once, and everything downstream (engine, timer, state JSON) is in **seconds**.
@@ -315,6 +318,7 @@ Details worth knowing:
 
 - **Places and playtime.** `bustPlayer()` records the elapsed time and an elimination number for the player; both are kept after an un-bust until the player is seated again, so an un-bust by mistake is undone exactly by busting them again. `rankPlayers()` lists survivors first, then eliminated players from last out to first out, and assigns places and prizes in that order. Survivors played until now.
 - **Late registration.** `enterPlayers()` adds people from the roster, who wait for a seat like someone who was brought back. `enteredAt` holds the elapsed time when they came, which `rankPlayers()` takes off their playtime.
+- **Rebuys and add-ons.** `buy()` adds a line to `purchases` with the price and the chips of that moment, so changing the offer later (`setOffers()`) does not change what was paid. All sums in `money.ts` come from that list. Someone who still plays keeps their seat; someone who is out comes back, and unlike an un-bust their old elimination is forgotten at once. The results store the two counts and `extra_paid`.
 - **`finalize(survivorIds, eliminatedIds)`** takes the order the operator confirmed for both groups. Unknown ids are ignored and players left out keep their order after the others, so nobody is dropped from the results.
 - **`reset()` vs `finalize()`** both archive the tournament and unload it; only `finalize()` stores results.
 - **Multiple running tournaments.** Creating a tournament while another runs first saves the old one; both stay `status='running'`. The ControlPanel lists the others and `switchTournament(id)` re-hydrates the singleton from any running row (always paused after a switch). On app startup, `load()` resumes the running tournament that was last in use, paused.

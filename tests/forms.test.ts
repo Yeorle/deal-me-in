@@ -67,6 +67,8 @@ describe('the form for a new tournament', () => {
             shuffleFinalTable: true,
             entryFee: 0,
             lastEntryLevel: null,
+            rebuy: null,
+            addOn: null,
             prizes: [],
         });
     });
@@ -90,6 +92,10 @@ describe('the form for a new tournament', () => {
         ['creator.notEnoughSeats', { tableCount: 1 }],
         ['creator.invalidAmount', { entryFee: NaN }],
         ['creator.invalidLevel', { lastEntryLevel: 0 }],
+        ['creator.invalidLevel', { rebuy: { price: 10, chips: 100, lastLevel: 1.5 } }],
+        ['creator.invalidChips', { rebuy: { price: 10, chips: null, lastLevel: null } }],
+        ['creator.invalidChips', { addOn: { price: 10, chips: 0, lastLevel: null } }],
+        ['creator.invalidAmount', { addOn: { price: NaN, chips: 100, lastLevel: null } }],
         ['creator.invalidAmount', { prizes: [{ key: 0, amount: NaN }] }],
     ])('explains %s', (problem, patch) => expect(findTournamentProblem(form(patch))).toBe(problem));
 
@@ -113,6 +119,12 @@ describe('the form for a new tournament', () => {
         expect(toPrizeRows(prizes).map((row) => row.amount)).toEqual([500, null, 200.5]);
         expect(toPrizes(toPrizeRows(prizes))).toEqual(prizes);
         expect(toPrizeRows([])).toEqual([{ key: 0, amount: null }]);
+    });
+
+    it('takes over rebuys and add-ons, also free ones', () => {
+        const rebuy = { price: 20, chips: 5000, lastLevel: 4 };
+        const config = toConfig(form({ rebuy, addOn: { price: null, chips: 2000, lastLevel: null } }));
+        expect(config).toMatchObject({ rebuy, addOn: { price: 0, chips: 2000, lastLevel: null } });
     });
 
     it('gives every new prize row a key of its own', () => {

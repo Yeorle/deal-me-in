@@ -178,16 +178,20 @@ const Blinds: React.FC<{ label: string; level: Level; fontSize: number }> = ({ l
 };
 
 const PrizesAndPlayers: React.FC<DisplayProps> = ({ state, theme }) => {
-    const { t, formatNumber } = useSettings();
-    const { playersRemaining, totalEntries, startingChips = 0 } = state;
-    const averageStack = playersRemaining > 0 ? Math.round((totalEntries * startingChips) / playersRemaining) : 0;
+    const { t, tn, formatNumber } = useSettings();
+    const { playersRemaining, totalEntries, totalChips } = state;
+    const averageStack = playersRemaining > 0 ? Math.round(totalChips / playersRemaining) : 0;
     const average = averageStack > 0 ? formatNumber(averageStack) : '–';
     const entries = t('projector.ofEntries', { n: totalEntries });
+    const rebuys = state.purchases.filter((purchase) => purchase.kind === 'rebuy').length;
+    const players = [t('projector.players'), rebuys > 0 && tn(rebuys, 'offers.rebuyCount', 'offers.rebuysCount')]
+        .filter(Boolean)
+        .join(', ');
     const playersScale = Math.min(1, SIDE_WIDTH / (widthOf(`${playersRemaining} `) * 6.2 + widthOf(entries) * 2.5));
     return (
         <aside className="flex min-h-0 flex-col justify-between">
             <PrizeList prizes={state.prizes} currency={state.currency} colors={panelOf(theme)} />
-            <Figure label={t('projector.players')} valueSize={6.2 * playersScale}>
+            <Figure label={players} valueSize={6.2 * playersScale}>
                 {playersRemaining}{' '}
                 <span className="font-medium tracking-tight" style={{ fontSize: size(2.5 * playersScale) }}>
                     {entries}

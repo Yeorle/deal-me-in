@@ -100,6 +100,12 @@ test('a tournament can be created, played, resumed after a crash and saved', asy
     await page.getByText('Enter amounts like 20 or 7.50.').waitFor();
     expect(await button(page, 'Create tournament').isDisabled()).toBe(true);
     await page.getByLabel('Prize: 1st').fill('75');
+    // It suggests the entry fee and the starting chips.
+    await page.getByRole('switch', { name: 'Rebuys' }).click();
+    const rebuys = page.getByRole('group', { name: 'Rebuys' });
+    expect(await rebuys.getByLabel('Price').inputValue()).toBe('7.5');
+    expect(await rebuys.getByLabel('Chips').inputValue()).toBe('10000');
+    await rebuys.getByLabel('Until the end of level').fill('1');
     await button(page, 'Create tournament').click();
 
     // The clock cannot start while anyone needs a seat, and the button says so.
@@ -187,9 +193,15 @@ test('a tournament can be created, played, resumed after a crash and saved', asy
     await button(page, 'Add 1 player').click();
     await expect.poll(async () => (await state(page)).totalEntries).toBe(11);
     await page.getByRole('dialog').waitFor({ state: 'detached' });
-    // One more entry fee: the prizes change with it.
+    // They lose everything and buy in again right away: they keep their place.
+    await buttonsFor(page, 'Bust').last().click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Rebuy' }).click();
+    await expect.poll(async () => (await state(page)).purchases.length).toBe(1);
+    expect(await state(page)).toMatchObject({ playersRemaining: 10, totalChips: 120000 });
+    await page.getByRole('dialog').waitFor({ state: 'detached' });
+    // More is paid, and the prizes change with it.
     await button(page, 'Prizes').click();
-    await page.getByText('€82.50').waitFor();
+    await page.getByText('€90', { exact: true }).waitFor();
     await button(page, 'Change prizes').click();
     await page.getByLabel('Prize: 1st').fill('82.50');
     await button(page, 'Save').click();
@@ -241,6 +253,8 @@ test('a tournament can be created, played, resumed after a crash and saved', asy
     const results = await page.evaluate((id) => window.api.getTournamentResults(id), saved.id);
     expect(results!.results.map((r) => r.place)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
     expect(results!.results[0].prize).toBe(75);
+    expect(results!.results.reduce((sum, r) => sum + r.extra_paid, 0)).toBe(7.5);
+    await page.getByRole('row').getByText('1 rebuy', { exact: true }).waitFor();
     expect(results!.results[10].player_id).toBe(beforeCrash.bustedPlayers[0].id);
 
     expect(problems).toEqual([]);
@@ -724,6 +738,8 @@ test('a photo is stored small and the right way up, and can be removed', async (
             shuffleFinalTable: false,
             entryFee: 0,
             lastEntryLevel: null,
+            rebuy: null,
+            addOn: null,
             prizes: [],
         });
     });
@@ -889,6 +905,8 @@ test('long amounts fit on the projector', async () => {
                 shuffleFinalTable: true,
                 entryFee: 0,
                 lastEntryLevel: null,
+                rebuy: null,
+                addOn: null,
                 prizes: Array.from({ length: 12 }, (_, i) => ({ place: i + 1, amount: firstPrize / (i + 1) })),
             });
         }, firstPrize);
@@ -1040,6 +1058,8 @@ test('a damaged database is replaced by a copy, and kept', async () => {
             shuffleFinalTable: true,
             entryFee: 0,
             lastEntryLevel: null,
+            rebuy: null,
+            addOn: null,
             prizes: [],
         }),
     );

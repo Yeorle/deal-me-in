@@ -37,7 +37,14 @@ const TournamentResultsView: React.FC = () => {
 };
 
 const Results: React.FC<TournamentResultsData> = ({ tournament, results }) => {
-    const { t, formatMoney, formatDuration } = useSettings();
+    const { t, tn, formatMoney, formatDuration } = useSettings();
+    const bought = (r: TournamentResultRow) =>
+        [
+            r.rebuys > 0 && tn(r.rebuys, 'offers.rebuyCount', 'offers.rebuysCount'),
+            r.add_ons > 0 && tn(r.add_ons, 'offers.addOnCount', 'offers.addOnsCount'),
+        ]
+            .filter(Boolean)
+            .join(', ') || undefined;
     const money = (n: number) => formatMoney(n, tournament.currency);
     const prizePool = results.reduce((sum, r) => sum + r.prize, 0);
     const winner = results.find((r) => r.place === 1); // there is none when it was archived without results
@@ -86,6 +93,7 @@ const Results: React.FC<TournamentResultsData> = ({ tournament, results }) => {
                     { label: t('history.colPlace') },
                     { label: t('history.colPlayer') },
                     { label: t('history.colPlaytime'), align: 'right', className: 'lg:whitespace-nowrap' },
+
                     { label: t('history.colPrize'), align: 'right' },
                     { label: t('history.colEarnings'), align: 'right', className: 'whitespace-nowrap' },
                 ]}
@@ -102,7 +110,7 @@ const Results: React.FC<TournamentResultsData> = ({ tournament, results }) => {
                             <td className="w-full">
                                 <div className="flex items-center gap-3">
                                     <Avatar name={name} photoPath={r.photo_path} />
-                                    <RowName title={name}>
+                                    <RowName title={name} note={bought(r)}>
                                         {name ? (
                                             <RowLink to={`/players/${r.player_id}`}>{name}</RowLink>
                                         ) : (
@@ -120,7 +128,10 @@ const Results: React.FC<TournamentResultsData> = ({ tournament, results }) => {
                                 {money(r.prize)}
                             </td>
                             <td className="text-right">
-                                <Earnings amount={r.prize - r.entry_fee} currency={tournament.currency} />
+                                <Earnings
+                                    amount={r.prize - r.entry_fee - r.extra_paid}
+                                    currency={tournament.currency}
+                                />
                             </td>
                         </tr>
                     );

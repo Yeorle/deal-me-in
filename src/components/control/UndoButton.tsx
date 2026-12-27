@@ -13,6 +13,9 @@ const MESSAGES: Partial<Record<LastAction['action'], TranslationKey>> = {
     previousLevel: 'undo.clockMessage',
     setTime: 'undo.clockMessage',
     prizes: 'undo.prizesMessage',
+    offers: 'undo.offersMessage',
+    rebuy: 'undo.buyMessage',
+    addOn: 'undo.buyMessage',
 };
 
 // Takes back the last thing the operator did. It asks first, because undoing cannot be undone.
@@ -43,7 +46,8 @@ const UndoButton: React.FC<{ lastAction: TournamentState['undo'] }> = ({ lastAct
                 variant="quiet"
                 className="flex min-w-0 items-center gap-2"
                 disabled={!lastAction}
-                title={lastAction && `${t('undo.button')}: ${describe(lastAction)}`}
+                aria-label={lastAction && t('undo.what', { action: describe(lastAction) })}
+                title={lastAction && t('undo.what', { action: describe(lastAction) })}
                 onClick={() => lastAction && setToUndo(lastAction)}
             >
                 <svg
@@ -58,10 +62,10 @@ const UndoButton: React.FC<{ lastAction: TournamentState['undo'] }> = ({ lastAct
                 >
                     <path d="M5.5 2.5 2.5 5.5l3 3M2.5 5.5H10a3.75 3.75 0 0 1 0 7.5H6" />
                 </svg>
-                <span className="truncate">
-                    {t('undo.button')}
-                    {/* A small window has no room for it. The dialog says it as well. */}
-                    <span className="max-[1259px]:sr-only">{lastAction && `: ${describe(lastAction)}`}</span>
+                {/* A small window has no room for what it undoes. The dialog says it as well. */}
+                <span className="min-[1260px]:hidden">{t('undo.button')}</span>
+                <span className="truncate max-[1259px]:hidden">
+                    {lastAction ? t('undo.what', { action: describe(lastAction) }) : t('undo.button')}
                 </span>
             </Button>
             {toUndo && (
