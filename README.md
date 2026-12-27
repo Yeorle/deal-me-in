@@ -9,7 +9,7 @@ a full-screen display for the room. Free, works offline, and keeps your data on 
 
 ## Get it
 
-Download it for Windows, macOS or Linux from the
+Download it for Windows, macOS or Linux from the [website](https://yeorle.github.io/deal-me-in/) or the
 [releases page](https://github.com/Yeorle/deal-me-in/releases/latest), and see
 [how to install it](./docs/INSTALL.md). Then follow the [user guide](./USER_GUIDE.md) through
 your first tournament.
