@@ -39,7 +39,7 @@ const PlayerForm: React.FC<PlayerFormProps> = ({ player, onSave }) => {
         setIsNameMissing(false);
     };
 
-    const handleSubmit = async (e: React.FormEvent) => {
+    const handleSubmit = async (e: React.SubmitEvent) => {
         e.preventDefault();
         if (isSaving) return;
         if (!fields.name.trim()) {

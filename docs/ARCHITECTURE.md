@@ -33,7 +33,7 @@ This document describes how the system is put together. Why it is built this way
 | Concern | Choice |
 | --- | --- |
 | Desktop shell | Electron 45 (macOS 13 or later) |
-| UI | React 18 + React Router 7 (`HashRouter`) |
+| UI | React 19 + React Router 7 (`HashRouter`) |
 | Language | TypeScript (`electron/`, `src/` and their common types in `shared/`) |
 | Build / dev | Vite 8 + `vite-plugin-electron` (`npm run dev` is the only dev command) |
 | Persistence | SQLite via `better-sqlite3` (synchronous, WAL mode) |
