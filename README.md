@@ -19,6 +19,8 @@ your first tournament.
 - **Blind timer** with levels and breaks from reusable structures.
 - **Seating:** draws the seats, keeps tables even, closes tables as players go out, and tells
   you who has to move.
+- **Rebuys, add-ons and late players**, with what everyone paid and won.
+- **Undo** for the mistakes of a long night, seat changes included.
 - **Projector display** for a second screen: time left, blinds, next break, players, average
   stack and prizes. Choose the colours, background and logo.
 - **Prizes and results:** entry fees, payouts per place, final standings, and a history with

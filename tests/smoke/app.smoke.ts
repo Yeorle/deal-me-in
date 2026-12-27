@@ -954,6 +954,8 @@ test('long amounts fit on the projector', async () => {
     // The width limits how large the first prizes can be, the height the second.
     for (const firstPrize of [1234567.5, 90]) {
         await create(firstPrize);
+        // The first time, the window may still be loading.
+        await expect.poll(() => projector.getByText(/CHF$/).count()).toBe(12);
         for (const [width, height] of [
             [1280, 720],
             [1024, 768],
