@@ -47,6 +47,7 @@ export interface ApiRequests {
     nextLevel(): void;
     previousLevel(): void;
     randomizeSeating(): void;
+    // On a free seat, whether they wait for one or sit somewhere else.
     seatPlayer(playerId: number, tableNumber: number, seatNumber: number): void;
     bustPlayer(playerId: number): void;
     unbustPlayer(playerId: number): void;

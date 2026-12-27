@@ -8,13 +8,14 @@ import ConfirmationModal from '../../ui/ConfirmationModal';
 import ErrorBanner from '../../ui/ErrorBanner';
 import SectionTitle from '../../ui/SectionTitle';
 import { bustedPlaces, placeLabel } from '../../utils/place';
+import PlayerDialog from './PlayerDialog';
 import SeatPicker from './SeatPicker';
 
 // What can be used is raised.
-const ROW = 'flex min-h-11 items-center gap-2.5 rounded bg-surface py-1 pr-1 text-ink-muted shadow-raised';
+const ROW = 'flex min-h-11 items-center gap-2.5 rounded bg-surface py-1 pl-3 pr-1 text-ink-muted shadow-raised';
 
 // The dialog that is open, with the player it is about.
-type Dialog = { kind: 'bust' | 'unbust' | 'seat'; player: Player };
+type Dialog = { kind: 'bust' | 'unbust' | 'seat' | 'more'; player: Player };
 
 const SeatingPanel: React.FC<{ state: TournamentState; search: string }> = ({ state, search }) => {
     const { t, tn } = useSettings();
@@ -55,7 +56,22 @@ const SeatingPanel: React.FC<{ state: TournamentState; search: string }> = ({ st
         });
     };
 
-    const actionButton = (kind: Dialog['kind'], player: Player) => {
+    const open = (kind: Dialog['kind'], player: Player) => {
+        clearError();
+        setDialog({ kind, player });
+    };
+    const draggable = (player: Player) => ({
+        draggable: true,
+        onDragStart: (e: React.DragEvent) => {
+            e.dataTransfer.effectAllowed = 'move';
+            e.dataTransfer.setData('text/plain', player.name);
+            setDraggedId(player.id);
+        },
+        onDragEnd: () => setDraggedId(null),
+        className: `${ROW} cursor-grab active:cursor-grabbing ${draggedId === player.id ? 'opacity-40' : ''}`,
+    });
+
+    const actionButton = (kind: 'bust' | 'unbust' | 'seat', player: Player) => {
         const label = t(kind === 'seat' ? 'manage.seat' : kind === 'bust' ? 'manage.bust' : 'manage.unbust');
         return (
             <Button
@@ -63,10 +79,7 @@ const SeatingPanel: React.FC<{ state: TournamentState; search: string }> = ({ st
                 variant={kind === 'bust' ? 'quietDanger' : 'quietAccent'}
                 className="shrink-0"
                 aria-label={`${label}: ${player.name}`}
-                onClick={() => {
-                    clearError();
-                    setDialog({ kind, player });
-                }}
+                onClick={() => open(kind, player)}
             >
                 {label}
             </Button>
@@ -103,17 +116,7 @@ const SeatingPanel: React.FC<{ state: TournamentState; search: string }> = ({ st
                     {waiting.length > 0 && (
                         <ul className="mt-4 grid grid-cols-[repeat(auto-fill,minmax(17rem,1fr))] gap-x-4 gap-y-1.5">
                             {waiting.map((player) => (
-                                <li
-                                    key={player.id}
-                                    draggable
-                                    onDragStart={(e) => {
-                                        e.dataTransfer.effectAllowed = 'move';
-                                        e.dataTransfer.setData('text/plain', player.name);
-                                        setDraggedId(player.id);
-                                    }}
-                                    onDragEnd={() => setDraggedId(null)}
-                                    className={`${ROW} cursor-grab pl-2 active:cursor-grabbing ${draggedId === player.id ? 'opacity-40' : ''}`}
-                                >
+                                <li key={player.id} {...draggable(player)}>
                                     <PlayerName player={player} />
                                     <span className="flex shrink-0">
                                         {state.tables.length > 0 && actionButton('seat', player)}
@@ -147,7 +150,13 @@ const SeatingPanel: React.FC<{ state: TournamentState; search: string }> = ({ st
                                     setDraggedId(null);
                                     void run(() => window.api.seatPlayer(draggedId, table.tableNumber, seatNumber));
                                 }}
-                                renderAction={(player) => actionButton('bust', player)}
+                                draggable={draggable}
+                                renderActions={(player) => (
+                                    <span className="flex shrink-0">
+                                        <MoreButton player={player} onClick={() => open('more', player)} />
+                                        {actionButton('bust', player)}
+                                    </span>
+                                )}
                             />
                         ))}
                     </div>
@@ -207,6 +216,17 @@ const SeatingPanel: React.FC<{ state: TournamentState; search: string }> = ({ st
                     confirmButtonText={t('manage.unbust')}
                 />
             )}
+            {dialog?.kind === 'more' && (
+                <PlayerDialog
+                    player={dialog.player}
+                    state={state}
+                    error={error}
+                    onClose={closeDialog}
+                    onMove={(tableNumber, seatNumber) =>
+                        confirm(() => window.api.seatPlayer(dialog.player.id, tableNumber, seatNumber))
+                    }
+                />
+            )}
             {dialog?.kind === 'seat' && (
                 <SeatPicker
                     playerName={dialog.player.name}
@@ -229,7 +249,8 @@ interface TableSeatsProps {
     seats: Seat[]; // the ones to show
     isDragging: boolean; // someone is being dragged: show where they can be dropped
     onDrop: (seatNumber: number) => void;
-    renderAction: (player: Player) => React.ReactNode;
+    draggable: (player: Player) => React.HTMLAttributes<HTMLLIElement>;
+    renderActions: (player: Player) => React.ReactNode;
 }
 
 const TableSeats: React.FC<TableSeatsProps> = ({
@@ -239,7 +260,8 @@ const TableSeats: React.FC<TableSeatsProps> = ({
     seats,
     isDragging,
     onDrop,
-    renderAction,
+    draggable,
+    renderActions,
 }) => {
     const { t } = useSettings();
     const [seatUnderMouse, setSeatUnderMouse] = useState<number | null>(null);
@@ -258,10 +280,10 @@ const TableSeats: React.FC<TableSeatsProps> = ({
             <ul aria-label={title} className="space-y-1.5">
                 {seats.map(({ seatNumber, player }) =>
                     player ? (
-                        <li key={seatNumber} className={`${ROW} pl-3`}>
+                        <li key={seatNumber} {...draggable(player)}>
                             <SeatNumber n={seatNumber} />
                             <PlayerName player={player} />
-                            {renderAction(player)}
+                            {renderActions(player)}
                         </li>
                     ) : (
                         <li
@@ -291,6 +313,26 @@ const TableSeats: React.FC<TableSeatsProps> = ({
 };
 
 const SeatNumber: React.FC<{ n: number }> = ({ n }) => <span className="w-5 shrink-0 text-xs tabular">{n}</span>;
+
+// The icon is drawn here: the character ⋯ looks different on every system.
+const MoreButton: React.FC<{ player: Player; onClick: () => void }> = ({ player, onClick }) => {
+    const { t } = useSettings();
+    return (
+        <Button
+            size="sm"
+            variant="quiet"
+            aria-label={`${t('manage.more')}: ${player.name}`}
+            title={t('manage.more')}
+            onClick={onClick}
+        >
+            <svg aria-hidden viewBox="0 0 16 16" fill="currentColor" className="h-4 w-4">
+                <circle cx="3" cy="8" r="1.5" />
+                <circle cx="8" cy="8" r="1.5" />
+                <circle cx="13" cy="8" r="1.5" />
+            </svg>
+        </Button>
+    );
+};
 
 const PlayerName: React.FC<{ player: Player }> = ({ player }) => (
     <>

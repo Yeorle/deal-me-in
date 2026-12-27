@@ -68,6 +68,7 @@ On the **Control panel**, the **Players** tab lists everyone who needs a seat fi
 
 - Click **Randomize** to seat all of them across the tables automatically.
 - Once there are tables, you can also **drag** a waiting player onto an empty seat, or click **Seat…** and choose one, for example after bringing someone back. The first seating always uses **Randomize**.
+- Someone sits in the wrong place? **Drag** them to an empty seat, or click **⋯** beside their name and choose one. Nobody else moves, and the clock runs on.
 - Use the **search box** to find a specific player.
 
 The clock **cannot be started until every player is seated**. Until then, **Play** is switched off, and a label above it says how many players need a seat.
@@ -97,7 +98,7 @@ The color of the clock says what it is doing, here and on the projector:
 
 ### Undoing a mistake
 
-**Undo**, above the tables, takes back the last thing you did, and says what that was: a bust or an unbust, a seat, a draw, a level you skipped, or a change of the time. Click it again to go back further.
+**Undo**, above the tables, takes back the last thing you did, and says what that was: a bust or an unbust, a seat, a move, a draw, a level you skipped, or a change of the time. Click it again to go back further.
 
 - **Players:** everyone gets back the seat and the place they had, also when a table was closed or players were moved because of the mistake. If someone has to change seats again, the clock pauses and the **Seat changes** popup says who. The clock keeps its time.
 - **Clock:** it goes back to where it would be without the change. If you skipped a level by mistake 20 seconds ago, you get the old level back, 20 seconds further on.

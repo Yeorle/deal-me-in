@@ -418,6 +418,11 @@ async function controlPanelParts({ page, t }: Session, shoot: Shoot, playerName:
     await shoot(page, `${prefix}dialog-bust`);
     await closeDialog(page, t('common.cancel'));
 
+    await press(page, t('manage.more'));
+    await dialogOpen(page);
+    await shoot(page, `${prefix}dialog-player`);
+    await closeDialog(page, t('common.close'));
+
     await press(page, t('undo.button'));
     await dialogOpen(page);
     await shoot(page, `${prefix}dialog-undo`);

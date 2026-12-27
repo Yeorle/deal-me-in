@@ -136,6 +136,19 @@ test('a tournament can be created, played, resumed after a crash and saved', asy
     await bustFirstSeatedPlayer(page);
     await expect.poll(async () => (await state(page)).playersRemaining).toBe(9);
 
+    // Someone sits in the wrong place: move them to the free seat, by dragging and by choosing.
+    const freeSeat = page.getByRole('listitem').filter({ hasText: 'Empty' });
+    const [dragged] = (await state(page)).tables[1].seats;
+    const seatOf = async (id: number) =>
+        seating(await state(page)).flatMap((seats, t) => (seats.includes(id) ? [[t + 1, seats.indexOf(id) + 1]] : []));
+    await page.getByRole('listitem').filter({ hasText: dragged.player!.name }).dragTo(freeSeat);
+    await expect.poll(() => seatOf(dragged.player!.id)).toEqual([[1, 1]]);
+    await button(page, `More: ${dragged.player!.name}`).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Table 2, seat 1' }).click();
+    await expect.poll(() => seatOf(dragged.player!.id)).toEqual([[2, 1]]);
+    await page.getByRole('dialog').waitFor({ state: 'detached' });
+    expect((await state(page)).isPaused).toBe(false);
+
     // They come back and get a seat without dragging. The operator chose that seat, so no
     // message about it covers the screen.
     await buttonsFor(page, 'Unbust').click();
@@ -152,7 +165,7 @@ test('a tournament can be created, played, resumed after a crash and saved', asy
     await buttonsFor(page, 'Unbust').click();
     await page.getByRole('dialog').getByRole('button', { name: 'Unbust' }).click();
     await expect.poll(async () => (await state(page)).unassignedPlayers.length).toBe(1);
-    await buttonsFor(page.locator('[draggable=true]'), 'Bust').click();
+    await buttonsFor(page.getByRole('listitem').filter({ hasText: 'Seat…' }), 'Bust').click();
     await page.getByRole('dialog').getByRole('button', { name: 'Bust' }).click();
     await expect.poll(async () => (await state(page)).playersRemaining).toBe(9);
     const beforeCrash = await state(page);

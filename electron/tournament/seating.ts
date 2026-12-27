@@ -98,14 +98,26 @@ function locations(t: Tournament): Map<number, { name: string; location: SeatLoc
     return new Map([...seated, ...waiting].map(({ player, location }) => [player.id, { name: player.name, location }]));
 }
 
-// Seats a waiting player on a chosen free seat. Does nothing if that is not possible.
+// Puts a player on a chosen free seat, from another one or from waiting. Does nothing if that
+// is not possible.
 export function seatAt(t: Tournament, playerId: number, tableNumber: number, seatNumber: number): SeatMove[] {
-    const player = t.unassignedPlayers.find((p) => p.id === playerId);
     const table = t.tables.find((x) => x.tableNumber === tableNumber);
     const seat = table?.seats.find((s) => s.seatNumber === seatNumber);
-    if (!player || !table || !seat || seat.player) return [];
-    t.unassignedPlayers = t.unassignedPlayers.filter((p) => p !== player);
-    return [sitDown(t, player, table, seat, WAITING, 'manual')];
+    if (!table || !seat || seat.player) return [];
+
+    const player = t.unassignedPlayers.find((p) => p.id === playerId);
+    if (player) {
+        t.unassignedPlayers = t.unassignedPlayers.filter((p) => p !== player);
+        return [sitDown(t, player, table, seat, WAITING, 'manual')];
+    }
+    for (const fromTable of t.tables) {
+        const from = fromTable.seats.find((s) => s.player?.id === playerId);
+        if (!from?.player) continue;
+        const move = sitDown(t, from.player, table, seat, locationOf(fromTable, from), 'manual');
+        from.player = null;
+        return [move];
+    }
+    return [];
 }
 
 // Makes sure that everyone who is waiting could sit down. Otherwise bringing a player
