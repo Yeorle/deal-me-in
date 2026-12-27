@@ -3,7 +3,7 @@ import path from 'node:path';
 import { closeDB, initDB } from './db';
 import { registerHandlers } from './ipc';
 import { registerMediaScheme, serveMedia } from './media';
-import { setTextLanguage, text } from './texts';
+import { chooseLanguage, setTextLanguage, text } from './texts';
 import { tournamentManager } from './tournament';
 import { applyLanguage, askEditorBeforeQuitting, refusePermissions, showControlPanel } from './windows';
 
@@ -47,7 +47,8 @@ app.whenReady()
         // app.quit() above is asynchronous: never touch the database from a second copy.
         if (!mayStart) return;
 
-        setTextLanguage(app.getLocale()); // in case the database, with the settings, does not open
+        // In case the database, with the settings, does not open.
+        setTextLanguage(chooseLanguage(undefined, app.getLocale()));
         initDB();
         applyLanguage();
         serveMedia();

@@ -1,6 +1,8 @@
 // What the main process says to the operator: menus, dialogs and errors. The texts of the
 // pages are in src/i18n/.
 
+import type { Language } from '../shared/types';
+
 const en = {
     'menu.file': 'File',
     'menu.showControlPanel': 'Show Control Panel',
@@ -89,9 +91,15 @@ const fr: Record<TextKey, string> = {
 
 let texts: Record<TextKey, string> = en;
 
-// Takes a language or a locale such as "fr-CH". Anything unknown is English.
-export function setTextLanguage(language: string | undefined) {
-    texts = language?.startsWith('fr') ? fr : en;
+// The language the operator chose in the settings, or else that of the system, given as a
+// locale such as "fr-CH". Systems in any other language get English.
+export function chooseLanguage(chosen: string | undefined, systemLocale: string): Language {
+    if (chosen === 'en' || chosen === 'fr') return chosen;
+    return systemLocale.startsWith('fr') ? 'fr' : 'en';
+}
+
+export function setTextLanguage(language: Language) {
+    texts = language === 'fr' ? fr : en;
 }
 
 export const text = (key: TextKey, values: Record<string, string | number> = {}): string =>

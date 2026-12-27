@@ -9,6 +9,8 @@ import { parseSettings } from './parseSettings';
 
 export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
     const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
+    // Nothing is shown until then, or the page would start in the wrong language and colour.
+    const [hasAnswer, setHasAnswer] = useState(false);
     // The newest settings, also between two renders: two quick changes to the projector
     // must not undo each other. Null until they have loaded.
     const latest = useRef<AppSettings | null>(null);
@@ -27,7 +29,8 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
             .then((raw) => {
                 if (isMounted && !latest.current) show(parseSettings(raw));
             })
-            .catch((e) => console.error('Failed to load settings', e));
+            .catch((e) => console.error('Failed to load settings', e))
+            .finally(() => setHasAnswer(true));
         const unsubscribe = window.api.onSettingsUpdate((raw) => show(parseSettings(raw)));
         return () => {
             isMounted = false;
@@ -68,5 +71,5 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         [settings, updateProjectorTheme],
     );
 
-    return <SettingsContext.Provider value={value}>{children}</SettingsContext.Provider>;
+    return <SettingsContext.Provider value={value}>{hasAnswer && children}</SettingsContext.Provider>;
 };

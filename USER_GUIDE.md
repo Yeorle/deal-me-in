@@ -165,7 +165,7 @@ Click any player in the **Players** list to open their profile:
 
 Under **Settings** you can change:
 
-- **Language** — English or Français, also for the menus and messages.
+- **Language** — English or Français, also for the menus and messages. Until you choose one, the app uses French on a French system and English on any other.
 - **Accent color** — slate, pine, terracotta, plum or charcoal. It is used for the main buttons and highlights, and tints the whole app a little.
 - **Currency** — how amounts are shown (EUR / USD / GBP / CHF). Decimals only appear when there are any. The currency is recorded with each tournament when it's created, so past results keep the currency they were played in.
 

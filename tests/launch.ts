@@ -15,12 +15,14 @@ export function systemArgs(): string[] {
 }
 
 // Runs the build in dist-electron/, or the packaged app in SMOKE_APP. `dataDir` keeps it
-// away from the data of the installed app.
-export function launchApp(dataDir: string, appFolder = root): Promise<ElectronApplication> {
+// away from the data of the installed app. `systemLocale` is what the app takes for the language
+// of the system, whatever that of this computer is.
+export function launchApp(dataDir: string, appFolder = root, systemLocale = 'en-US'): Promise<ElectronApplication> {
     const isPackaged = !!process.env.SMOKE_APP;
-    const args = isPackaged ? systemArgs() : [appFolder, ...systemArgs()];
+    const args = [...(isPackaged ? [] : [appFolder]), `--lang=${systemLocale}`, ...systemArgs()];
     const env = { ...process.env, DEAL_ME_IN_DATA_DIR: dataDir } as Record<string, string>;
     delete env.ELECTRON_RUN_AS_NODE;
+    delete env.LANGUAGE; // counts more than --lang on Linux
     return _electron.launch({
         executablePath: process.env.SMOKE_APP ?? (createRequire(import.meta.url)('electron') as string),
         args,

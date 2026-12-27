@@ -1,19 +1,26 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { setTextLanguage, text, UserError } from '../electron/texts';
+import { chooseLanguage, setTextLanguage, text, UserError } from '../electron/texts';
 
 afterEach(() => setTextLanguage('en'));
 
 describe('texts of the main process', () => {
-    it('follow the language of the app, or of the system before that is known', () => {
+    it('follow the language of the app', () => {
         expect(text('menu.quit')).toBe('Quit');
         setTextLanguage('fr');
         expect(text('menu.quit')).toBe('Quitter');
-        setTextLanguage('fr-CH');
-        expect(text('menu.quit')).toBe('Quitter');
-        setTextLanguage('de-CH');
+        setTextLanguage('en');
         expect(text('menu.quit')).toBe('Quit');
-        setTextLanguage(undefined);
-        expect(text('menu.quit')).toBe('Quit');
+    });
+
+    it('are in the language of the system until the operator chooses one', () => {
+        expect(chooseLanguage(undefined, 'fr')).toBe('fr');
+        expect(chooseLanguage(undefined, 'fr-CH')).toBe('fr');
+        expect(chooseLanguage(undefined, 'en-GB')).toBe('en');
+        expect(chooseLanguage(undefined, 'de-CH')).toBe('en');
+        expect(chooseLanguage(undefined, '')).toBe('en');
+        expect(chooseLanguage('en', 'fr-FR')).toBe('en');
+        expect(chooseLanguage('fr', 'en-US')).toBe('fr');
+        expect(chooseLanguage('klingon', 'fr-FR')).toBe('fr'); // from a damaged backup
     });
 
     it('fill in values without looking inside them', () => {

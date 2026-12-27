@@ -1,9 +1,9 @@
-import { BrowserWindow, Menu, screen, session } from 'electron';
+import { app, BrowserWindow, Menu, screen, session } from 'electron';
 import path from 'node:path';
 import type { ApiEvents } from '../shared/ipc';
 import { getSettings, setSetting } from './db';
 import { chooseProjectorDisplay } from './display';
-import { setTextLanguage, text } from './texts';
+import { chooseLanguage, setTextLanguage, text } from './texts';
 import { tournamentManager } from './tournament';
 
 // Set by the dev server (vite-plugin-electron); undefined in a build.
@@ -222,9 +222,15 @@ export function reloadAllWindowsSoon() {
     }, 1500);
 }
 
+const getLanguage = () => chooseLanguage(getSettings().language, app.getLocale());
+
+// The settings for the pages. They always contain a language, although none is stored before
+// the operator chooses one.
+export const getPageSettings = (): Record<string, string> => ({ ...getSettings(), language: getLanguage() });
+
 // Menus and messages follow the language of the pages.
 export function applyLanguage() {
-    setTextLanguage(getSettings().language);
+    setTextLanguage(getLanguage());
     installAppMenu();
 }
 

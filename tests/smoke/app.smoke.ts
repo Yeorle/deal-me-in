@@ -5,7 +5,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import Database from 'better-sqlite3';
-import type { TournamentState } from '../../shared/types';
+import type { Language, TournamentState } from '../../shared/types';
+import { translate } from '../../src/i18n/translations';
 import { launchApp, quitApp, root, systemArgs } from '../launch';
 
 // Plays a short tournament in the real app, through the real interface. It covers
@@ -35,8 +36,8 @@ const resize = (urlPart: string) =>
         )
         .toBe(true);
 
-async function launch(appFolder = root): Promise<Page> {
-    app = await launchApp(dataDir, appFolder);
+async function launch(appFolder = root, systemLanguage: Language = 'en'): Promise<Page> {
+    app = await launchApp(dataDir, appFolder, systemLanguage);
     const page = await app.firstWindow();
     page.setDefaultTimeout(10_000);
     // In every window. What the content security policy blocks is an error in the console.
@@ -45,7 +46,8 @@ async function launch(appFolder = root): Promise<Page> {
         if (m.type() === 'error') problems.push(`console error: ${m.text()}`);
     });
     await resize('index.html');
-    await button(page, 'New tournament').waitFor(); // with and without a tournament
+    // With and without a tournament.
+    await button(page, translate(systemLanguage, 'controlPanel.newTournament')).waitFor();
     return page;
 }
 
@@ -56,6 +58,17 @@ const buttonsFor = (page: Page | Locator, action: string) =>
 const state = (page: Page) => page.evaluate(() => window.api.getTournamentState());
 
 const seating = (s: TournamentState) => s.tables.map((t) => t.seats.map((seat) => seat.player?.id ?? null));
+
+// Answers the system's dialogs, which a test cannot click.
+const chooseFile = (file: string) =>
+    app!.evaluate(({ dialog }, filePath) => {
+        dialog.showSaveDialog = () => Promise.resolve({ canceled: false, filePath });
+        dialog.showOpenDialog = () => Promise.resolve({ canceled: false, filePaths: [filePath] });
+        dialog.showMessageBox = (...args: unknown[]) => {
+            Object.assign(globalThis, { shownMessage: args.at(-1) });
+            return Promise.resolve({ response: 0, checkboxChecked: false });
+        };
+    }, file);
 
 async function bustFirstSeatedPlayer(page: Page) {
     await buttonsFor(page, 'Bust').first().click();
@@ -350,6 +363,63 @@ test('the roster works with the keyboard alone, and says when it cannot be loade
     await page.getByRole('link', { name: 'New Face' }).waitFor();
 });
 
+test('the app speaks the language of the system until another one is chosen', async () => {
+    let page = await launch(root, 'fr');
+    const menu = () => app!.evaluate(({ Menu }) => Menu.getApplicationMenu()?.items[0].label);
+    if (process.platform !== 'darwin') expect(await menu()).toBe('Fichier');
+
+    // Also in the very first texts it shows.
+    await page.addInitScript(() => {
+        const seen: string[] = [];
+        Object.assign(window, { seen });
+        const look = () => {
+            const text = document.querySelector('nav')?.innerText;
+            if (text && !seen.includes(text)) seen.push(text);
+        };
+        new MutationObserver(look).observe(document, { childList: true, subtree: true, characterData: true });
+    });
+    await page.reload();
+    await button(page, 'Nouveau tournoi').waitFor();
+    const seen = await page.evaluate(() => (window as unknown as { seen: string[] }).seen);
+    expect(seen).toHaveLength(1);
+    expect(seen[0]).toContain('Paramètres');
+
+    // Nothing is stored before the operator chooses.
+    const storedLanguage = () => {
+        const db = new Database(path.join(dataDir, 'poker_manager.db'), { readonly: true });
+        try {
+            return db.prepare("SELECT value FROM Settings WHERE key = 'language'").pluck().get();
+        } finally {
+            db.close();
+        }
+    };
+    await page.getByRole('link', { name: 'Paramètres' }).click();
+    expect(await button(page, 'Français').getAttribute('aria-pressed')).toBe('true');
+    await button(page, 'Prune').click(); // another setting
+    await expect.poll(() => button(page, 'Prune').getAttribute('aria-pressed')).toBe('true');
+    await page.getByRole('heading', { name: 'Paramètres' }).waitFor();
+    expect(storedLanguage()).toBeUndefined();
+    const backup = path.join(dataDir, 'test.dmibak');
+    await chooseFile(backup);
+    await page.evaluate(() => window.api.exportData());
+
+    await button(page, 'English').click();
+    await page.getByRole('heading', { name: 'Settings' }).waitFor();
+    if (process.platform !== 'darwin') expect(await menu()).toBe('File');
+    expect(storedLanguage()).toBe('en');
+    await quitApp(app!);
+    app = await launchApp(dataDir, root, 'fr');
+    page = await app.firstWindow();
+    await button(page, 'New tournament').waitFor({ timeout: 10_000 });
+
+    // Nothing was chosen in that backup, so the system decides again.
+    await chooseFile(backup);
+    await Promise.all([page.waitForEvent('load'), page.evaluate(() => window.api.importData())]);
+    await button(page, 'Nouveau tournoi').waitFor({ timeout: 10_000 });
+    if (process.platform !== 'darwin') expect(await menu()).toBe('Fichier');
+    expect(problems).toEqual([]);
+});
+
 test('menus, dialogs and errors follow the language, and a backup can be restored', async () => {
     const page = await launch();
     const menu = () => app!.evaluate(({ Menu }) => Menu.getApplicationMenu()?.items.map((item) => item.label) ?? []);
@@ -359,21 +429,11 @@ test('menus, dialogs and errors follow the language, and a backup can be restore
     await page.getByRole('heading', { name: 'Paramètres' }).waitFor();
     if (process.platform !== 'darwin') expect(await menu()).toEqual(['Fichier', 'Édition', 'Fenêtre']);
 
-    // Answer the system's dialogs, which a test cannot click.
     const backup = path.join(dataDir, 'test.dmibak');
     const notABackup = path.join(dataDir, 'notes.txt');
     fs.writeFileSync(notABackup, 'hello');
-    const choose = (file: string) =>
-        app!.evaluate(({ dialog }, filePath) => {
-            dialog.showSaveDialog = () => Promise.resolve({ canceled: false, filePath });
-            dialog.showOpenDialog = () => Promise.resolve({ canceled: false, filePaths: [filePath] });
-            dialog.showMessageBox = (...args: unknown[]) => {
-                Object.assign(globalThis, { shownMessage: args.at(-1) });
-                return Promise.resolve({ response: 0, checkboxChecked: false });
-            };
-        }, file);
     const importFile = async (file: string) => {
-        await choose(file);
+        await chooseFile(file);
         await button(page, 'Importer une sauvegarde…').click();
         await page.getByRole('dialog').getByRole('checkbox').check();
         await button(page, 'Importer et remplacer').click();
@@ -389,7 +449,7 @@ test('menus, dialogs and errors follow the language, and a backup can be restore
         (photoPath) => window.api.addPlayer({ name: 'With Photo', nickname: '', email: '', photoPath }),
         photo,
     );
-    await choose(backup);
+    await chooseFile(backup);
     await button(page, 'Exporter toutes les données').click();
     await page.getByText('Sauvegarde enregistrée dans', { exact: false }).waitFor();
     const added = (await page.evaluate(() => window.api.getPlayers())).find((p) => p.name === 'With Photo')!;

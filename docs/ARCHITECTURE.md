@@ -298,7 +298,8 @@ windows share them. `SettingsProvider` fetches on mount, subscribes to the
 raw values with `parseSettings()`, and exposes `{ language, accentColor, currency,
 projector, t(), tn(), formatMoney(), formatNumber(), formatDuration(), set*, updateProjectorTheme() }` via `useSettings()`.
 
-- **Texts of the main process** (menus, dialogs, errors) are in `electron/texts.ts`, since the two processes share no code outside `shared/`. `applyLanguage()` follows the setting; before the database is open, the language of the system counts.
+- **Texts of the main process** (menus, dialogs, errors) are in `electron/texts.ts`, since the two processes share no code outside `shared/`. `applyLanguage()` sets the language for them.
+- **Language**: until the operator chooses one, nothing is stored and the language of the system counts, also after the import of a backup without one. `chooseLanguage()` in the main process decides, and `getPageSettings()` gives the pages the result, so menus and pages cannot differ. The pages show nothing until they have the settings.
 - **i18n**: `translations.ts` holds flat `en`/`fr` dictionaries; `TranslationKey` is derived from the `en` object so `t()` is fully typed. `{placeholders}` are interpolated by `translate()`.
 - **Accent theming**: `applyAccent()` writes the palette of the accent colour (`src/i18n/accents.ts`) onto CSS custom properties, which the Tailwind tokens refer to. That includes the page (`surface-sunken`), what is empty (`surface-well`) and the calm clock (`panel`). `tests/utils.test.ts` checks that every text can be read on them. `moss`, from before 1.2, is read as `pine`.
 - **Currency**: the *app* currency setting applies to new tournaments. Anything about an existing tournament, live or archived, must use its own snapshot: `formatMoney(amount, tournament.currency)`.
