@@ -37,7 +37,7 @@ const resize = (urlPart: string) =>
         .toBe(true);
 
 async function launch(appFolder = root, systemLanguage: Language = 'en'): Promise<Page> {
-    app = await launchApp(dataDir, appFolder, systemLanguage);
+    app = await launchApp(dataDir, { appFolder, systemLocale: systemLanguage });
     const page = await app.firstWindow();
     page.setDefaultTimeout(10_000);
     // In every window. What the content security policy blocks is an error in the console.
@@ -408,7 +408,7 @@ test('the app speaks the language of the system until another one is chosen', as
     if (process.platform !== 'darwin') expect(await menu()).toBe('File');
     expect(storedLanguage()).toBe('en');
     await quitApp(app!);
-    app = await launchApp(dataDir, root, 'fr');
+    app = await launchApp(dataDir, { systemLocale: 'fr' });
     page = await app.firstWindow();
     await button(page, 'New tournament').waitFor({ timeout: 10_000 });
 
@@ -965,6 +965,79 @@ test('the structure editor never loses or overwrites work', async () => {
     await closed;
     expect(await names()).toEqual(['Standard Turbo', 'Deep Stack', 'Brand New 2']);
     expect(problems).toEqual([]);
+});
+
+test('a damaged database is replaced by a copy, and kept', async () => {
+    let page = await launch();
+    await page.evaluate(() => window.api.addPlayer({ name: 'Still Here', nickname: '', email: '' }));
+    await page.evaluate(async () =>
+        window.api.createTournament({
+            name: 'Friday Night',
+            structureId: 1,
+            playerIds: (await window.api.getPlayers()).map((p) => p.id),
+            tableCount: 2,
+            maxPlayersPerTable: 9,
+            autoBalance: true,
+            autoMerge: true,
+            shuffleFinalTable: true,
+            entryFee: 0,
+            prizes: [],
+        }),
+    );
+    await quitApp(app!);
+    const file = path.join(dataDir, 'poker_manager.db');
+    const copy = path.join(dataDir, 'backups', 'before-update-from-v1-2026-05-01T18-30-00-000Z.db');
+    fs.mkdirSync(path.dirname(copy));
+    const db = new Database(file);
+    db.prepare('VACUUM INTO ?').run(copy);
+    db.close();
+    const damaged = 'x'.repeat(50_000);
+    fs.writeFileSync(file, damaged);
+
+    // The question comes before the first window.
+    const start = async () => {
+        app = await launchApp(dataDir, {
+            prepare: `globalThis.shown = [];
+            electron.dialog.showMessageBox = (options) =>
+                new Promise((resolve) => shown.push({ ...options, answer: (response) => resolve({ response }) }));`,
+        });
+    };
+    interface Shown extends Electron.MessageBoxOptions {
+        answer: (button: number) => void;
+    }
+    const shown = (i: number) =>
+        app!.evaluate((_, i) => {
+            const box = (globalThis as unknown as { shown: Shown[] }).shown[i];
+            return box && { detail: box.detail, buttons: box.buttons };
+        }, i);
+    const answer = (i: number, button: number) =>
+        app!.evaluate(
+            (_, [i, button]) => (globalThis as unknown as { shown: Shown[] }).shown[i].answer(button),
+            [i, button],
+        );
+
+    // Until it is answered, starting the app again must not open a window without data.
+    await start();
+    await expect.poll(async () => (await shown(0))?.buttons).toHaveLength(4);
+    await app!.evaluate(({ app }) => app.emit('second-instance'));
+    expect(await app!.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)).toBe(0);
+    const exited = new Promise((resolve) => app!.process().once('exit', resolve));
+    await answer(0, 3).catch(() => {}); // Quit: the app can be gone before it replies
+    await exited;
+    expect(fs.readFileSync(file, 'utf-8')).toBe(damaged);
+
+    await start();
+    await expect.poll(() => shown(0)).toBeTruthy();
+    await answer(0, 0);
+    await expect.poll(() => shown(1)).toBeTruthy();
+    const kept = fs.readdirSync(dataDir).find((name) => name.includes('-damaged-'))!;
+    expect((await shown(1)).detail).toContain(kept);
+    expect(fs.readFileSync(path.join(dataDir, kept), 'utf-8')).toBe(damaged);
+    await answer(1, 0);
+    page = await app!.firstWindow();
+    await page.getByText('Friday Night').first().waitFor();
+    expect((await page.evaluate(() => window.api.getPlayers())).map((p) => p.name)).toContain('Still Here');
+    expect(await state(page)).toMatchObject({ name: 'Friday Night', isPaused: true, playersRemaining: 11 });
 });
 
 // Folders like this one are written differently in Node and Chromium addresses. The

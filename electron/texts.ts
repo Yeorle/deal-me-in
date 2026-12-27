@@ -24,6 +24,32 @@ const en = {
     'startup.noCopy':
         'Before updating your data, the app keeps a copy of it, and that copy could not be made. Please check that there is free disk space and that this folder can be written to:\n{folder}',
 
+    'recovery.damaged': 'The database is damaged',
+    'recovery.explanation':
+        'It contains your players, tournaments and results. You can go back to a backup. Nothing will be deleted: the damaged file is kept, whatever you choose.',
+    'recovery.copies':
+        'Copies the app has made. A newer backup of your own is better: choose it with “Another backup…”.',
+    'recovery.copy': '{date} (players: {players}, tournaments: {tournaments})',
+    'recovery.noCopies': 'The app has no copy of its own. If you have exported your data, choose that file.',
+    'recovery.canBeOpened':
+        'The database can still be opened as it is. Something in it may be missing or wrong, and it can get worse, so export your data right away.',
+    'recovery.details': 'Location: {file}\nDetails: {detail}',
+    'recovery.useCopy': 'Go back to {date}',
+    'recovery.chooseOther': 'Another backup…',
+    'recovery.choose': 'Choose a backup…',
+    'recovery.startEmpty': 'Start without data',
+    'recovery.openAnyway': 'Open it as it is',
+    'recovery.quit': 'Quit',
+    'recovery.failed': 'That did not work. Nothing has been changed.',
+    'recovery.copyDamaged': 'This backup is damaged too: {detail}.',
+    'recovery.notMoved':
+        'The damaged database could not be moved out of the way. Another program may be using it. Close that program, or restart the computer, and try again.\n\n{detail}',
+    'recovery.restored': 'Your data is back, as it was on {date}',
+    'recovery.empty': 'The app starts without data',
+    'recovery.importLater': 'If you find a backup, import it with Settings → Import backup…',
+    'recovery.kept': 'The damaged database was kept:\n{path}',
+    'recovery.missingImages': '{n} image(s) could not be restored: {files}.',
+
     'backup.fileType': 'Deal me in backup',
     'backup.notABackup': 'This file is not a Deal me in backup.',
     'backup.newer': 'This backup was created by a newer version of the app. Update the app, then import again.',
@@ -67,6 +93,32 @@ const fr: Record<TextKey, string> = {
     'startup.noCopy':
         "Avant de mettre à jour vos données, l'application en garde une copie, et cette copie n'a pas pu être faite. Vérifiez qu'il reste de la place sur le disque et qu'il est possible d'écrire dans ce dossier :\n{folder}",
 
+    'recovery.damaged': 'La base de données est endommagée',
+    'recovery.explanation':
+        'Elle contient vos joueurs, vos tournois et vos résultats. Vous pouvez revenir à une sauvegarde. Rien ne sera supprimé : le fichier endommagé est conservé, quel que soit votre choix.',
+    'recovery.copies':
+        "Copies faites par l'application. Si vous avez une sauvegarde plus récente, elle est préférable : choisissez-la avec « Autre sauvegarde… ».",
+    'recovery.copy': '{date} (joueurs : {players}, tournois : {tournaments})',
+    'recovery.noCopies': "L'application n'a pas de copie. Si vous avez exporté vos données, choisissez ce fichier.",
+    'recovery.canBeOpened':
+        "La base de données peut encore être ouverte telle quelle. Il peut y manquer des données ou y avoir des erreurs, et cela peut s'aggraver : exportez vos données tout de suite.",
+    'recovery.details': 'Emplacement : {file}\nDétails : {detail}',
+    'recovery.useCopy': 'Revenir au {date}',
+    'recovery.chooseOther': 'Autre sauvegarde…',
+    'recovery.choose': 'Choisir une sauvegarde…',
+    'recovery.startEmpty': 'Commencer sans données',
+    'recovery.openAnyway': "L'ouvrir telle quelle",
+    'recovery.quit': 'Quitter',
+    'recovery.failed': "Cela n'a pas fonctionné. Rien n'a été modifié.",
+    'recovery.copyDamaged': 'Cette sauvegarde est endommagée elle aussi : {detail}.',
+    'recovery.notMoved':
+        "La base de données endommagée n'a pas pu être déplacée. Un autre programme l'utilise peut-être. Fermez-le, ou redémarrez l'ordinateur, puis réessayez.\n\n{detail}",
+    'recovery.restored': "Vos données sont de retour, telles qu'elles étaient le {date}",
+    'recovery.empty': "L'application démarre sans données",
+    'recovery.importLater': 'Si vous retrouvez une sauvegarde, importez-la avec Paramètres → Importer une sauvegarde…',
+    'recovery.kept': 'La base de données endommagée a été conservée :\n{path}',
+    'recovery.missingImages': "{n} image(s) n'ont pas pu être restaurées : {files}.",
+
     'backup.fileType': 'Sauvegarde Deal me in',
     'backup.notABackup': "Ce fichier n'est pas une sauvegarde Deal me in.",
     'backup.newer':
@@ -101,6 +153,9 @@ export function chooseLanguage(chosen: string | undefined, systemLocale: string)
 export function setTextLanguage(language: Language) {
     texts = language === 'fr' ? fr : en;
 }
+
+export const formatDate = (date: Date): string =>
+    date.toLocaleString(texts === fr ? 'fr-FR' : 'en-GB', { dateStyle: 'long', timeStyle: 'short' });
 
 export const text = (key: TextKey, values: Record<string, string | number> = {}): string =>
     texts[key].replace(/\{(\w+)\}/g, (placeholder, name: string) => String(values[name] ?? placeholder));

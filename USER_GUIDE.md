@@ -183,4 +183,6 @@ Changes apply immediately to every open window.
   - macOS: `~/Library/Application Support/deal-me-in/`
   - Windows: `%APPDATA%\deal-me-in\`
 
+If your data is ever damaged, the app says so when it starts and offers to go back to a backup: see [troubleshooting](./docs/TROUBLESHOOTING.md#the-app-does-not-start).
+
 Backups contain player names, emails and photos unencrypted — store them accordingly.
