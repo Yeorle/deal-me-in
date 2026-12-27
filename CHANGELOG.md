@@ -3,6 +3,18 @@
 What changed for the people who use the app. For every change in the code, see the
 [commits](https://github.com/Yeorle/deal-me-in/commits/main).
 
+## 1.3.1 (2026-12-27)
+
+### New
+
+- **The projector follows the accent color** of the app, until you choose a background of your own. If you only ever changed something else there, such as the logo or the shadow, it follows from now on.
+- **The projector design can be reset:** every setting on its own, or everything at once.
+- **A readable text by itself.** Without a text color of your own, the text on the projector is light or dark, to suit the background.
+
+### Changed
+
+- **The clock button shows a play or a pause icon** instead of the word.
+
 ## 1.3.0 (2026-12-27)
 
 The first start after the update converts your data. A copy from before is kept in the
