@@ -329,7 +329,7 @@ test('several tournaments can be open, and ending one leads back to the others',
     // After the last level the blinds stay, and there is nothing to announce as next.
     await page.evaluate(async () => {
         const { levels, currentLevelIndex } = await window.api.getTournamentState();
-        for (let i = currentLevelIndex; i < levels.length - 1; i++) await window.api.nextLevel();
+        for (let i = currentLevelIndex; i < levels.length - 1; i++) await window.api.nextLevel(i);
         await window.api.setTimeLeft(1);
         await window.api.startTimer();
     });

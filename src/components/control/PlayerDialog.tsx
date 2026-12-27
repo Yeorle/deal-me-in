@@ -5,6 +5,7 @@ import Button from '../../ui/Button';
 import Modal from '../../ui/Modal';
 import SectionTitle from '../../ui/SectionTitle';
 import { bustedPlaces, placeLabel } from '../../utils/place';
+import { countPurchases } from '../../utils/purchases';
 import SeatChoice from './SeatChoice';
 
 interface PlayerDialogProps {
@@ -56,10 +57,7 @@ type PurchasesProps = Pick<PlayerDialogProps, 'player' | 'state' | 'onBuy' | 'on
 const Purchases: React.FC<PurchasesProps> = ({ player, isOut, state, onBuy, onRemove }) => {
     const { t, tn, formatMoney, formatNumber } = useSettings();
     const id = useId();
-    const count = (kind: PurchaseKind) =>
-        state.purchases.filter((purchase) => purchase.playerId === player.id && purchase.kind === kind).length;
-    const rebuys = count('rebuy');
-    const addOns = count('addOn');
+    const { rebuy: rebuys, addOn: addOns } = countPurchases(state, player.id);
     const rows = [
         {
             kind: 'rebuy',

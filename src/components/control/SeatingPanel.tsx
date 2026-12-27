@@ -9,14 +9,16 @@ import ConfirmationModal from '../../ui/ConfirmationModal';
 import ErrorBanner from '../../ui/ErrorBanner';
 import SectionTitle from '../../ui/SectionTitle';
 import { bustedPlaces, placeLabel } from '../../utils/place';
+import { countPurchases } from '../../utils/purchases';
 import PlayerDialog from './PlayerDialog';
 import SeatPicker from './SeatPicker';
 
 // What can be used is raised.
 const ROW = 'flex min-h-11 items-center gap-2.5 rounded bg-surface py-1 pl-3 pr-1 text-ink-muted shadow-raised';
 
-// The dialog that is open, with the player it is about.
-type Dialog = { kind: 'bust' | 'unbust' | 'seat' | 'more'; player: Player };
+// The dialog that is open, with the player it is about and what they had bought when it opened:
+// someone else can record the same rebuy meanwhile.
+type Dialog = { kind: 'bust' | 'unbust' | 'seat' | 'more'; player: Player; bought: Record<PurchaseKind, number> };
 
 const SeatingPanel: React.FC<{ state: TournamentState; search: string }> = ({ state, search }) => {
     const { t, tn, formatMoney, formatNumber } = useSettings();
@@ -61,9 +63,9 @@ const SeatingPanel: React.FC<{ state: TournamentState; search: string }> = ({ st
         setDialog(null);
         rescueFocus(); // the button that opened the dialog is often gone
     };
-    const buy = async (player: Player, kind: PurchaseKind) => {
+    const buy = async ({ player, bought }: Dialog, kind: PurchaseKind) => {
         await confirm(async () => {
-            await window.api.buy(player.id, kind);
+            await window.api.buy(player.id, kind, bought[kind]);
             const { price } = state[kind]!;
             setRecorded(
                 t(kind === 'rebuy' ? 'offers.rebuyRecorded' : 'offers.addOnRecorded', {
@@ -75,9 +77,7 @@ const SeatingPanel: React.FC<{ state: TournamentState; search: string }> = ({ st
     };
     // What a player bought, below their name.
     const purchasesOf = ({ id }: Player) => {
-        const count = (kind: PurchaseKind) =>
-            state.purchases.filter((purchase) => purchase.playerId === id && purchase.kind === kind).length;
-        const [rebuys, addOns] = [count('rebuy'), count('addOn')];
+        const { rebuy: rebuys, addOn: addOns } = countPurchases(state, id);
         return [
             rebuys > 0 && tn(rebuys, 'offers.rebuyCount', 'offers.rebuysCount'),
             addOns > 0 && tn(addOns, 'offers.addOnCount', 'offers.addOnsCount'),
@@ -92,7 +92,7 @@ const SeatingPanel: React.FC<{ state: TournamentState; search: string }> = ({ st
     });
     const open = (kind: Dialog['kind'], player: Player) => {
         clearError();
-        setDialog({ kind, player });
+        setDialog({ kind, player, bought: countPurchases(state, player.id) });
     };
     const draggable = (player: Player) => ({
         draggable: true,
@@ -260,7 +260,7 @@ const SeatingPanel: React.FC<{ state: TournamentState; search: string }> = ({ st
                             : t('manage.bustMessage', { name: dialog.player.name })
                     }
                     alternativeText={state.rebuy?.isOpen ? t('offers.rebuy') : undefined}
-                    onAlternative={() => buy(dialog.player, 'rebuy')}
+                    onAlternative={() => buy(dialog, 'rebuy')}
                     confirmButtonText={t('manage.bustConfirm')}
                     isDestructive
                 />
@@ -282,7 +282,7 @@ const SeatingPanel: React.FC<{ state: TournamentState; search: string }> = ({ st
                             : undefined
                     }
                     alternativeText={state.rebuy ? t('offers.rebuy') : undefined}
-                    onAlternative={() => buy(dialog.player, 'rebuy')}
+                    onAlternative={() => buy(dialog, 'rebuy')}
                     confirmButtonText={t('manage.unbust')}
                 />
             )}
@@ -295,7 +295,7 @@ const SeatingPanel: React.FC<{ state: TournamentState; search: string }> = ({ st
                     onMove={(tableNumber, seatNumber) =>
                         confirm(() => window.api.seatPlayer(dialog.player.id, tableNumber, seatNumber))
                     }
-                    onBuy={(kind) => buy(dialog.player, kind)}
+                    onBuy={(kind) => buy(dialog, kind)}
                     onRemove={(kind) => confirm(() => window.api.removePurchase(dialog.player.id, kind))}
                 />
             )}

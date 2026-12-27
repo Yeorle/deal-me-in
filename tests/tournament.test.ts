@@ -978,6 +978,16 @@ describe('level controls', () => {
         expect(manager.getState().timeLeftInLevel).toBe(900);
     });
 
+    it('skips one level when two people skip it at once', () => {
+        const manager = setup({ players: 4 });
+        const { currentLevelIndex } = manager.getState();
+        manager.goToNextLevel(currentLevelIndex);
+        const { undo } = manager.getState();
+        manager.goToNextLevel(currentLevelIndex);
+        manager.goToPreviousLevel(currentLevelIndex);
+        expect(manager.getState()).toMatchObject({ currentLevelIndex: currentLevelIndex + 1, undo });
+    });
+
     it('setTimeLeftInLevel clamps to [0, level duration]', () => {
         const manager = setup({ players: 4 });
         manager.setTimeLeftInLevel(300);
@@ -1867,6 +1877,37 @@ describe('rules the operator relies on', () => {
     });
 });
 
+describe('viewers', () => {
+    it('are shown the same as the windows', () => {
+        const manager = newManager();
+        const send = vi.fn();
+        manager.addViewer({ send });
+        const window = fakeWindow();
+        initialize(
+            manager,
+            window,
+            [{ smallBlind: 1, bigBlind: 2, duration: 900 }],
+            makePlayers(4),
+            9,
+            'Viewed',
+            true,
+            true,
+            true,
+            1000,
+            [],
+            { entryFee: 0, currency: 'EUR', structureId: 1, structureName: 'S' },
+        );
+        manager.randomizeSeating();
+        const sentToWindow = vi.mocked(window.webContents.send).mock.calls.slice(1); // the first is from before
+        expect(send.mock.calls).toEqual(sentToWindow);
+        expect(send.mock.calls.map(([event]) => event as string)).toEqual([
+            'onTournamentState',
+            'onTournamentState',
+            'onSeatMoves',
+        ]);
+    });
+});
+
 describe('rebuys and add-ons', () => {
     const REBUY = { price: 20, chips: 5000, lastLevel: 1 };
     const paid = (manager: TournamentManager, id: number) =>
@@ -1933,6 +1974,17 @@ describe('rebuys and add-ons', () => {
         manager.buy(99, 'addOn');
         manager.buy(99, 'rebuy');
         expect(manager.getState().purchases).toEqual([{ playerId: 2, kind: 'addOn', price: 10, chips: 3000 }]);
+    });
+
+    it('records a rebuy once when two people record it', () => {
+        const manager = setup({ players: 6 });
+        manager.bustPlayer(1);
+        manager.buy(1, 'rebuy', 0);
+        const once = manager.getState();
+        manager.buy(1, 'rebuy', 0);
+        expect(manager.getState()).toEqual(once);
+        manager.buy(1, 'rebuy', 1); // the next one
+        expect(paid(manager, 1)).toBe(90);
     });
 
     it('sells nothing that is not offered', () => {

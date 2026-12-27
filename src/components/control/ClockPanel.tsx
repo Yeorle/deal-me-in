@@ -128,7 +128,7 @@ const ClockPanel: React.FC<{ state: TournamentState }> = ({ state }) => {
                     <div className="flex w-52 shrink-0 gap-2 min-[1260px]:w-[216px]">
                         <SkipButton
                             label={t('controlPanel.prevLevel')}
-                            onClick={() => run(() => window.api.previousLevel())}
+                            onClick={() => run(() => window.api.previousLevel(state.currentLevelIndex))}
                             iconClass="rotate-180"
                         />
                         <button
@@ -149,7 +149,7 @@ const ClockPanel: React.FC<{ state: TournamentState }> = ({ state }) => {
                         </button>
                         <SkipButton
                             label={t('controlPanel.nextLevel')}
-                            onClick={() => run(() => window.api.nextLevel())}
+                            onClick={() => run(() => window.api.nextLevel(state.currentLevelIndex))}
                         />
                     </div>
                 </div>
