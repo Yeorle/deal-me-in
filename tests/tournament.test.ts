@@ -805,6 +805,14 @@ describe('updatePlayerInfo (roster edit while running)', () => {
         expect(seated1?.name).toBe('Renamed');
         expect(seated1?.photo_path).toBe('/new/path.png');
 
+        manager.updatePlayerInfo(1, { photo_path: null });
+        const without = manager
+            .getState()
+            .tables.flatMap((t) => t.seats)
+            .find((s) => s.player?.id === 1)?.player;
+        expect(without?.name).toBe('Renamed');
+        expect(without?.photo_path).toBeUndefined();
+
         manager.updatePlayerInfo(2, { name: 'Busted Renamed' });
         expect(manager.getState().bustedPlayers.find((p) => p.id === 2)?.name).toBe('Busted Renamed');
 

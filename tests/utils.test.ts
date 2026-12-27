@@ -10,6 +10,7 @@ import { contrastRatio } from '../src/utils/contrast';
 import { currencySymbol, formatDuration, formatMoney } from '../src/utils/format';
 import { initials } from '../src/utils/initials';
 import { blindsToShow, levelNumber, nextBlinds } from '../src/utils/levels';
+import { fitPhoto } from '../src/utils/photo';
 
 describe('levels', () => {
     const level = (smallBlind: number) => ({ smallBlind, bigBlind: smallBlind * 2, duration: 600 });
@@ -24,6 +25,15 @@ describe('levels', () => {
         expect(nextBlinds(levels, 0)?.smallBlind).toBe(200);
         expect(nextBlinds(levels, 1)?.smallBlind).toBe(300);
         expect(nextBlinds(levels, 3)).toBeUndefined();
+    });
+});
+
+describe('fitPhoto', () => {
+    it('makes large photos small, in the same shape, and never enlarges one', () => {
+        expect(fitPhoto(4032, 3024)).toEqual({ width: 400, height: 300 });
+        expect(fitPhoto(3024, 4032)).toEqual({ width: 300, height: 400 });
+        expect(fitPhoto(120, 80)).toEqual({ width: 120, height: 80 });
+        expect(fitPhoto(10_000, 5)).toEqual({ width: 400, height: 1 });
     });
 });
 

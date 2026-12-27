@@ -10,13 +10,14 @@ export interface PlayerRecord {
     photo_path: string | null;
 }
 
-// What the roster forms send. `photoPath` is a file the operator just picked; without it
-// the current photo stays.
+// What the roster forms send.
 export interface PlayerForm {
     name: string;
     nickname: string;
     email: string;
-    photoPath?: string;
+    // A new photo, small and as WebP (src/utils/photo.ts). Null removes the current one, and
+    // without it nothing changes.
+    photo?: Uint8Array | null;
 }
 
 // A player in a tournament: only what is needed to show them. Tournament states outlive
