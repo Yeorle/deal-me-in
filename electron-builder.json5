@@ -22,6 +22,18 @@
   "publish": null,
   // No spaces: GitHub replaces them in the names of downloads.
   "artifactName": "Deal-me-in-${version}-${os}-${arch}.${ext}",
+  // Switches in the Electron binary: https://www.electronjs.org/docs/latest/tutorial/fuses
+  // Everything not named here keeps Electron's default.
+  "electronFuses": {
+    // Otherwise a variable in the environment turns the app into Node, or gives it options.
+    "runAsNode": false,
+    "enableNodeOptionsEnvironmentVariable": false,
+    "onlyLoadAppFromAsar": true,
+    // Must stay on: the smoke test controls the packaged app through the debugger.
+    "enableNodeCliInspectArguments": true,
+    // Must stay on: the pages are files, and could not load their own scripts without it.
+    "grantFileProtocolExtraPrivileges": true,
+  },
   "mac": {
     "target": [{ "target": "dmg", "arch": ["arm64", "x64"] }],
     // There is no Apple certificate. Without any signature macOS calls a downloaded app

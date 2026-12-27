@@ -16,6 +16,11 @@ const CSP = [
     "media-src 'self' data: blob:",
     "font-src 'self' data:",
     "connect-src 'self'",
+    // Not used at all. The last two are not covered by default-src.
+    "object-src 'none'",
+    "frame-src 'none'",
+    "base-uri 'none'",
+    "form-action 'none'",
 ].join('; ');
 
 const LICENSES = { fileName: 'licenses.md' };

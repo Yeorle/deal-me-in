@@ -1,4 +1,4 @@
-import { BrowserWindow, Menu, screen } from 'electron';
+import { BrowserWindow, Menu, screen, session } from 'electron';
 import path from 'node:path';
 import type { ApiEvents } from '../shared/ipc';
 import { getSettings, setSetting } from './db';
@@ -39,6 +39,13 @@ export function broadcast<K extends keyof ApiEvents>(event: K, ...payload: Paylo
 // a folder called `Poker [2026]`.
 export function isFromAppPage(event: Electron.IpcMainInvokeEvent): boolean {
     return BrowserWindow.fromWebContents(event.sender) !== null && event.senderFrame?.parent === null;
+}
+
+// The pages need no permission, such as the camera, notifications or the location: files,
+// full screen and keeping the display awake work without one. Electron would grant them all.
+export function refusePermissions() {
+    session.defaultSession.setPermissionRequestHandler((_contents, _permission, answer) => answer(false));
+    session.defaultSession.setPermissionCheckHandler(() => false);
 }
 
 function createWindow(route: string, options: Electron.BrowserWindowConstructorOptions): BrowserWindow {

@@ -1,11 +1,12 @@
 import { test, expect, beforeEach, afterEach } from 'vitest';
 import type { ElectronApplication, Locator, Page } from 'playwright-core';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import Database from 'better-sqlite3';
 import type { TournamentState } from '../../shared/types';
-import { launchApp, quitApp, root } from '../launch';
+import { launchApp, quitApp, root, systemArgs } from '../launch';
 
 // Plays a short tournament in the real app, through the real interface. It covers
 // what the unit tests cannot see: startup, the preload bridge, IPC, SQLite and the
@@ -38,8 +39,9 @@ async function launch(appFolder = root): Promise<Page> {
     app = await launchApp(dataDir, appFolder);
     const page = await app.firstWindow();
     page.setDefaultTimeout(10_000);
-    page.on('pageerror', (e) => problems.push(`page error: ${e.message}`));
-    page.on('console', (m) => {
+    // In every window. What the content security policy blocks is an error in the console.
+    app.context().on('weberror', (e) => problems.push(`page error: ${e.error().message}`));
+    app.context().on('console', (m) => {
         if (m.type() === 'error') problems.push(`console error: ${m.text()}`);
     });
     await resize('index.html');
@@ -453,6 +455,59 @@ test('a form shows errors in view, and Escape does not throw away what was enter
     expect((await state(page)).isPaused).toBe(true);
     await button(page, 'Cancel').click();
     await expect.poll(async () => (await state(page)).isPaused).toBe(false);
+});
+
+test('a page gets no permission, cannot show other pages, and still plays sounds', async () => {
+    const page = await launch();
+    const states = await page.evaluate(async () => {
+        await Notification.requestPermission();
+        const names: PermissionName[] = ['notifications', 'geolocation', 'camera', 'microphone', 'midi'];
+        return Promise.all(names.map(async (name) => (await navigator.permissions.query({ name })).state));
+    });
+    expect(new Set(states)).toEqual(new Set(['denied']));
+    // Asks without looking at the state first.
+    const location = page.evaluate(
+        () => new Promise((resolve) => navigator.geolocation.getCurrentPosition(resolve, (e) => resolve(e.code))),
+    );
+    expect(await location).toBe(1); // PERMISSION_DENIED
+
+    await page.evaluate(() => {
+        const { play } = HTMLMediaElement.prototype;
+        HTMLMediaElement.prototype.play = function () {
+            const playing = play.call(this);
+            Object.assign(window, { playing });
+            return playing;
+        };
+    });
+    await app!.evaluate(({ BrowserWindow }) =>
+        BrowserWindow.getAllWindows()[0].webContents.send('onSoundCue', 'eliminate'),
+    );
+    await page.waitForFunction(() => 'playing' in window);
+    await page.evaluate(() => (window as unknown as { playing: Promise<void> }).playing); // rejects if it cannot play
+    expect(problems).toEqual([]);
+
+    await page.evaluate(() => {
+        const frame = document.createElement('iframe');
+        frame.src = window.location.pathname;
+        document.body.append(frame);
+    });
+    await expect.poll(() => problems.join()).toContain("frame-src 'none'");
+});
+
+// Only packaging changes the fuses.
+test.runIf(!!process.env.SMOKE_APP)('the packaged app cannot be used as Node', async () => {
+    await launch(); // a second copy of the app with the same data quits by itself
+    const { status, stdout } = spawnSync(
+        process.env.SMOKE_APP!,
+        ['-e', 'console.log("I am Node")', 'app', ...systemArgs()],
+        {
+            env: { ...process.env, DEAL_ME_IN_DATA_DIR: dataDir, ELECTRON_RUN_AS_NODE: '1' },
+            encoding: 'utf8',
+            timeout: 30_000,
+        },
+    );
+    expect(status).toBe(0);
+    expect(stdout).not.toContain('I am Node');
 });
 
 test('a structure that cannot be read does not block the editor window', async () => {

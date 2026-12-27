@@ -50,6 +50,9 @@ jobs:
     env:
       # There is no signing certificate; do not look for one.
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      # Sign the macOS app with the identity in electron-builder.json5, also for a pull request.
+      # Changing its fuses breaks the signature it comes with, and macOS would not start it.
+      CSC_FOR_PULL_REQUEST: 'true'
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7

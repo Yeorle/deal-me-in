@@ -5,7 +5,7 @@ import { registerHandlers } from './ipc';
 import { registerMediaScheme, serveMedia } from './media';
 import { setTextLanguage, text } from './texts';
 import { tournamentManager } from './tournament';
-import { applyLanguage, askEditorBeforeQuitting, showControlPanel } from './windows';
+import { applyLanguage, askEditorBeforeQuitting, refusePermissions, showControlPanel } from './windows';
 
 // Development gets its own data folder, so `npm run dev` can never open, migrate
 // or overwrite the installed app's database. DEAL_ME_IN_DATA_DIR picks any other
@@ -52,6 +52,7 @@ app.whenReady()
         applyLanguage();
         serveMedia();
         registerHandlers();
+        refusePermissions();
         showControlPanel();
         powerMonitor.on('suspend', () => tournamentManager.pauseForSleep());
         tournamentManager.load();

@@ -106,6 +106,7 @@ Key consequences:
 - **Every mutation broadcasts and persists.** The manager writes the state to SQLite and then pushes the snapshot to every registered window. `addWindow()` also sends one snapshot right away, but a new page is not listening yet, so the fetch on mount is what makes a new window render.
 - **Windows must be registered.** `tournamentManager.addWindow(win)` subscribes a window to broadcasts and auto-unsubscribes on `closed`. The main and projector windows are registered; the structure editor is intentionally not (it only edits DB rows and never shows live state).
 - **`HashRouter` is mandatory** because production loads the bundle via `file://`, where path-based routing cannot work.
+- **Pages get no permission** such as the camera, notifications or the location: `refusePermissions()` in `windows.ts` answers no to all of them. A page that ever needs one has to be allowed there.
 
 ## Main process
 
@@ -363,6 +364,7 @@ Backups from older versions of the app always import; a newer format version is 
 - `npm run dev` — Vite dev server + Electron with HMR for both processes.
 - `npm run build` — type-check → `vite build` (renderer to `dist/`, main/preload to `dist-electron/` via `vite-plugin-electron`) → `electron-builder` (config in `electron-builder.json5`; artifacts under `release/<version>/`, git-ignored). Releases are built on GitHub: see [RELEASING.md](./RELEASING.md).
 - The packaged page gets a strict content security policy, added by `injectCsp` in `vite.config.ts`. Development runs without it, because hot reload needs inline scripts.
+- `electronFuses` in `electron-builder.json5` switches off what the packaged app does not need, such as running as Node. Two stay on for a reason: the debugger, which the smoke test uses, and the privileges of `file://`, without which the pages stay empty. Changing the fuses breaks the signature that Electron has on macOS, so the app must be signed afterwards. electron-builder does that, but in a pull request only with `CSC_FOR_PULL_REQUEST`.
 - `npm run icons` — draws `public/logo.png` (windows, favicon, projector) and the icons in `build/` from `build/logo.svg`, the only one to edit. electron-builder takes `icon.icns` for macOS, where the tile has a margin, and `icon.png` for Windows and Linux.
 - `npm run lint` — ESLint over the repo with `--max-warnings 0`.
 - **`better-sqlite3` is a native module**: it is declared `external` in the main-process build options (`rolldownOptions` in `vite.config.ts`; if that setting stops working, the build still succeeds but the app cannot start, which only the smoke test notices) and loaded from `node_modules` at runtime. Since version 13 it ships ready-made Node-API binaries that work in both Node and Electron, so nothing is compiled on install or when packaging (`npmRebuild` is off), and the tests can use real SQLite. Do not try to bundle it.
