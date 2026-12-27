@@ -988,6 +988,27 @@ describe('level controls', () => {
         expect(manager.getState()).toMatchObject({ currentLevelIndex: currentLevelIndex + 1, undo });
     });
 
+    it('goes back once when two people go back at once', () => {
+        const manager = setup({ players: 4 });
+        manager.goToNextLevel();
+        manager.setTimeLeftInLevel(500);
+        manager.goToPreviousLevel(1, 501); // the state is a second old on the way
+        expect(manager.getState()).toMatchObject({ currentLevelIndex: 1, timeLeftInLevel: 900 });
+        manager.goToPreviousLevel(1, 500); // would now go to the level before
+        expect(manager.getState()).toMatchObject({ currentLevelIndex: 1, timeLeftInLevel: 900 });
+        manager.goToPreviousLevel(1, 900); // someone who saw the restart
+        expect(manager.getState()).toMatchObject({ currentLevelIndex: 0 });
+    });
+
+    it('does not set the time of a level nobody saw', () => {
+        const manager = setup({ players: 4 });
+        manager.goToNextLevel();
+        manager.setTimeLeftInLevel(30, 0);
+        expect(manager.getState().timeLeftInLevel).toBe(900);
+        manager.setTimeLeftInLevel(30, 1);
+        expect(manager.getState().timeLeftInLevel).toBe(30);
+    });
+
     it('setTimeLeftInLevel clamps to [0, level duration]', () => {
         const manager = setup({ players: 4 });
         manager.setTimeLeftInLevel(300);
@@ -1877,6 +1898,40 @@ describe('rules the operator relies on', () => {
     });
 });
 
+describe('ending a tournament', () => {
+    const confirm = (manager: TournamentManager) => {
+        const seen = manager.getState();
+        const rows = manager.getStandings();
+        const ids = (isSurvivor: boolean) => rows.filter((r) => r.isSurvivor === isSurvivor).map((r) => r.playerId);
+        return () => manager.finalize(ids(true), ids(false), seen);
+    };
+
+    // The dialog is open on the computer, and someone goes on with a phone.
+    it.each<[string, (manager: TournamentManager) => void]>([
+        ['someone is out', (manager) => manager.bustPlayer(2)],
+        ['someone buys in again', (manager) => manager.buy(2, 'rebuy')],
+        ['someone undoes the last action', (manager) => manager.undo(manager.getState().undo!.id)],
+        ['the clock goes on', (manager) => manager.startTimer()],
+    ])('saves nothing if %s after the places were confirmed', (_what, change) => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
+        try {
+            const manager = setup({ players: 6 });
+            manager.bustPlayer(1);
+            const save = confirm(manager);
+            change(manager);
+            vi.advanceTimersByTime(3000);
+            vi.mocked(finalizeTournament).mockClear();
+            expect(save).toThrow('changed');
+            expect(finalizeTournament).not.toHaveBeenCalled();
+            expect(manager.getState()).toMatchObject({ isActive: true, isPaused: true });
+            expect(confirm(manager)()).not.toBeNull();
+            expect(finalizeTournament).toHaveBeenCalledOnce();
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+});
+
 describe('viewers', () => {
     it('are shown the same as the windows', () => {
         const manager = newManager();
@@ -1985,6 +2040,10 @@ describe('rebuys and add-ons', () => {
         expect(manager.getState()).toEqual(once);
         manager.buy(1, 'rebuy', 1); // the next one
         expect(paid(manager, 1)).toBe(90);
+        // Someone undoes it while the operator looks at two and records a third.
+        manager.undo(manager.getState().undo!.id);
+        expect(() => manager.buy(1, 'rebuy', 2)).toThrow('undone');
+        expect(paid(manager, 1)).toBe(70);
     });
 
     it('sells nothing that is not offered', () => {

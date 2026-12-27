@@ -95,6 +95,13 @@ function bringToFront(window: BrowserWindow) {
     window.focus();
 }
 
+// Runs when the page of the control panel goes away with everything on it: the window closes, or
+// the page reloads or crashes. The page itself cannot tell anyone.
+let controlPanelGone = () => {};
+export function onControlPanelGone(callback: () => void) {
+    controlPanelGone = callback;
+}
+
 export function getControlPanel() {
     return controlPanel;
 }
@@ -123,8 +130,13 @@ export function showControlPanel() {
         if (place.isMaximized) window.maximize();
     }
     rememberPlace(window);
+    window.webContents.on('did-start-navigation', ({ isMainFrame, isSameDocument }) => {
+        if (isMainFrame && !isSameDocument) controlPanelGone();
+    });
+    window.webContents.on('render-process-gone', () => controlPanelGone());
     window.on('closed', () => {
         controlPanel = null;
+        controlPanelGone();
     });
     tournamentManager.addWindow(window);
     tournamentManager.setPrimaryWindow(window); // plays the sounds

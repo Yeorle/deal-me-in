@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fs from 'node:fs';
+import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { WebSocket } from 'ws';
@@ -196,10 +197,32 @@ describe('what a phone may ask for', () => {
         ['buys something else', 'buy', [2, 'beer', 0]],
         ['does not say how many there were', 'buy', [2, 'rebuy']],
         ['has read something else than moves', 'markSeatMovesRead', ['all']],
+        ['has read moves that are none', 'markSeatMovesRead', [[{ playerName: 'A', from: [[[]]], to: null }]]],
     ])('is refused if it %s', (_what, name, args) => {
         const before = tournamentManager.getState();
         expect(() => runPhoneRequest(name, args, 7)).toThrow();
         expect(tournamentManager.getState()).toEqual(before);
+    });
+
+    it('does not give a seat to two people', () => {
+        const { tables } = tournamentManager.getState();
+        const seat = tables[0].seats.find((s) => s.player)!;
+        const other = tables[0].seats.find((s) => s.player && s !== seat)!.player!;
+        const give = (id: number) => runPhoneRequest('seatPlayer', [id, 1, seat.seatNumber], 7);
+        expect(() => give(other.id)).toThrow('Someone else');
+        expect(() => give(seat.player!.id)).not.toThrow(); // two people wanted the same
+        expect(tournamentManager.getState().tables).toEqual(tables);
+    });
+
+    it('includes that the seat changes were announced', () => {
+        const send = vi.fn();
+        tournamentManager.addViewer({ send });
+        const from = { kind: 'unassigned' };
+        const moves = [
+            { playerName: 'A', from, to: { kind: 'seat', tableNumber: 1, seatNumber: 2 }, reason: 'random' },
+        ];
+        runPhoneRequest('markSeatMovesRead', [moves], 7);
+        expect(send).toHaveBeenCalledExactlyOnceWith('onSeatMovesRead', moves);
     });
 
     it('gets no paths and no other settings', () => {
@@ -248,6 +271,13 @@ describe('the pages for a phone', () => {
             expect(await read(target), target).toBeUndefined();
         }
     });
+
+    it('are in memory once, however many ask', async () => {
+        const all = await Promise.all(
+            Array.from({ length: 5 }, () => readBuiltPage(path.join(folder, 'dist'), '/assets/phone-1.js')),
+        );
+        expect(new Set(all.map((file) => file!.body)).size).toBe(1);
+    });
 });
 
 describe('phones', () => {
@@ -279,10 +309,15 @@ describe('phones', () => {
         vi.restoreAllMocks();
     });
 
+    function openSocket(origin = `http://127.0.0.1:${state.port}`) {
+        const socket = new WebSocket(`ws://127.0.0.1:${state.port}/connection`, { origin });
+        open.add(socket);
+        return socket;
+    }
+
     // As the page on the phone does it.
     function connect(secret: string) {
-        const socket = new WebSocket(`ws://127.0.0.1:${state.port}/connection`);
-        open.add(socket);
+        const socket = openSocket();
         const channel = new PhoneChannel(readSecret(secret)!);
         const messages: AppMessage[] = [];
         let closeCode: number | undefined;
@@ -314,6 +349,7 @@ describe('phones', () => {
         const { secret } = await phone.find('welcome');
         phone.send({ type: 'stored' });
         await vi.waitFor(() => expect(state.phones).toHaveLength(before + 1));
+        await vi.waitFor(() => expect(phone.messages.filter((m) => m.type === 'event')).toHaveLength(2));
         return { ...phone, secret: secret! };
     }
 
@@ -391,12 +427,36 @@ describe('phones', () => {
         remote.send('onSoundCue', 'eliminate');
         remote.send('onSettingsUpdate', { language: 'en', projectorTheme: 'x' });
         await vi.waitFor(() =>
-            expect(phone.messages.filter((m) => m.type === 'event')).toMatchObject([
+            expect(phone.messages.filter((m) => m.type === 'event').slice(2)).toMatchObject([
                 { event: 'onTournamentState', payload: { name: 'Friday' } },
                 { event: 'onSettingsUpdate', payload: { language: 'en' } },
             ]),
         );
         expect(JSON.stringify(phone.messages)).not.toMatch(/photo|projectorTheme/);
+    });
+
+    it('learn what happened while they scanned the code', async () => {
+        const phone = connect(state.code!);
+        await phone.find('welcome');
+        tournamentManager.bustPlayer(3);
+        remote.send('onTournamentState', tournamentManager.getState()); // it may not hear this yet
+        phone.send({ type: 'stored' });
+        await vi.waitFor(() =>
+            expect(phone.messages.filter((m) => m.type === 'event').at(-1)).toMatchObject({
+                payload: { bustedPlayers: [{ id: 3 }] },
+            }),
+        );
+    });
+
+    it('start again when the data was replaced, and what they had asked for is dropped', async () => {
+        const phone = await pair();
+        phone.send({ type: 'request', id: 1, name: 'pauseTimer', args: [], tournament: 7 });
+        remote.restartConnections();
+        await phone.closed();
+        expect(runRequest).not.toHaveBeenCalled();
+        const again = connect(phone.secret);
+        await again.find('welcome');
+        await vi.waitFor(() => expect(state.phones).toEqual([{ id: 1, name: 'iPhone', isConnected: true }]));
     });
 
     it('hear why something was not done, if anyone can explain it', async () => {
@@ -435,13 +495,63 @@ describe('phones', () => {
         ['an unknown secret', (socket) => socket.send(Buffer.alloc(24))],
     ])('are cut off when they send %s', async (_what, misbehave) => {
         const good = await pair();
-        const socket = new WebSocket(`ws://127.0.0.1:${state.port}/connection`);
-        open.add(socket);
+        const socket = openSocket();
         const isClosed = new Promise((resolve) => socket.on('close', resolve));
         socket.on('open', () => misbehave(socket));
         await isClosed;
         good.send({ type: 'request', id: 1, name: 'pauseTimer', args: [], tournament: 7 });
         await good.find('answer');
+    });
+
+    it('are cut off when they send too much at once', async () => {
+        const phone = await pair();
+        for (let id = 1; id <= 500; id++) {
+            phone.send({ type: 'request', id, name: 'setTimeLeft', args: [id], tournament: 7 });
+        }
+        await phone.closed();
+        expect(runRequest.mock.calls.length).toBeLessThan(150);
+    });
+
+    it('get one answer when they are refused, whatever they go on sending', async () => {
+        const find = vi.spyOn(remote, 'findSecret');
+        const socket = openSocket();
+        const isClosed = new Promise((resolve) => socket.on('close', resolve));
+        socket.on('open', () => {
+            for (let i = 0; i < 50; i++) socket.send(Buffer.alloc(24, i));
+        });
+        await isClosed;
+        expect(find).toHaveBeenCalledOnce();
+    });
+
+    it('connect from the page of the app only', async () => {
+        for (const origin of ['http://evil.example', `https://127.0.0.1:${state.port}`, '']) {
+            const socket = openSocket(origin);
+            await expect(new Promise((_, reject) => socket.on('error', reject))).rejects.toThrow('401');
+        }
+    });
+
+    it('get one page after the other, and nobody gets thousands at once', async () => {
+        const read = vi.spyOn(remote.options, 'readPage');
+        const socket = net.connect({ port: state.port!, host: '127.0.0.1' });
+        const isClosed = new Promise((resolve) => socket.on('close', resolve).on('error', () => {}));
+        socket.write('GET / HTTP/1.1\r\nHost: a\r\n\r\n'.repeat(1000));
+        await isClosed;
+        expect(read.mock.calls.length).toBeLessThan(3);
+    });
+
+    it('still connect while one device takes all the connections it can get', async () => {
+        const greedy = Array.from({ length: 60 }, () => net.connect({ port: state.port!, host: '127.0.0.1' }));
+        let refused = 0;
+        for (const socket of greedy) socket.on('error', () => {}).on('close', () => refused++);
+        await vi.waitFor(() => expect(refused).toBe(40));
+        // Another device: every address of 127.0.0.0/8 is this computer, except on a Mac.
+        if (process.platform !== 'darwin') {
+            const other = net.connect({ port: state.port!, host: '127.0.0.1', localAddress: '127.0.0.2' });
+            other.write('GET / HTTP/1.0\r\n\r\n');
+            const answer = await new Promise((resolve) => other.on('data', (data) => resolve(data.toString())));
+            expect(answer).toContain('200 OK');
+        }
+        for (const socket of greedy) socket.destroy();
     });
 
     it('cannot connect before the operator asks for the code, or after they turned it off', async () => {

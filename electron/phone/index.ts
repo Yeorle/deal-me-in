@@ -1,7 +1,7 @@
 import os from 'node:os';
 import path from 'node:path';
 import { tournamentManager } from '../tournament';
-import { broadcast, getPageSettings } from '../windows';
+import { broadcast, getPageSettings, onControlPanelGone } from '../windows';
 import { findAddresses } from './addresses';
 import { readBuiltPage, readDevPage } from './pages';
 import { PhoneRemote } from './remote';
@@ -23,3 +23,5 @@ export const phoneRemote = new PhoneRemote({
 });
 
 tournamentManager.addViewer(phoneRemote);
+// The dialog with the code is gone with it, and could not say so.
+onControlPanelGone(() => phoneRemote.hideCode());

@@ -331,7 +331,7 @@ test('several tournaments can be open, and ending one leads back to the others',
     await page.evaluate(async () => {
         const { levels, currentLevelIndex } = await window.api.getTournamentState();
         for (let i = currentLevelIndex; i < levels.length - 1; i++) await window.api.nextLevel(i);
-        await window.api.setTimeLeft(1);
+        await window.api.setTimeLeft(1, levels.length - 1);
         await window.api.startTimer();
     });
     await expect.poll(async () => (await state(page)).elapsedTime, { timeout: 10_000 }).toBeGreaterThanOrEqual(3);
@@ -1364,13 +1364,54 @@ test('a phone controls the tournament, and comes back after losing the connectio
         await button(page, 'Control it from a phone (1 connected)').click();
         await button(page, 'Disconnect: ' + phones[0].name).click();
         await phone.getByText('Scan the code on the computer').waitFor();
+        // A new code for a phone that was in: it is still the same phone.
+        const open = async () => {
+            const { code } = await remote();
+            await phone.goto('about:blank');
+            await phone.goto(`http://127.0.0.1:${network.port}/#${code}`);
+            await phone.getByText(/^Level 3,/).waitFor();
+        };
+        await open();
+        await expect.poll(async () => (await remote()).phones).toMatchObject([{ isConnected: true }]);
+        await open();
+        expect((await remote()).phones).toHaveLength(1);
+
+        // Nobody saves places that have changed with a phone since they were confirmed.
         await button(page, 'Close').click();
-        await expect.poll(async () => (await remote()).port).toBeNull(); // nothing listens anymore
+        await button(page, 'Terminate').click();
+        const standings = page.getByRole('dialog', { name: 'Finalize standings' });
+        const save = standings.getByRole('button', { name: 'Save results' });
+        await expect.poll(() => save.isEnabled()).toBe(true);
+        await phone.getByRole('button', { name: /^Players/ }).click(); // one still waits for a seat
+        // Out of the full table, so nobody has to move.
+        const full = (await state(page)).tables.find((table) => table.seats.every((seat) => seat.player))!;
+        const { name } = full.seats[0].player!;
+        await phone.locator('li').getByRole('button', { name }).click();
+        await phone.getByRole('dialog').getByRole('button', { name: 'Bust' }).click();
+        await expect.poll(async () => (await state(page)).bustedPlayers.map((p) => p.name)).toEqual([name]);
+        await save.click();
+        await standings.getByText('The tournament has changed').waitFor();
+        await standings.getByRole('row', { name }).getByText('10th').waitFor(); // now it says so
+        await save.click();
+        await standings.waitFor({ state: 'detached' });
+        await phone.getByText('No tournament is open.').waitFor();
+
+        await button(page, 'Control it from a phone (1 connected)').click();
+        await buttonsFor(page, 'Disconnect').click();
+
+        // Nothing listens anymore once the dialog is closed, or gone with the page.
+        await button(page, 'Close').click();
+        await expect.poll(async () => (await remote()).port).toBeNull();
+        await button(page, 'Control it from a phone').click();
+        await expect.poll(async () => (await remote()).code).not.toBeNull();
+        await page.reload();
+        await button(page, 'Control it from a phone').waitFor();
+        expect(await remote()).toMatchObject({ port: null, code: null });
     } finally {
         network.close();
     }
-    // Losing the connection is an error in the console, and nothing else is.
-    expect(problems.filter((problem) => !/WebSocket|ERR_/.test(problem))).toEqual([]);
+    // Losing the connection and refusing to save are errors in the console, and nothing else is.
+    expect(problems.filter((problem) => !/WebSocket|ERR_|has changed in the meantime/.test(problem))).toEqual([]);
 });
 
 // Folders like this one are written differently in Node and Chromium addresses. The

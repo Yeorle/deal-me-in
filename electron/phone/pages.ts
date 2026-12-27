@@ -17,6 +17,9 @@ const TYPES: Record<string, string> = {
     '.woff2': 'font/woff2',
 };
 
+// Every file is read once: anyone in the network can ask for the same one again and again.
+const files = new Map<string, PageFile>();
+
 // What a phone may load of the built pages: its own page and what that needs. All of it is the
 // same in every copy of the app, so nobody has to prove anything to get it.
 export async function readBuiltPage(folder: string, target: string): Promise<PageFile | null> {
@@ -26,8 +29,14 @@ export async function readBuiltPage(folder: string, target: string): Promise<Pag
     if (!/^(phone\.html|logo\.png|assets\/[\w-][\w.-]*)$/.test(name)) return null;
     const type = TYPES[path.extname(name)];
     if (!type) return null;
+    const file = path.join(folder, ...name.split('/'));
+    const known = files.get(file);
+    if (known) return known;
     try {
-        return { type, body: await fs.readFile(path.join(folder, ...name.split('/'))) };
+        const read = { type, body: await fs.readFile(file) };
+        // Whoever asked at the same moment gets the same bytes.
+        if (!files.has(file)) files.set(file, read);
+        return files.get(file)!;
     } catch {
         return null;
     }

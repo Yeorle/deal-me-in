@@ -56,7 +56,7 @@ const Modal: React.FC<ModalProps> = ({ title, subtitle, onEscape, error = null, 
             onClose={handleNativeClose}
             className={`m-auto w-[calc(100%-2rem)] ${WIDTHS[size]} max-sm:mb-0 max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none max-sm:rounded-t-[22px] max-sm:pb-[env(safe-area-inset-bottom)] overflow-hidden rounded-xl bg-surface p-0 text-left text-ink shadow-panel outline-none backdrop:bg-ink/50`}
         >
-            <div className="flex max-h-[90vh] flex-col">
+            <div className="flex max-h-[90dvh] flex-col">
                 <div className="px-6 pt-5 pb-4">
                     <h2 id={titleId} className="text-lg font-bold tracking-tight">
                         {title}

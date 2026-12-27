@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import type { StandingRow, TournamentState } from '../../../shared/types';
 import { useAction } from '../../hooks/useAction';
 import { useSettings } from '../../i18n/useSettings';
@@ -20,7 +20,9 @@ interface Standings {
 }
 
 async function loadStandings(): Promise<Standings> {
-    const [rows, state] = await Promise.all([window.api.getStandings(), window.api.getTournamentState()]);
+    // The state first: if something happens in between, it is refused instead of saved.
+    const state = await window.api.getTournamentState();
+    const rows = await window.api.getStandings();
     const sorted = rows.toSorted((a, b) => a.place - b.place);
     return {
         survivors: sorted.filter((row) => row.isSurvivor),
@@ -49,46 +51,63 @@ const FinalizeStandingsModal: React.FC<{ onClose: () => void }> = ({ onClose }) 
     // The clock stops while this is open, or the playing times on the screen would not be
     // the ones that are saved. It goes on after a cancel; otherwise there is nothing left
     // to start.
-    useEffect(() => {
-        let isOpen = true;
-        let wasRunning = false;
-        const open = async () => {
+    const isOpen = useRef(false);
+    const wasRunning = useRef(false);
+    const load = useCallback(async () => {
+        try {
             const state = await window.api.getTournamentState();
-            if (!isOpen) return;
-            wasRunning = state.isActive && !state.isPaused;
-            if (wasRunning) await window.api.pauseTimer();
+            if (!isOpen.current) return;
+            if (state.isActive && !state.isPaused) {
+                wasRunning.current = true;
+                await window.api.pauseTimer();
+            }
             const loaded = await loadStandings();
-            if (isOpen) setStandings(loaded);
-        };
-        open().catch((e) => {
+            if (isOpen.current) setStandings(loaded);
+        } catch (e) {
             console.error('Failed to load standings', e);
-            if (isOpen) setLoadFailed(true);
-        });
-        return () => {
-            isOpen = false;
-            if (wasRunning) window.api.startTimer().catch((e) => console.error('Failed to resume the clock', e));
-        };
+            if (isOpen.current) setLoadFailed(true);
+        }
     }, []);
+    useEffect(() => {
+        isOpen.current = true;
+        void load();
+        return () => {
+            isOpen.current = false;
+            if (!wasRunning.current) return;
+            wasRunning.current = false;
+            window.api.startTimer().catch((e) => console.error('Failed to resume the clock', e));
+        };
+    }, [load]);
 
     const reorder = (next: Standings) => {
         setStandings(next);
         setIsReordered(true);
     };
 
-    const archive = async (action: () => Promise<unknown>) => {
+    const archive = async (action: () => Promise<unknown>): Promise<boolean> => {
         setIsSaving(true);
         const isArchived = await run(action);
         setIsSaving(false);
         if (isArchived) onClose();
+        return isArchived;
     };
 
-    const handleSave = ({ survivors, eliminated }: Standings) =>
-        archive(() =>
+    const handleSave = async ({ survivors, eliminated, state: { undo, elapsedTime } }: Standings) => {
+        const isArchived = await archive(() =>
             window.api.finalizeTournament(
                 survivors.map((row) => row.playerId),
                 eliminated.map((row) => row.playerId),
+                { undo, elapsedTime },
             ),
         );
+        if (isArchived) return;
+        // A phone can change the tournament while this is open. After any other failure, the order
+        // the operator chose stays.
+        const now = await window.api.getTournamentState();
+        if (now.undo?.id === undo?.id && now.elapsedTime === elapsedTime) return;
+        setIsReordered(false);
+        await load();
+    };
 
     return (
         <>

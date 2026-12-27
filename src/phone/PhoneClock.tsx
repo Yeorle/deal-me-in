@@ -19,7 +19,7 @@ interface PhoneClockProps {
 const PhoneClock: React.FC<PhoneClockProps> = ({ state, children }) => {
     const { t, tn } = useSettings();
     const clock = useClock(state);
-    const { main, following, untilBreak, waiting, isRunning, isPlayDisabled, run } = clock;
+    const { main, following, untilBreak, waiting, isRunning, isPlayDisabled } = clock;
     const waitingId = useId();
     const isBreak = !!state.currentLevel?.isBreak;
     const isBreakNext = !isBreak && !!state.nextLevel?.isBreak;
@@ -42,7 +42,7 @@ const PhoneClock: React.FC<PhoneClockProps> = ({ state, children }) => {
                 </div>
 
                 <div
-                    className="my-4 whitespace-nowrap text-center text-[length:min(8rem,22vh,calc((100vw-3rem)/(0.56*var(--length))))] font-semibold leading-none tracking-tight"
+                    className="my-4 whitespace-nowrap text-center text-[length:min(8rem,22vh,calc((100vw-3rem)/(0.58*var(--length))))] font-semibold leading-none tracking-tight"
                     // The whole level counts, or the size would change when 100:00 becomes 99:59.
                     style={{ '--length': formatClock(clock.duration).length } as React.CSSProperties}
                 >
@@ -54,6 +54,7 @@ const PhoneClock: React.FC<PhoneClockProps> = ({ state, children }) => {
                     timeLeft={clock.timeLeft}
                     onChange={clock.drag}
                     onRelease={clock.release}
+                    onCancel={clock.cancelDrag}
                 />
 
                 <div className="mt-5 grid grid-cols-[1.25fr_1fr] gap-4 text-sm text-[color:var(--clock-soft)]">
@@ -106,7 +107,7 @@ const PhoneClock: React.FC<PhoneClockProps> = ({ state, children }) => {
                         type="button"
                         aria-label={t('controlPanel.prevLevel')}
                         className={skipClass}
-                        onClick={() => run(() => window.api.previousLevel(state.currentLevelIndex))}
+                        onClick={clock.previousLevel}
                     >
                         <SkipIcon className="h-6 w-6 rotate-180" />
                     </button>
@@ -128,7 +129,7 @@ const PhoneClock: React.FC<PhoneClockProps> = ({ state, children }) => {
                         type="button"
                         aria-label={t('controlPanel.nextLevel')}
                         className={skipClass}
-                        onClick={() => run(() => window.api.nextLevel(state.currentLevelIndex))}
+                        onClick={clock.nextLevel}
                     >
                         <SkipIcon className="h-6 w-6" />
                     </button>

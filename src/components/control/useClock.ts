@@ -43,9 +43,14 @@ export function useClock(state: TournamentState) {
         drag: (timeLeft: number) => setDragged({ level: state.currentLevelIndex, timeLeft }),
         // Once on release, not for every step: each change is saved and shown everywhere.
         release: () => {
-            if (dragged?.level === state.currentLevelIndex) void run(() => window.api.setTimeLeft(dragged.timeLeft));
+            if (dragged?.level === state.currentLevelIndex) {
+                void run(() => window.api.setTimeLeft(dragged.timeLeft, dragged.level));
+            }
             setDragged(null);
         },
+        cancelDrag: () => setDragged(null),
+        previousLevel: () => run(() => window.api.previousLevel(state.currentLevelIndex, state.timeLeftInLevel)),
+        nextLevel: () => run(() => window.api.nextLevel(state.currentLevelIndex)),
         phase,
         style: {
             backgroundColor: colors.panel,

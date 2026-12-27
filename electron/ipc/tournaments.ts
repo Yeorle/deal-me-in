@@ -109,12 +109,18 @@ export const tournamentHandlers = {
     getTournamentState: () => tournamentManager.getState(),
     startTimer: () => tournamentManager.startTimer(),
     pauseTimer: () => tournamentManager.pauseTimer(),
-    setTimeLeft: (seconds) => tournamentManager.setTimeLeftInLevel(seconds),
+    setTimeLeft: (seconds, level) => tournamentManager.setTimeLeftInLevel(seconds, level),
     nextLevel: (from) => tournamentManager.goToNextLevel(from),
-    previousLevel: (from) => tournamentManager.goToPreviousLevel(from),
+    previousLevel: (from, timeLeft) => tournamentManager.goToPreviousLevel(from, timeLeft),
     enterPlayers: (ids) => tournamentManager.enterPlayers(findPlayers(ids)),
     randomizeSeating: () => tournamentManager.randomizeSeating(),
-    seatPlayer: (playerId, table, seat) => tournamentManager.seatPlayer(playerId, table, seat),
+    seatPlayer(playerId, tableNumber, seatNumber) {
+        const table = tournamentManager.getState().tables.find((t) => t.tableNumber === tableNumber);
+        const { player } = table?.seats.find((s) => s.seatNumber === seatNumber) ?? {};
+        // Someone else was faster. For the same player it is what the operator wanted.
+        if (player && player.id !== playerId) throw new UserError('tournament.seatTaken');
+        tournamentManager.seatPlayer(playerId, tableNumber, seatNumber);
+    },
     bustPlayer: (id) => tournamentManager.bustPlayer(id),
     unbustPlayer: (id) => tournamentManager.unbustPlayer(id),
     undo: (actionId) => tournamentManager.undo(actionId),
@@ -130,7 +136,8 @@ export const tournamentHandlers = {
     buy: (playerId, kind, bought) => tournamentManager.buy(playerId, kind, bought),
     markSeatMovesRead: (moves) => tournamentManager.markSeatMovesRead(moves),
     getStandings: () => tournamentManager.getStandings(),
-    finalizeTournament: (survivorIds, eliminatedIds) => tournamentManager.finalize(survivorIds, eliminatedIds),
+    finalizeTournament: (survivorIds, eliminatedIds, seen) =>
+        tournamentManager.finalize(survivorIds, eliminatedIds, seen),
     stopTournament: () => tournamentManager.reset(),
 
     getRunningTournaments,

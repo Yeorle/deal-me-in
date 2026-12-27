@@ -154,6 +154,7 @@ Everything else stays on the computer: new tournaments, late players, prizes, re
 
 - **Several phones** can be connected. Each needs a code of its own: after one was scanned, the next one appears.
 - **Both at once:** the computer and the phones always show the same. If two people skip the same level or record the same rebuy at the same time, it counts once. A **Seat changes** list that someone has read and closed also closes everywhere else.
+- **While you end the tournament** at the computer, someone can still bust a player with a phone. The app then saves nothing, shows the new places, and asks you to check them again.
 - **When you lock the phone** or leave the room, the connection ends. It comes back by itself. Until then the phone shows nothing of the tournament, because it could be wrong. The tournament goes on, on the computer.
 - **To disconnect a phone,** click the phone on the control panel again. Closing the app disconnects all of them: next time, scan a new code.
 
