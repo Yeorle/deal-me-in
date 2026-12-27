@@ -123,6 +123,19 @@ test('a tournament can be created, played, resumed after a crash and saved', asy
     await bustFirstSeatedPlayer(page);
     await expect.poll(async () => (await state(page)).playersRemaining).toBe(9);
 
+    // It was a mistake. One click takes it back, seat included, and the clock runs on.
+    const beforeUndo = await state(page);
+    await button(page, 'Undo: Bust ' + beforeUndo.bustedPlayers[0].name).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Undo' }).click();
+    await expect.poll(async () => (await state(page)).playersRemaining).toBe(10);
+    const afterUndo = await state(page);
+    expect(afterUndo.isPaused).toBe(false);
+    expect(afterUndo.elapsedTime).toBeGreaterThanOrEqual(beforeUndo.elapsedTime);
+    expect(afterUndo.unassignedPlayers).toEqual([]);
+    await page.getByRole('dialog').waitFor({ state: 'detached' });
+    await bustFirstSeatedPlayer(page);
+    await expect.poll(async () => (await state(page)).playersRemaining).toBe(9);
+
     // They come back and get a seat without dragging. The operator chose that seat, so no
     // message about it covers the screen.
     await buttonsFor(page, 'Unbust').click();

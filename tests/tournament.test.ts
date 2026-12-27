@@ -1817,3 +1817,148 @@ describe('rules the operator relies on', () => {
         expect(logged).toHaveBeenCalledTimes(1);
     });
 });
+
+describe('undo', () => {
+    const undoLast = (manager: TournamentManager) => manager.undo(manager.getState().undo!.id);
+    const seating = (manager: TournamentManager) => {
+        const { tables, unassignedPlayers, bustedPlayers } = manager.getState();
+        return { tables, unassignedPlayers, bustedPlayers };
+    };
+
+    beforeEach(() => {
+        vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'], now: 1_700_000_000_000 });
+    });
+    afterEach(() => {
+        vi.useRealTimers();
+    });
+
+    it('takes back an elimination with the merge it caused, and says who has to go back', () => {
+        const manager = setup({ players: 10, playersPerTable: 9 });
+        const window = fakeWindow();
+        manager.addWindow(window);
+        const before = seating(manager);
+        manager.startTimer();
+        vi.advanceTimersByTime(60_000);
+        manager.bustPlayer(3); // nine left: one table closes
+        expect(manager.getState().tables).toHaveLength(1);
+        expect(manager.getState().undo).toMatchObject({ action: 'bust', playerNames: ['Player 3'] });
+
+        vi.mocked(window.webContents.send).mockClear();
+        undoLast(manager);
+        expect(seating(manager)).toEqual(before);
+        // The time was played, whoever was eliminated.
+        expect(manager.getState()).toMatchObject({ isPaused: true, elapsedTime: 60, timeLeftInLevel: 840 });
+        const [, moves] = vi.mocked(window.webContents.send).mock.calls.find(([event]) => event === 'onSeatMoves')!;
+        expect((moves as { reason: string }[]).every((m) => m.reason === 'undo')).toBe(true);
+    });
+
+    it('leaves the clock running when nobody has to move', () => {
+        const manager = setup({ players: 8 });
+        manager.startTimer();
+        manager.bustPlayer(3);
+        vi.advanceTimersByTime(30_000);
+        undoLast(manager);
+        expect(manager.getState()).toMatchObject({ isPaused: false, elapsedTime: 30, playersRemaining: 8 });
+        // Eliminated for real later, they get the later time.
+        vi.advanceTimersByTime(30_000);
+        manager.bustPlayer(3);
+        expect(manager.getStandings().at(-1)).toMatchObject({ playerId: 3, playtimeSec: 60 });
+    });
+
+    it('keeps a level that began after the elimination', () => {
+        const manager = setup({ players: 8 });
+        manager.startTimer();
+        vi.advanceTimersByTime(890_000);
+        manager.bustPlayer(3);
+        vi.advanceTimersByTime(20_000);
+        undoLast(manager);
+        expect(manager.getState()).toMatchObject({ currentLevelIndex: 1, timeLeftInLevel: 890, elapsedTime: 910 });
+    });
+
+    it('takes back a level that was skipped as if it had never happened', () => {
+        const manager = setup();
+        manager.startTimer();
+        vi.advanceTimersByTime(300_000);
+        manager.goToNextLevel();
+        vi.advanceTimersByTime(20_000);
+        manager.bustPlayer(1);
+        undoLast(manager); // the elimination: the level stays
+        expect(manager.getState()).toMatchObject({ currentLevelIndex: 1, timeLeftInLevel: 880 });
+        undoLast(manager);
+        expect(manager.getState()).toMatchObject({ currentLevelIndex: 0, timeLeftInLevel: 580, elapsedTime: 320 });
+        // The clock goes on from there.
+        manager.startTimer();
+        vi.advanceTimersByTime(10_000);
+        expect(manager.getState()).toMatchObject({ currentLevelIndex: 0, timeLeftInLevel: 570, elapsedTime: 330 });
+    });
+
+    it('goes on to the next level when the one it goes back to would have ended', () => {
+        const manager = setup();
+        manager.startTimer();
+        vi.advanceTimersByTime(100_000);
+        manager.setTimeLeftInLevel(5);
+        manager.setTimeLeftInLevel(900);
+        vi.advanceTimersByTime(20_000);
+        undoLast(manager); // five seconds were left, twenty have been played
+        expect(manager.getState()).toMatchObject({ currentLevelIndex: 1, timeLeftInLevel: 885 });
+    });
+
+    it('does nothing for an action that is not the last one anymore', () => {
+        const manager = setup();
+        manager.bustPlayer(1);
+        const { id } = manager.getState().undo!;
+        manager.bustPlayer(2);
+        const before = manager.getState();
+        manager.undo(id);
+        expect(manager.getState()).toEqual(before);
+        // A double click.
+        manager.undo(before.undo!.id);
+        manager.undo(before.undo!.id);
+        expect(manager.getState().bustedPlayers.map((p) => p.id)).toEqual([1]);
+    });
+
+    it('does not remember actions that changed nothing', () => {
+        const manager = setup();
+        manager.bustPlayer(1);
+        const { undo } = manager.getState();
+        manager.bustPlayer(1);
+        manager.unbustPlayer(2);
+        manager.seatPlayer(2, 1, 1);
+        manager.randomizeSeating();
+        manager.setTimeLeftInLevel(manager.getState().timeLeftInLevel);
+        expect(manager.getState().undo).toEqual(undo);
+    });
+
+    it('keeps a name and a photo that were changed in the meantime', () => {
+        const manager = setup();
+        manager.bustPlayer(1);
+        manager.updatePlayerInfo(1, { name: 'New Name', photo_path: null });
+        expect(manager.getState().undo!.playerNames).toEqual(['New Name']);
+        undoLast(manager);
+        expect(manager.getStandings().find((r) => r.playerId === 1)).toMatchObject({ name: 'New Name' });
+    });
+
+    it('forgets everything when another tournament is opened', () => {
+        const manager = setup();
+        manager.bustPlayer(1);
+        const { id } = manager.getState().undo!;
+        manager.reset();
+        expect(manager.getState().undo).toBeUndefined();
+        manager.undo(id);
+        expect(manager.getState().isActive).toBe(false);
+    });
+
+    it('changes nothing when an action fails halfway', () => {
+        const manager = setup({ players: 20 }); // three tables, evened out after a bust
+        const before = manager.getState();
+        vi.spyOn(Array.prototype, 'toSorted').mockImplementation(() => {
+            throw new Error('broken');
+        });
+        try {
+            expect(() => manager.bustPlayer(1)).toThrow('broken');
+        } finally {
+            vi.restoreAllMocks();
+        }
+        expect(manager.getState()).toEqual(before);
+    });
+});

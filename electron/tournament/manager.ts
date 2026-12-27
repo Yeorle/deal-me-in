@@ -1,6 +1,6 @@
 import { powerSaveBlocker, type BrowserWindow } from 'electron';
 import type { ApiEvents } from '../../shared/ipc';
-import type { SeatMove, SoundCue, StandingRow, TournamentState } from '../../shared/types';
+import type { SeatMove, SoundCue, StandingRow, TournamentState, UndoAction } from '../../shared/types';
 import {
     archiveTournament,
     createTournament,
@@ -13,13 +13,22 @@ import {
 } from '../db';
 import { Clock, timeUntilNextBreak } from './clock';
 import { UserError } from '../texts';
-import { closeIfUnneeded, emptyTables, openTablesForWaiting, seatAt, seatEveryone, tidyTables } from './seating';
+import {
+    closeIfUnneeded,
+    emptyTables,
+    movesBetween,
+    openTablesForWaiting,
+    seatAt,
+    seatEveryone,
+    tidyTables,
+} from './seating';
 import { readSnapshot, toSnapshot } from './snapshot';
 import { bringBack, eliminate, rankPlayers } from './standings';
 import { emptyTournament, newTournament, survivors, type NewTournament, type Tournament } from './state';
+import { everyone, isClockAction, UndoHistory, withClockOf } from './undo';
 
 // Moves the operator did not ask for. Nobody may miss a hand because of them.
-const PAUSING: SeatMove['reason'][] = ['merge', 'balance', 'final-table'];
+const PAUSING: SeatMove['reason'][] = ['merge', 'balance', 'final-table', 'undo'];
 
 // The tournament that is loaded: applies the operator's actions to it with the rules in
 // this folder, keeps the clock going, and after every change saves it and shows it in all
@@ -29,6 +38,7 @@ export class TournamentManager {
     private t: Tournament = emptyTournament();
     // The last save failed, so the current state only exists in memory.
     private saveFailed = false;
+    private readonly history = new UndoHistory();
 
     private readonly clock: Clock;
     private ticking: NodeJS.Timeout | null = null;
@@ -123,6 +133,7 @@ export class TournamentManager {
         this.id = id;
         this.t = tournament;
         this.saveFailed = false;
+        this.history.clear();
     }
 
     private close() {
@@ -130,6 +141,7 @@ export class TournamentManager {
         this.id = null;
         this.t = emptyTournament();
         this.saveFailed = false;
+        this.history.clear();
     }
 
     // Loading another tournament drops the current one from memory, so it must be safely
@@ -148,6 +160,38 @@ export class TournamentManager {
             if (this.id) setActiveTournament(this.id);
         } catch (e) {
             console.error('Failed to remember the active tournament', e); // not worth stopping for
+        }
+    }
+
+    // ----- Undo
+
+    // Runs one action of the operator, saves it once, and shows it. `run` returns who moved, or
+    // null when there was nothing to do. If it fails halfway, nothing has changed.
+    private act(action: UndoAction, playerIds: number[], run: () => SeatMove[] | null) {
+        const before = structuredClone(this.t);
+        let moves: SeatMove[] | null;
+        try {
+            moves = run();
+        } catch (e) {
+            this.t = before;
+            throw e;
+        }
+        if (!moves) return;
+        this.history.add(action, playerIds, before);
+        this.announce(moves);
+    }
+
+    // The id is that of the action the operator saw (TournamentState.undo).
+    public undo(id: number) {
+        const entry = this.history.take(id);
+        if (!entry) return;
+        if (isClockAction(entry.action)) {
+            this.clock.undoJump(this.t, entry.before);
+            this.broadcastState();
+        } else {
+            const now = this.t;
+            this.t = withClockOf(entry.before, now);
+            this.announce(movesBetween(now, this.t));
         }
     }
 
@@ -185,17 +229,22 @@ export class TournamentManager {
     }
 
     public setTimeLeftInLevel(seconds: number) {
-        if (this.clock.setTimeLeft(this.t, seconds)) this.broadcastState();
+        const before = this.t.timeLeftInLevel;
+        this.act('setTime', [], () =>
+            this.clock.setTimeLeft(this.t, seconds) && this.t.timeLeftInLevel !== before ? [] : null,
+        );
     }
 
     public goToNextLevel() {
-        if (!this.clock.nextLevel(this.t)) return;
-        this.playSound(this.t.levels[this.t.currentLevelIndex]?.isBreak ? 'break-start' : 'level-start');
-        this.broadcastState();
+        this.act('nextLevel', [], () => {
+            if (!this.clock.nextLevel(this.t)) return null;
+            this.playSound(this.t.levels[this.t.currentLevelIndex]?.isBreak ? 'break-start' : 'level-start');
+            return [];
+        });
     }
 
     public goToPreviousLevel() {
-        if (this.clock.previousLevel(this.t)) this.broadcastState();
+        this.act('previousLevel', [], () => (this.clock.previousLevel(this.t) ? [] : null));
     }
 
     private tick() {
@@ -217,16 +266,21 @@ export class TournamentManager {
 
     // Draws a seat for everyone who is waiting.
     public randomizeSeating() {
-        // The first time, the operator gets the number of tables they asked for, even if
-        // fewer would do.
-        const isFirstDraw = this.t.tables.length === 0;
-        const moves = seatEveryone(this.t);
-        if (moves.length > 0) this.announce(isFirstDraw ? moves : this.tidyAfterSeating(moves));
+        this.act('draw', [], () => {
+            // The first time, the operator gets the number of tables they asked for, even if
+            // fewer would do.
+            const isFirstDraw = this.t.tables.length === 0;
+            const moves = seatEveryone(this.t);
+            if (moves.length === 0) return null;
+            return isFirstDraw ? moves : this.tidyAfterSeating(moves);
+        });
     }
 
     public seatPlayer(playerId: number, tableNumber: number, seatNumber: number) {
-        const moves = seatAt(this.t, playerId, tableNumber, seatNumber);
-        if (moves.length > 0) this.announce(this.tidyAfterSeating(moves));
+        this.act('seat', [playerId], () => {
+            const moves = seatAt(this.t, playerId, tableNumber, seatNumber);
+            return moves.length > 0 ? this.tidyAfterSeating(moves) : null;
+        });
     }
 
     // Tables are only evened out once everyone has a seat.
@@ -235,19 +289,23 @@ export class TournamentManager {
     }
 
     public bustPlayer(playerId: number) {
-        const emptyBefore = emptyTables(this.t);
-        this.clock.sync(this.t);
-        if (!eliminate(this.t, playerId)) return;
-        closeIfUnneeded(this.t, emptyBefore);
-        this.playSound('eliminate');
-        this.announce(tidyTables(this.t));
+        this.act('bust', [playerId], () => {
+            const emptyBefore = emptyTables(this.t);
+            this.clock.sync(this.t);
+            if (!eliminate(this.t, playerId)) return null;
+            closeIfUnneeded(this.t, emptyBefore);
+            this.playSound('eliminate');
+            return tidyTables(this.t);
+        });
     }
 
     // Nobody else moves until the player really sits down: it may be a mistake.
     public unbustPlayer(playerId: number) {
-        if (!bringBack(this.t, playerId)) return;
-        openTablesForWaiting(this.t);
-        this.broadcastState();
+        this.act('unbust', [playerId], () => {
+            if (!bringBack(this.t, playerId)) return null;
+            openTablesForWaiting(this.t);
+            return [];
+        });
     }
 
     // After an edit in the roster. Undefined leaves a value as it is, null removes it.
@@ -255,11 +313,13 @@ export class TournamentManager {
         playerId: number,
         changes: { name?: string; nickname?: string | null; photo_path?: string | null },
     ) {
-        const player = [...survivors(this.t), ...this.t.bustedPlayers].find((p) => p.id === playerId);
-        if (!player) return;
-        if (changes.name !== undefined) player.name = changes.name;
-        if (changes.nickname !== undefined) player.nickname = changes.nickname ?? undefined;
-        if (changes.photo_path !== undefined) player.photo_path = changes.photo_path ?? undefined;
+        if (!everyone(this.t).some((p) => p.id === playerId)) return;
+        for (const player of [this.t, ...this.history.copies].flatMap(everyone)) {
+            if (player.id !== playerId) continue;
+            if (changes.name !== undefined) player.name = changes.name;
+            if (changes.nickname !== undefined) player.nickname = changes.nickname ?? undefined;
+            if (changes.photo_path !== undefined) player.photo_path = changes.photo_path ?? undefined;
+        }
         this.broadcastState();
     }
 
@@ -302,11 +362,18 @@ export class TournamentManager {
     // A copy: whoever gets it can keep it.
     public getState(): TournamentState {
         const { t } = this;
+        const { last } = this.history;
         return structuredClone({
             id: this.id ?? undefined,
             isActive: this.id !== null,
             isPaused: !this.clock.isRunning,
             saveFailed: this.saveFailed,
+            undo: last && {
+                id: last.id,
+                action: last.action,
+                // As they are called now.
+                playerNames: everyone(t).flatMap((p) => (last.playerIds.includes(p.id) ? p.name : [])),
+            },
 
             name: t.name,
             levels: t.levels,

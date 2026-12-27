@@ -123,6 +123,7 @@ all the side effects:
 | `clock.ts` | real time into tournament time: levels, late ticks, sleep |
 | `seating.ts` | draws, merging, balancing, the final table |
 | `standings.ts` | eliminations, places and prizes |
+| `undo.ts` | copies of the tournament from before each action |
 | `snapshot.ts` | writing and reading the `state` column |
 | `manager.ts` | `TournamentManager`: applies one action, saves once, tells the windows once |
 
@@ -161,9 +162,20 @@ People waiting for a seat count as playing, so a merge never takes away seats th
 turns out not to be needed. Nobody else moves until the player sits down.
 
 Every function returns the `SeatMove[]` that happened (`'random' | 'manual' | 'merge' |
-'balance' | 'final-table'`). The manager sends them with `onSeatMoves`, and `SeatMovePopup`
+'balance' | 'final-table' | 'undo'`). The manager sends them with `onSeatMoves`, and `SeatMovePopup`
 in the control panel shows them. If players had to move because of a merge, a balance or the
 final table, the clock pauses.
+
+**Undo.** Every action of the operator goes through `act()` in the manager. It copies the
+`Tournament` first and, if the action changed something, keeps the copy in `UndoHistory`. If the
+action fails halfway, the copy takes its place. `undo(id)` goes back by one:
+
+- The actions on players bring back the whole copy except the clock, which kept running. `movesBetween()` finds out who has to sit somewhere else, and pauses the clock if anyone does.
+- The actions on the clock bring back only the clock, moved on by the time played since (`undoJump()`).
+
+So a new action that changes the tournament must go through `act()`. A change that is made
+outside of it, such as a new name from the roster, has to be made in all the copies as well, or
+the next undo would silently take it back. The history lives in memory only.
 
 **Standings and finalize.** See [Tournament lifecycle](#tournament-lifecycle).
 

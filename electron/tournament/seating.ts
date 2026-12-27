@@ -73,6 +73,31 @@ export function seatEveryone(t: Tournament): SeatMove[] {
 
 const orderOf = (l: SeatLocation) => (l.kind === 'seat' ? l.tableNumber * 1000 + l.seatNumber : 0);
 
+// Who sits somewhere else after an undo. Someone who is back in their seat only counts when
+// others have to move as well.
+export function movesBetween(before: Tournament, after: Tournament): SeatMove[] {
+    const from = locations(before);
+    const moves: SeatMove[] = [...locations(after)].map(([id, { name, location }]) => ({
+        playerName: name,
+        from: from.get(id)?.location ?? WAITING,
+        to: location,
+        reason: 'undo',
+    }));
+    const changed = moves.filter((m) => orderOf(m.from) !== orderOf(m.to));
+    return changed.some((m) => m.from.kind === 'seat') ? changed.sort((a, b) => orderOf(a.to) - orderOf(b.to)) : [];
+}
+
+// Where everyone still in is, by player id.
+function locations(t: Tournament): Map<number, { name: string; location: SeatLocation }> {
+    const seated = t.tables.flatMap((table) =>
+        table.seats.flatMap((seat) =>
+            seat.player ? [{ player: seat.player, location: locationOf(table, seat) }] : [],
+        ),
+    );
+    const waiting = t.unassignedPlayers.map((player) => ({ player, location: WAITING }));
+    return new Map([...seated, ...waiting].map(({ player, location }) => [player.id, { name: player.name, location }]));
+}
+
 // Seats a waiting player on a chosen free seat. Does nothing if that is not possible.
 export function seatAt(t: Tournament, playerId: number, tableNumber: number, seatNumber: number): SeatMove[] {
     const player = t.unassignedPlayers.find((p) => p.id === playerId);

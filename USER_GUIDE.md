@@ -95,6 +95,15 @@ The color of the clock says what it is doing, here and on the projector:
 
 > If the app shows a red message that **changes are not being saved**, keep it open and free up some disk space. The tournament goes on, and the message disappears with the next action that can be saved.
 
+### Undoing a mistake
+
+**Undo**, above the tables, takes back the last thing you did, and says what that was: a bust or an unbust, a seat, a draw, a level you skipped, or a change of the time. Click it again to go back further.
+
+- **Players:** everyone gets back the seat and the place they had, also when a table was closed or players were moved because of the mistake. If someone has to change seats again, the clock pauses and the **Seat changes** popup says who. The clock keeps its time.
+- **Clock:** it goes back to where it would be without the change. If you skipped a level by mistake 20 seconds ago, you get the old level back, 20 seconds further on.
+
+The app forgets what can be undone when you close it, open another tournament, or end this one.
+
 ### Busting and un-busting players
 
 On the **Players** tab:

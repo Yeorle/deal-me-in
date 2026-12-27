@@ -105,7 +105,9 @@ function initialize(
 
 // Enough to catch every fault tried so far in about two seconds. For a longer run:
 // RANDOM_PLAYS=5000 npx vitest run tests/tournament.random.test.ts
+// Several of them can share the work, each with its own RANDOM_START, such as 5000.
 const SEQUENCES = Number(process.env.RANDOM_PLAYS ?? 120);
+const FIRST = Number(process.env.RANDOM_START ?? 0) + 1;
 const OPERATIONS = 60;
 
 interface Setup {
@@ -122,7 +124,7 @@ type Operation =
     | { do: 'bust' | 'unbust'; id: number }
     | { do: 'seat'; id: number; pick: number }
     | { do: 'wait' | 'setTimeLeft'; seconds: number }
-    | { do: 'randomize' | 'start' | 'pause' | 'nextLevel' | 'previousLevel' | 'restart' };
+    | { do: 'randomize' | 'start' | 'pause' | 'nextLevel' | 'previousLevel' | 'undo' | 'restart' };
 
 // mulberry32: small, seedable, good enough here.
 function seededRandom(seed: number) {
@@ -157,7 +159,8 @@ function randomOperation(random: () => number, players: number): Operation {
     const id = 1 + Math.floor(random() * players);
     const roll = random();
     if (roll < 0.34) return { do: 'bust', id };
-    if (roll < 0.46) return { do: 'unbust', id };
+    if (roll < 0.43) return { do: 'unbust', id };
+    if (roll < 0.47) return { do: 'undo' };
     if (roll < 0.54) return { do: 'randomize' };
     if (roll < 0.62) return { do: 'seat', id, pick: Math.floor(random() * 1000) };
     if (roll < 0.72) return { do: 'start' };
@@ -168,6 +171,21 @@ function randomOperation(random: () => number, players: number): Operation {
     if (roll < 0.95) return { do: 'setTimeLeft', seconds: Math.floor(random() * 300) };
     return { do: 'restart' };
 }
+
+// What an undo brings back, and what it leaves alone.
+const withoutClock = (s: TournamentState) => ({
+    ...s,
+    isPaused: null,
+    currentLevelIndex: null,
+    currentLevel: null,
+    nextLevel: null,
+    timeLeftInLevel: null,
+    timeUntilNextBreak: null,
+    elapsedTime: null,
+});
+// How far into the structure the clock is.
+const position = (s: TournamentState) =>
+    s.levels.slice(0, s.currentLevelIndex + 1).reduce((sum, level) => sum + level.duration, 0) - s.timeLeftInLevel;
 
 const seatedIds = (s: TournamentState) =>
     s.tables.flatMap((t) => t.seats.flatMap((seat) => (seat.player ? [seat.player.id] : [])));
@@ -213,14 +231,19 @@ function play(seed: number, setup: Setup, operations: Operation[]) {
         setup.prizes,
         { entryFee: 10, currency: 'CHF', structureId: 1, structureName: 'S' },
     );
+    const created = manager.getState();
     manager.randomizeSeating();
 
     // The model: everyone who entered, and when each player went out. The exit of an
     // un-busted player still counts until they are seated again: busting them before
     // that corrects a mistake and must change nothing.
     const entered = Array.from({ length: setup.players }, (_, i) => i + 1);
-    const exits = new Map<number, { order: number; playtime: number }>();
-    const out = new Set<number>();
+    let exits = new Map<number, { order: number; playtime: number }>();
+    let out = new Set<number>();
+    // What every action that can be undone started from, the last one at the end.
+    let undoable: { state: TournamentState; exits: typeof exits; out: typeof out }[] = [
+        { state: created, exits: new Map(), out: new Set() },
+    ];
     const bustOrder = () => [...out].sort((a, b) => exits.get(a)!.order - exits.get(b)!.order);
     const prizeFor = (place: number) => setup.prizes.find((p) => p.place === place)?.amount ?? 0;
 
@@ -230,6 +253,7 @@ function play(seed: number, setup: Setup, operations: Operation[]) {
             'id' in operation &&
             [...seatedIds(before), ...before.unassignedPlayers.map((p) => p.id)].includes(operation.id);
         sent = [];
+        const start = { state: before, exits: new Map(exits), out: new Set(out) };
 
         switch (operation.do) {
             case 'bust':
@@ -273,6 +297,28 @@ function play(seed: number, setup: Setup, operations: Operation[]) {
             case 'setTimeLeft':
                 manager.setTimeLeftInLevel(operation.seconds);
                 break;
+            case 'undo': {
+                const last = undoable.at(-1);
+                expect(!!before.undo, 'whether there is something to undo').toBe(!!last);
+                if (!last) break;
+                manager.undo(before.undo!.id);
+                undoable.pop();
+                ({ exits, out } = last);
+                const now = manager.getState();
+                expect(withoutClock(now), 'everything but the clock after an undo').toEqual(withoutClock(last.state));
+                expect(now.elapsedTime, 'played time after an undo').toBe(before.elapsedTime);
+                if (['nextLevel', 'previousLevel', 'setTime'].includes(before.undo!.action)) {
+                    const played = before.elapsedTime - last.state.elapsedTime;
+                    const end = position({ ...now, currentLevelIndex: now.levels.length - 1, timeLeftInLevel: 0 });
+                    expect(position(now), 'clock after an undo').toBe(Math.min(end, position(last.state) + played));
+                } else {
+                    expect([now.currentLevelIndex, now.timeLeftInLevel], 'clock after an undo').toEqual([
+                        before.currentLevelIndex,
+                        before.timeLeftInLevel,
+                    ]);
+                }
+                break;
+            }
             case 'restart': {
                 // The app is killed and started again: only the saved row survives.
                 vi.clearAllTimers();
@@ -280,15 +326,18 @@ function play(seed: number, setup: Setup, operations: Operation[]) {
                 manager = newManager();
                 manager.addWindow(openWindow());
                 manager.load();
+                undoable = [];
                 expect(manager.getState(), 'state after a restart').toEqual({
                     ...JSON.parse(JSON.stringify(before)),
                     isPaused: true,
+                    undo: undefined,
                 });
                 break;
             }
         }
 
         const after = manager.getState();
+        if (operation.do !== 'undo' && after.undo?.id !== before.undo?.id && after.undo) undoable.push(start);
         const seated = seatedIds(after);
         const waiting = after.unassignedPlayers.map((p) => p.id);
         const playing = [...seated, ...waiting];
@@ -348,10 +397,11 @@ function play(seed: number, setup: Setup, operations: Operation[]) {
         // Seat moves: announced, only by enabled features, and never with the clock running.
         const moves = sent.filter((m) => m.channel === 'onSeatMoves').flatMap((m) => m.payload as SeatMove[]);
         const reasons = new Set(moves.map((m) => m.reason));
+        if (operation.do !== 'undo') expect(reasons.has('undo'), 'undone without an undo').toBe(false);
         if (!setup.autoMerge) expect(reasons.has('merge'), 'merge while disabled').toBe(false);
         if (!setup.autoBalance) expect(reasons.has('balance'), 'balance while disabled').toBe(false);
         if (!setup.shuffleFinalTable) expect(reasons.has('final-table'), 'final table while disabled').toBe(false);
-        if (['merge', 'balance', 'final-table'].some((r) => reasons.has(r as SeatMove['reason'])))
+        if (['merge', 'balance', 'final-table', 'undo'].some((r) => reasons.has(r as SeatMove['reason'])))
             expect(after.isPaused, 'paused after moving players').toBe(true);
 
         // Replaying the announced moves must lead to the actual seating.
@@ -359,6 +409,18 @@ function play(seed: number, setup: Setup, operations: Operation[]) {
         if (operation.do === 'bust') expected.delete(`P${operation.id}`);
         if (operation.do === 'unbust' && before.bustedPlayers.some((p) => p.id === operation.id))
             expected.set(`P${operation.id}`, 'unassigned');
+        if (operation.do === 'undo') {
+            const now = locations(after);
+            for (const name of expected.keys()) if (!now.has(name)) expected.delete(name); // out again
+            for (const [name, seat] of now) {
+                if (expected.has(name)) continue;
+                // Back in the seat they had: only announced together with others who move.
+                expected.set(name, moves.length > 0 ? 'unassigned' : seat);
+            }
+            const lostTheirSeat = [...expected].some(([name, seat]) => seat !== 'unassigned' && now.get(name) !== seat);
+            expect(moves.length > 0, 'moves announced when someone has to stand up').toBe(lostTheirSeat);
+            if (moves.length === 0) for (const [name, seat] of now) expected.set(name, seat);
+        }
         for (const move of moves) {
             expect(expected.get(move.playerName), `where ${move.playerName} moves from`).toBe(locationKey(move.from));
             expected.set(move.playerName, locationKey(move.to));
@@ -441,7 +503,7 @@ describe('random play', () => {
     });
 
     it(`keeps every rule over ${SEQUENCES} random tournaments`, () => {
-        for (let seed = 1; seed <= SEQUENCES; seed++) {
+        for (let seed = FIRST; seed < FIRST + SEQUENCES; seed++) {
             const random = seededRandom(seed);
             const setup = randomSetup(random);
             const operations = Array.from({ length: OPERATIONS }, () => randomOperation(random, setup.players));

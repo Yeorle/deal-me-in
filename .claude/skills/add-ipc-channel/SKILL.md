@@ -12,7 +12,7 @@ description: Use when adding a new request the renderer can make of the main pro
 1. **`shared/ipc.ts`**: declare it in `ApiRequests` with its real result, including `undefined` or `null` for something missing, and add its name to `REQUESTS`. New shapes go in `shared/types.ts`.
 2. **The work itself**
    - Database: a function in the matching file of `electron/db/`, with a test in `tests/db.test.ts`. For a new column or table, follow `/change-db-schema`.
-   - Tournament: a method on `TournamentManager`, with a test. If it changes state, end with `this.broadcastState()`, which also saves.
+   - Tournament: a method on `TournamentManager`, with a test. If it changes the tournament, run it through `this.act()`, which makes it possible to undo, saves it and shows it; add its name to `UndoAction` and to the `undo.…` texts. Otherwise end with `this.broadcastState()`, which also saves.
    - Window: `electron/windows.ts`.
 3. **`electron/ipc/<topic>.ts`**: the handler. Usually one line.
 4. **The page**: `window.api.<name>(...)`. Wrap it in `useAction()` or show the error some other way.

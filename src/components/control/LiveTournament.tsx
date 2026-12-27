@@ -7,6 +7,7 @@ import ClockPanel from './ClockPanel';
 import LevelsTable from './LevelsTable';
 import PrizesTable from './PrizesTable';
 import SeatingPanel from './SeatingPanel';
+import UndoButton from './UndoButton';
 
 type Tab = 'players' | 'structure' | 'prizes';
 
@@ -30,16 +31,19 @@ const LiveTournament: React.FC<{ state: TournamentState }> = ({ state }) => {
                     value={tab}
                     onChange={setTab}
                 />
-                {tab === 'players' && (
-                    <input
-                        type="search"
-                        aria-label={t('manage.searchPlaceholder')}
-                        placeholder={t('manage.searchPlaceholder')}
-                        className={`${inputClass} min-w-48 max-w-xs flex-1`}
-                        value={search}
-                        onChange={(e) => setSearch(e.target.value)}
-                    />
-                )}
+                <div className="flex min-w-0 flex-1 items-center justify-end gap-3">
+                    <UndoButton lastAction={state.undo} />
+                    {tab === 'players' && (
+                        <input
+                            type="search"
+                            aria-label={t('manage.searchPlaceholder')}
+                            placeholder={t('manage.searchPlaceholder')}
+                            className={`${inputClass} min-w-48 max-w-xs flex-1`}
+                            value={search}
+                            onChange={(e) => setSearch(e.target.value)}
+                        />
+                    )}
+                </div>
             </div>
             {tab === 'players' && <SeatingPanel state={state} search={search} />}
             {tab === 'structure' && <LevelsTable levels={state.levels} currentIndex={state.currentLevelIndex} />}

@@ -14,6 +14,13 @@ after each change. Windows keep nothing. Sending everything costs about 2 ms a s
 They change one plain object. That makes them easy to test, also with thousands of random
 tournaments, and it makes features such as undo a matter of keeping a copy of that object.
 
+## Undoing an elimination does not turn back the clock
+
+The time was played, whoever was out. So undo brings back the players and leaves the clock alone,
+and only undoing a change of the clock changes the clock. It lands where the clock would be
+without the mistake, not where it was: a level skipped by accident is often noticed late. There
+is no redo, so the app asks first and says what it will take back.
+
 ## The state is stored as JSON, and read with suspicion
 
 A tournament is saved after every action and every second. One column of JSON is simple and fast
