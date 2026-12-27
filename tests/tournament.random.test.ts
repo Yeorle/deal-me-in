@@ -269,6 +269,7 @@ function play(seed: number, setup: Setup, operations: Operation[]) {
                 out.delete(operation.id);
                 break;
             case 'seat': {
+                // Also for someone who already has a seat.
                 const free = freeSeats(before);
                 if (free.length > 0) {
                     const target = free[operation.pick % free.length];

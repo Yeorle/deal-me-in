@@ -202,7 +202,7 @@ export interface AppSettings {
 }
 
 // What the operator can take back.
-export type UndoAction = 'bust' | 'unbust' | 'seat' | 'draw' | 'nextLevel' | 'previousLevel' | 'setTime';
+export type UndoAction = 'bust' | 'unbust' | 'seat' | 'move' | 'draw' | 'nextLevel' | 'previousLevel' | 'setTime';
 
 export interface TournamentState {
     id?: number;

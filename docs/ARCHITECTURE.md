@@ -157,6 +157,9 @@ It applies, in this order:
 2. **Auto-merge** (if `autoMerge`): if the field fits into N−1 tables, remove the last table and distribute its players into empty seats elsewhere, then recursively re-check.
 3. **Auto-balance** (if `autoBalance`): while `max − min ≥ 2` players across tables, move one player at a time, drawn at random, from the fullest to the emptiest table.
 
+Moving a player by hand (`seatPlayer()` with someone who has a seat) tidies nothing: evening out the
+tables could send them straight back. The next elimination does.
+
 People waiting for a seat count as playing, so a merge never takes away seats they need.
 `unbustPlayer()` opens a new table when the room is full, which closes again by itself if it
 turns out not to be needed. Nobody else moves until the player sits down.

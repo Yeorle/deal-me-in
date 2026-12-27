@@ -277,9 +277,12 @@ export class TournamentManager {
     }
 
     public seatPlayer(playerId: number, tableNumber: number, seatNumber: number) {
-        this.act('seat', [playerId], () => {
+        const isWaiting = this.t.unassignedPlayers.some((p) => p.id === playerId);
+        this.act(isWaiting ? 'seat' : 'move', [playerId], () => {
             const moves = seatAt(this.t, playerId, tableNumber, seatNumber);
-            return moves.length > 0 ? this.tidyAfterSeating(moves) : null;
+            if (moves.length === 0) return null;
+            // Evening out the tables after a move could send someone straight back.
+            return isWaiting ? this.tidyAfterSeating(moves) : moves;
         });
     }
 

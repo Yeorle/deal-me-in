@@ -211,6 +211,52 @@ describe('seating', () => {
     });
 });
 
+describe('moving a player who has a seat', () => {
+    const seatsOf = (manager: TournamentManager) =>
+        manager.getState().tables.map((table) => table.seats.map((seat) => seat.player?.id ?? null));
+
+    it('moves them to a free seat and leaves everyone else where they are', () => {
+        const manager = setup({ players: 6, playersPerTable: 5 }); // three at each table
+        const window = fakeWindow();
+        manager.addWindow(window);
+        manager.startTimer();
+        const [first, second] = seatsOf(manager);
+        manager.seatPlayer(first[0]!, 2, 5);
+        // Uneven by two, but the operator wants it so.
+        expect(seatsOf(manager)).toEqual([
+            [null, ...first.slice(1)],
+            [...second.slice(0, 4), first[0]],
+        ]);
+        expect(manager.getState()).toMatchObject({ isPaused: false, undo: { action: 'move' }, playersRemaining: 6 });
+        expect(window.webContents.send).toHaveBeenLastCalledWith('onSeatMoves', [
+            {
+                playerName: `Player ${first[0]}`,
+                from: { kind: 'seat', tableNumber: 1, seatNumber: 1 },
+                to: { kind: 'seat', tableNumber: 2, seatNumber: 5 },
+                reason: 'manual',
+            },
+        ]);
+        manager.pauseTimer();
+
+        manager.undo(manager.getState().undo!.id);
+        expect(seatsOf(manager)).toEqual([first, second]);
+    });
+
+    it('refuses a seat that is taken, their own, or not there, and someone who is out', () => {
+        const manager = setup({ players: 7, playersPerTable: 5, autoMerge: false, autoBalance: false });
+        const [first, second] = seatsOf(manager);
+        const [out, ...others] = first.filter((id) => id !== null);
+        manager.bustPlayer(out);
+        const before = manager.getState();
+        manager.seatPlayer(others[0], 2, second.findIndex((id) => id !== null) + 1);
+        manager.seatPlayer(others[0], 1, first.indexOf(others[0]) + 1);
+        manager.seatPlayer(others[0], 9, 1);
+        manager.seatPlayer(others[0], 1, 9);
+        manager.seatPlayer(out, 1, 1);
+        expect(manager.getState()).toEqual(before);
+    });
+});
+
 describe('bust / unbust', () => {
     it('moves a player to bustedPlayers and back', () => {
         const manager = setup({ players: 10, playersPerTable: 5, autoMerge: false, autoBalance: false });
