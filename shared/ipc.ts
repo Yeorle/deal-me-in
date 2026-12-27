@@ -6,6 +6,7 @@ import type {
     PlayerForm,
     PlayerProfileData,
     PlayerRecord,
+    Prize,
     RunningTournament,
     SeatMove,
     SettingKey,
@@ -53,6 +54,7 @@ export interface ApiRequests {
     bustPlayer(playerId: number): void;
     unbustPlayer(playerId: number): void;
     undo(actionId: number): void; // TournamentState.undo.id; does nothing if it is not the last one
+    setPrizes(prizes: Prize[]): void;
     getStandings(): StandingRow[];
     // Both lists best place first. Returns the id of the archived tournament.
     finalizeTournament(survivorIds: number[], eliminatedIds: number[]): number | null;
@@ -126,6 +128,7 @@ export const REQUESTS: Record<keyof ApiRequests, true> = {
     bustPlayer: true,
     unbustPlayer: true,
     undo: true,
+    setPrizes: true,
     getStandings: true,
     finalizeTournament: true,
     stopTournament: true,

@@ -1,13 +1,19 @@
 import React, { useRef, useState } from 'react';
 import type { TournamentState } from '../../../shared/types';
 import { useAction } from '../../hooks/useAction';
+import type { TranslationKey } from '../../i18n/translations';
 import { useSettings } from '../../i18n/useSettings';
 import Button from '../../ui/Button';
 import ConfirmationModal from '../../ui/ConfirmationModal';
 
 type LastAction = NonNullable<TournamentState['undo']>;
 
-const CLOCK_ACTIONS: LastAction['action'][] = ['nextLevel', 'previousLevel', 'setTime'];
+const MESSAGES: Partial<Record<LastAction['action'], TranslationKey>> = {
+    nextLevel: 'undo.clockMessage',
+    previousLevel: 'undo.clockMessage',
+    setTime: 'undo.clockMessage',
+    prizes: 'undo.prizesMessage',
+};
 
 // Takes back the last thing the operator did. It asks first, because undoing cannot be undone.
 const UndoButton: React.FC<{ lastAction: TournamentState['undo'] }> = ({ lastAction }) => {
@@ -65,7 +71,7 @@ const UndoButton: React.FC<{ lastAction: TournamentState['undo'] }> = ({ lastAct
                     error={error}
                     title={t('undo.title')}
                     subtitle={describe(toUndo)}
-                    message={t(CLOCK_ACTIONS.includes(toUndo.action) ? 'undo.clockMessage' : 'undo.playersMessage')}
+                    message={t(MESSAGES[toUndo.action] ?? 'undo.playersMessage')}
                     confirmButtonText={t('undo.confirm')}
                     cancelButtonText={t('undo.keep')}
                 />

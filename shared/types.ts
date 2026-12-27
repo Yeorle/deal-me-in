@@ -203,7 +203,7 @@ export interface AppSettings {
 
 // What the operator can take back.
 export type UndoAction =
-    'enter' | 'bust' | 'unbust' | 'seat' | 'move' | 'draw' | 'nextLevel' | 'previousLevel' | 'setTime';
+    'enter' | 'bust' | 'unbust' | 'seat' | 'move' | 'draw' | 'nextLevel' | 'previousLevel' | 'setTime' | 'prizes';
 
 export interface TournamentState {
     id?: number;
@@ -230,6 +230,7 @@ export interface TournamentState {
     elapsedTime: number; // seconds the clock has been running
     prizes: Prize[];
     entryFee?: number;
+    totalPaid: number; // by all players together
     // Currency snapshot taken at tournament creation — format money with it,
     // not the current settings currency.
     currency?: string;

@@ -105,9 +105,13 @@ They need a seat, like everyone else: **Randomize**, **Seat…** or drag. If the
 
 If you set a limit for late registration, the app says when it is over. It still lets you add someone: that is up to you.
 
+### Changing the prizes
+
+The **Prizes** tab shows what the players have paid, what they can win, and what is left. When someone comes late, there is more to win: click **Change prizes** and enter the new amounts. The projector shows them at once.
+
 ### Undoing a mistake
 
-**Undo**, above the tables, takes back the last thing you did, and says what that was: a player you added, a bust or an unbust, a seat, a move, a draw, a level you skipped, or a change of the time. Click it again to go back further.
+**Undo**, above the tables, takes back the last thing you did, and says what that was: a player you added, a bust or an unbust, a seat, a move, a draw, the prizes, a level you skipped, or a change of the time. Click it again to go back further.
 
 - **Players:** everyone gets back the seat and the place they had, also when a table was closed or players were moved because of the mistake. If someone has to change seats again, the clock pauses and the **Seat changes** popup says who. The clock keeps its time.
 - **Clock:** it goes back to where it would be without the change. If you skipped a level by mistake 20 seconds ago, you get the old level back, 20 seconds further on.

@@ -69,6 +69,15 @@ describe('creating a tournament', () => {
         ['half a level', { lastEntryLevel: 1.5 }],
         ['a fee that is not a number', { entryFee: NaN }],
         ['a prize for place 0', { prizes: [{ place: 0, amount: 10 }] }],
+        [
+            'two prizes for one place',
+            {
+                prizes: [
+                    { place: 1, amount: 10 },
+                    { place: 1, amount: 5 },
+                ],
+            },
+        ],
         ['a negative prize', { prizes: [{ place: 1, amount: -10 }] }],
     ])('refuses %s', (_what, change) => {
         expect(() => checkConfig({ ...config, ...change })).toThrow();

@@ -10,11 +10,12 @@ interface MoneyInputProps {
     // Null when the field is empty, NaN when it holds something that is not an amount.
     value: number | null;
     onChange: (value: number | null) => void;
+    currency?: string; // of a tournament; otherwise the one in the settings
 }
 
 // A text field: a number field ignores a comma on an English system, so 7,50 became 750.
-const MoneyInput: React.FC<MoneyInputProps> = ({ id, label, value, onChange }) => {
-    const { currency, language } = useSettings();
+const MoneyInput: React.FC<MoneyInputProps> = ({ id, label, value, onChange, currency }) => {
+    const settings = useSettings();
     const [text, setText] = useState(value === null ? '' : String(value));
     return (
         <div className="relative">
@@ -34,7 +35,7 @@ const MoneyInput: React.FC<MoneyInputProps> = ({ id, label, value, onChange }) =
                 }}
             />
             <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-ink-muted">
-                {currencySymbol(currency, language)}
+                {currencySymbol(currency ?? settings.currency, settings.language)}
             </span>
         </div>
     );

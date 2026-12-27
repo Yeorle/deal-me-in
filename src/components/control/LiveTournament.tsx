@@ -7,7 +7,7 @@ import Button from '../../ui/Button';
 import AddPlayersDialog from './AddPlayersDialog';
 import ClockPanel from './ClockPanel';
 import LevelsTable from './LevelsTable';
-import PrizesTable from './PrizesTable';
+import PrizesPanel from './PrizesPanel';
 import SeatingPanel from './SeatingPanel';
 import UndoButton from './UndoButton';
 
@@ -61,7 +61,7 @@ const LiveTournament: React.FC<{ state: TournamentState }> = ({ state }) => {
             {isAddOpen && <AddPlayersDialog state={state} onClose={() => setIsAddOpen(false)} />}
             {tab === 'players' && <SeatingPanel state={state} search={search} />}
             {tab === 'structure' && <LevelsTable levels={state.levels} currentIndex={state.currentLevelIndex} />}
-            {tab === 'prizes' && <PrizesTable prizes={state.prizes} currency={state.currency} />}
+            {tab === 'prizes' && <PrizesPanel state={state} />}
         </>
     );
 };
