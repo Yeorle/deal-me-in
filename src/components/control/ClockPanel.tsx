@@ -37,6 +37,7 @@ const ClockPanel: React.FC<{ state: TournamentState }> = ({ state }) => {
     }, [waiting]);
     // Everyone needs a seat before the clock starts, but a running clock can always be paused.
     const isPlayDisabled = waiting > 0 && !isRunning;
+    const playLabel = t(isRunning ? 'controlPanel.pause' : 'controlPanel.play');
     const duration = state.currentLevel?.duration ?? 0;
     const timeLeft = drag?.level === state.currentLevelIndex ? drag.timeLeft : state.timeLeftInLevel;
     const isBreak = !!state.currentLevel?.isBreak;
@@ -133,16 +134,18 @@ const ClockPanel: React.FC<{ state: TournamentState }> = ({ state }) => {
                         <button
                             ref={play}
                             type="button"
+                            title={playLabel}
+                            aria-label={playLabel}
                             onClick={() => run(() => (isRunning ? window.api.pauseTimer() : window.api.startTimer()))}
                             disabled={isPlayDisabled}
                             aria-describedby={waiting > 0 ? waitingId : undefined}
-                            className={`min-h-12 flex-1 rounded-lg text-base font-bold transition-colors disabled:cursor-not-allowed disabled:bg-black/15 disabled:text-[color:var(--clock-soft)] disabled:shadow-well min-[1260px]:min-h-[60px] ${
+                            className={`flex min-h-12 flex-1 items-center justify-center rounded-lg transition-colors disabled:cursor-not-allowed disabled:bg-black/15 disabled:text-[color:var(--clock-soft)] disabled:shadow-well min-[1260px]:min-h-[60px] ${
                                 phase === 'paused'
                                     ? 'bg-ink text-white shadow-raised enabled:hover:bg-ink-soft'
                                     : 'bg-surface text-ink shadow-raised enabled:hover:bg-line-soft'
                             }`}
                         >
-                            {t(isRunning ? 'controlPanel.pause' : 'controlPanel.play')}
+                            <PlayIcon isRunning={isRunning} />
                         </button>
                         <SkipButton
                             label={t('controlPanel.nextLevel')}
@@ -197,6 +200,13 @@ const UntilBreak: React.FC<{ seconds?: number }> = ({ seconds }) => {
         </p>
     );
 };
+
+// What the button does next, as on every player.
+const PlayIcon: React.FC<{ isRunning: boolean }> = ({ isRunning }) => (
+    <svg aria-hidden viewBox="0 0 16 16" fill="currentColor" className="h-7 w-7 min-[1260px]:h-8 min-[1260px]:w-8">
+        <path d={isRunning ? 'M3.5 2.5h3v11h-3zM9.5 2.5h3v11h-3z' : 'M4.5 2v12l9.5-6z'} />
+    </svg>
+);
 
 // The icon is drawn here: the characters ⏮ and ⏭ look different on every system, some in orange.
 const SkipButton: React.FC<{ label: string; onClick: () => void; iconClass?: string }> = ({
