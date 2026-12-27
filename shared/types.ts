@@ -202,7 +202,8 @@ export interface AppSettings {
 }
 
 // What the operator can take back.
-export type UndoAction = 'bust' | 'unbust' | 'seat' | 'move' | 'draw' | 'nextLevel' | 'previousLevel' | 'setTime';
+export type UndoAction =
+    'enter' | 'bust' | 'unbust' | 'seat' | 'move' | 'draw' | 'nextLevel' | 'previousLevel' | 'setTime';
 
 export interface TournamentState {
     id?: number;
@@ -211,6 +212,8 @@ export interface TournamentState {
     isPaused: boolean;
     playersRemaining: number;
     totalEntries: number;
+    // Late registration ends with this level, or never if it is null. Only a reminder.
+    lateEntry: { lastLevel: number | null; isOpen: boolean };
     currentLevel?: Level;
     nextLevel?: Level;
     levels: Level[];
@@ -251,4 +254,5 @@ export interface CreateTournamentConfig {
     shuffleFinalTable: boolean;
     prizes: Prize[];
     entryFee: number;
+    lastEntryLevel: number | null; // late registration ends with it; null: no limit
 }

@@ -10,14 +10,14 @@ When a tournament is finalized, one row per player is written to the **`Tourname
 ## The pipeline, end to end
 
 1. **During play** (`electron/tournament/standings.ts`, called by the manager)
-   - `eliminate()` adds to `bustedPlayers[]` and records `bustElapsed[playerId]` (playtime) and `bustNumber[playerId]` (elimination order). `bringBack()` keeps both until the player is seated again, so a mistaken un-bust is undone by busting them again.
+   - `eliminate()` adds to `bustedPlayers[]` and records `bustElapsed[playerId]` (when they left) and `bustNumber[playerId]` (elimination order). `bringBack()` keeps both until the player is seated again, so a mistaken un-bust is undone by busting them again.
    - `bustedPlayers[]` is in elimination order (first out = last place).
    - `entryFee`, `bustElapsed` and `bustNumber` live in the persisted `state` JSON (`electron/tournament/snapshot.ts`) so finalize survives a restart.
 
 2. **Finalize** (`FinalizeStandingsModal` → `finalizeTournament`)
    - `getStandings()` returns provisional `StandingRow[]`: survivors (still seated/unassigned) pre-ordered by seating at places `1..n`, busted players at fixed places `n+1..total`.
    - The operator reorders survivors, and eliminated players if they were busted in the wrong order; `finalize(survivorIds, eliminatedIds)` uses the same `rankPlayers()` as the preview for places and prizes and calls `finalizeTournament` (one transaction writes the result rows **and** archives the row).
-   - Survivor playtime = full `elapsedTime`; busted playtime = `bustElapsed[id]`.
+   - Playtime = when they left (`elapsedTime` for survivors, `bustElapsed[id]` for busted players) − `enteredAt[id]`, which only late entries have.
    - The alternative is `reset()` (`stopTournament`) — archives with **no** results.
 
 3. **Reporting** (`electron/db/tournaments.ts`, `players.ts`)

@@ -313,7 +313,8 @@ TournamentCreator ──createTournament──►   initialize()
 
 Details worth knowing:
 
-- **Places and playtime.** `bustPlayer()` records the elapsed time and an elimination number for the player; both are kept after an un-bust until the player is seated again, so an un-bust by mistake is undone exactly by busting them again. `rankPlayers()` lists survivors first, then eliminated players from last out to first out, and assigns places and prizes in that order. Survivors get the full `elapsedTime` as playtime.
+- **Places and playtime.** `bustPlayer()` records the elapsed time and an elimination number for the player; both are kept after an un-bust until the player is seated again, so an un-bust by mistake is undone exactly by busting them again. `rankPlayers()` lists survivors first, then eliminated players from last out to first out, and assigns places and prizes in that order. Survivors played until now.
+- **Late registration.** `enterPlayers()` adds people from the roster, who wait for a seat like someone who was brought back. `enteredAt` holds the elapsed time when they came, which `rankPlayers()` takes off their playtime.
 - **`finalize(survivorIds, eliminatedIds)`** takes the order the operator confirmed for both groups. Unknown ids are ignored and players left out keep their order after the others, so nobody is dropped from the results.
 - **`reset()` vs `finalize()`** both archive the tournament and unload it; only `finalize()` stores results.
 - **Multiple running tournaments.** Creating a tournament while another runs first saves the old one; both stay `status='running'`. The ControlPanel lists the others and `switchTournament(id)` re-hydrates the singleton from any running row (always paused after a switch). On app startup, `load()` resumes the running tournament that was last in use, paused.

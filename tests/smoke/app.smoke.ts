@@ -168,7 +168,6 @@ test('a tournament can be created, played, resumed after a crash and saved', asy
     await buttonsFor(page.getByRole('listitem').filter({ hasText: 'Seat…' }), 'Bust').click();
     await page.getByRole('dialog').getByRole('button', { name: 'Bust' }).click();
     await expect.poll(async () => (await state(page)).playersRemaining).toBe(9);
-    const beforeCrash = await state(page);
 
     // Someone who is playing cannot be deleted from the roster.
     await page.getByRole('link', { name: 'Players' }).click();
@@ -176,6 +175,25 @@ test('a tournament can be created, played, resumed after a crash and saved', asy
     await page.getByRole('dialog').getByRole('checkbox').check();
     await page.getByRole('dialog').getByRole('button', { name: 'Confirm delete' }).click();
     await page.getByText('This player is in a running tournament (Smoke Night).', { exact: false }).waitFor();
+
+    // Someone arrives late who has never been here before. They get a seat, and the clock runs on.
+    await page.keyboard.press('Escape');
+    await page.getByRole('link', { name: 'Control panel' }).click();
+    await button(page, 'Add players').click();
+    await page.getByRole('dialog').getByText('Everyone on your roster is in this tournament.').waitFor();
+    await page.getByLabel('Someone new').fill('Late Lena');
+    await page.keyboard.press('Enter');
+    await page.getByRole('dialog').getByRole('button', { name: 'Late Lena', pressed: true }).waitFor();
+    await button(page, 'Add 1 player').click();
+    await expect.poll(async () => (await state(page)).totalEntries).toBe(11);
+    await page.getByRole('dialog').waitFor({ state: 'detached' });
+    await button(page, 'Seat…: Late Lena').click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Table 1, seat 1' }).click();
+    await expect.poll(async () => (await state(page)).unassignedPlayers).toEqual([]);
+    expect((await state(page)).playersRemaining).toBe(10);
+    await bustFirstSeatedPlayer(page);
+    await expect.poll(async () => (await state(page)).playersRemaining).toBe(9);
+    const beforeCrash = await state(page);
 
     // The app dies without warning. Nothing already done may be lost. Ask the app for
     // its process id: on Windows, app.process() is the shell Playwright starts it from.
@@ -207,11 +225,11 @@ test('a tournament can be created, played, resumed after a crash and saved', asy
     await page.getByRole('cell', { name: '€75', exact: true }).waitFor();
 
     const [saved] = await page.evaluate(() => window.api.getArchivedTournaments());
-    expect(saved).toMatchObject({ name: 'Smoke Night', player_count: 10, prize_pool: 75, entry_fee: 7.5 });
+    expect(saved).toMatchObject({ name: 'Smoke Night', player_count: 11, prize_pool: 75, entry_fee: 7.5 });
     const results = await page.evaluate((id) => window.api.getTournamentResults(id), saved.id);
-    expect(results!.results.map((r) => r.place)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    expect(results!.results.map((r) => r.place)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
     expect(results!.results[0].prize).toBe(75);
-    expect(results!.results[9].player_id).toBe(beforeCrash.bustedPlayers[0].id);
+    expect(results!.results[10].player_id).toBe(beforeCrash.bustedPlayers[0].id);
 
     expect(problems).toEqual([]);
 });
@@ -693,6 +711,7 @@ test('a photo is stored small and the right way up, and can be removed', async (
             autoMerge: false,
             shuffleFinalTable: false,
             entryFee: 0,
+            lastEntryLevel: null,
             prizes: [],
         });
     });
@@ -857,6 +876,7 @@ test('long amounts fit on the projector', async () => {
                 autoMerge: true,
                 shuffleFinalTable: true,
                 entryFee: 0,
+                lastEntryLevel: null,
                 prizes: Array.from({ length: 12 }, (_, i) => ({ place: i + 1, amount: firstPrize / (i + 1) })),
             });
         }, firstPrize);
@@ -1007,6 +1027,7 @@ test('a damaged database is replaced by a copy, and kept', async () => {
             autoMerge: true,
             shuffleFinalTable: true,
             entryFee: 0,
+            lastEntryLevel: null,
             prizes: [],
         }),
     );

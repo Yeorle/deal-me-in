@@ -21,6 +21,7 @@ import {
     countSeats,
     countTables,
     findProblem,
+    isLastLevelValid,
     isTableCountValid,
     isTableSizeValid,
     newForm,
@@ -253,6 +254,25 @@ const CreatorForm: React.FC<CreatorFormProps> = ({ structures, players, currentN
                             />
                         </div>
                         <PrizeFields prizes={form.prizes} onChange={(prizes) => change({ prizes })} />
+                    </div>
+                </section>
+
+                <section>
+                    <SectionTitle>{t('lateEntry.name')}</SectionTitle>
+                    <div className="grid grid-cols-2 items-end gap-6">
+                        <Field label={t('lateEntry.untilLevel')}>
+                            {(id) => (
+                                <NumberInput
+                                    id={id}
+                                    min={1}
+                                    placeholder={t('lateEntry.noLimit')}
+                                    aria-invalid={!isLastLevelValid(form.lastEntryLevel)}
+                                    value={form.lastEntryLevel}
+                                    onChange={(lastEntryLevel) => change({ lastEntryLevel })}
+                                />
+                            )}
+                        </Field>
+                        <p className="pb-2 text-xs text-ink-muted">{t('lateEntry.untilLevelHint')}</p>
                     </div>
                 </section>
             </div>

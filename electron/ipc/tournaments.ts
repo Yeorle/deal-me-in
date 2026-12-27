@@ -15,7 +15,7 @@ import { MAX_PLAYERS_PER_TABLE, tournamentManager } from '../tournament';
 // Wrong numbers here would end up in the results or make the seating loop forever, so
 // refuse them whatever the form allowed.
 export function checkConfig(config: CreateTournamentConfig) {
-    const { name, tableCount, maxPlayersPerTable, playerIds, entryFee, prizes } = config;
+    const { name, tableCount, maxPlayersPerTable, playerIds, entryFee, prizes, lastEntryLevel } = config;
     const isAmount = (n: number) => Number.isFinite(n) && n >= 0;
     if (typeof name !== 'string' || !name.trim()) throw new Error('The tournament needs a name');
     if (!Number.isInteger(maxPlayersPerTable) || maxPlayersPerTable < 1 || maxPlayersPerTable > MAX_PLAYERS_PER_TABLE) {
@@ -23,6 +23,7 @@ export function checkConfig(config: CreateTournamentConfig) {
     }
     if (!Number.isInteger(tableCount) || tableCount < 1) throw new Error('Invalid number of tables');
     if (!Array.isArray(playerIds) || playerIds.length === 0) throw new Error('Invalid player list');
+    if (!isLastLevel(lastEntryLevel)) throw new Error('Invalid level');
     if (!isAmount(entryFee)) throw new Error('Invalid entry fee');
     if (
         !Array.isArray(prizes) ||
@@ -31,6 +32,8 @@ export function checkConfig(config: CreateTournamentConfig) {
         throw new Error('Invalid prizes');
     }
 }
+
+const isLastLevel = (n: number | null) => n === null || (Number.isInteger(n) && n > 0);
 
 // A structure stores durations in minutes; a tournament counts seconds.
 export function toLevels(structure: Structure): Level[] {
@@ -51,6 +54,11 @@ const toPlayer = ({ id, name, nickname, photo_path }: PlayerRecord): Player => (
     photo_path: photo_path ?? undefined,
 });
 
+const findPlayers = (ids: number[]): Player[] =>
+    getPlayers()
+        .filter((p) => ids.includes(p.id))
+        .map(toPlayer);
+
 export const tournamentHandlers = {
     createTournament(config) {
         checkConfig(config);
@@ -60,9 +68,7 @@ export const tournamentHandlers = {
             {
                 name: config.name,
                 levels: toLevels(structure),
-                players: getPlayers()
-                    .filter((p) => config.playerIds.includes(p.id))
-                    .map(toPlayer),
+                players: findPlayers(config.playerIds),
                 playersPerTable: config.maxPlayersPerTable,
                 tableCount: config.tableCount,
                 autoBalance: config.autoBalance,
@@ -71,6 +77,7 @@ export const tournamentHandlers = {
                 startingChips: structure.starting_chips,
                 prizes: config.prizes,
                 entryFee: config.entryFee,
+                lastEntryLevel: config.lastEntryLevel,
                 currency: getSettings().currency || 'EUR',
             },
             structure,
@@ -83,6 +90,7 @@ export const tournamentHandlers = {
     setTimeLeft: (seconds) => tournamentManager.setTimeLeftInLevel(seconds),
     nextLevel: () => tournamentManager.goToNextLevel(),
     previousLevel: () => tournamentManager.goToPreviousLevel(),
+    enterPlayers: (ids) => tournamentManager.enterPlayers(findPlayers(ids)),
     randomizeSeating: () => tournamentManager.randomizeSeating(),
     seatPlayer: (playerId, table, seat) => tournamentManager.seatPlayer(playerId, table, seat),
     bustPlayer: (id) => tournamentManager.bustPlayer(id),

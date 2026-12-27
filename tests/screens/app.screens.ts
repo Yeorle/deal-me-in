@@ -247,6 +247,7 @@ const createTournament = (page: Page, config: Partial<CreateTournamentConfig> & 
             autoMerge: true,
             shuffleFinalTable: true,
             entryFee: 20,
+            lastEntryLevel: 4,
             prizes: toPrizes([180, 110, 70]),
             ...config,
         },
@@ -373,6 +374,7 @@ const mainWindow = (language: Language, sizes: Size[], editorSizes: Size[]) =>
             await shoot(page, `control-${name}`);
             if (name === 'running') await shoot(page, 'control-running-visible', 'visible');
         });
+        await addPlayers(page, ['Nora Late', 'Émile Tard', 'Gus Behind']);
         await controlPanelParts(session, shoot, 'Phil Ivey');
 
         changeDatabase(dataDir, (db) =>
@@ -416,6 +418,11 @@ async function controlPanelParts({ page, t }: Session, shoot: Shoot, playerName:
     await press(page, t('manage.bust'));
     await dialogOpen(page);
     await shoot(page, `${prefix}dialog-bust`);
+    await closeDialog(page, t('common.cancel'));
+
+    await press(page, t('lateEntry.title'));
+    await page.getByRole('dialog').getByText(t('lateEntry.newPlayer')).waitFor();
+    await shoot(page, `${prefix}dialog-add-players`);
     await closeDialog(page, t('common.cancel'));
 
     await press(page, t('manage.more'));

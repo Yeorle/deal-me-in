@@ -55,6 +55,7 @@ On the **Control panel**, click **New tournament** and fill in:
 - **Final table draw** — when on, the app pauses the clock and draws new seats for everyone once the remaining players fit on one table.
 - **Entry fee** — the amount each player pays to enter, in your chosen currency. Type decimals with a point or a comma, such as `7.50` or `7,50`. A player's earnings for the tournament are their prize minus this fee, so a player who doesn't cash ends up negative. Leave it at 0 for a free game.
 - **Prize distribution** — add a payout amount per finishing place, with **+ Add place** for more. Empty places are ignored. **Total entry fees** and **Total prizes** show whether they match.
+- **Late registration** — the level until which new players may enter, or empty for no limit. It includes the break after that level.
 
 The three options for the tables are **on** unless you switch them off.
 
@@ -96,9 +97,17 @@ The color of the clock says what it is doing, here and on the projector:
 
 > If the app shows a red message that **changes are not being saved**, keep it open and free up some disk space. The tournament goes on, and the message disappears with the next action that can be saved.
 
+### Adding players who come late
+
+Click **+ Player** above the tables, choose who has arrived, and click **Add**. Someone new only needs a name: type it under **Someone new** and it goes on your roster.
+
+They need a seat, like everyone else: **Randomize**, **Seat…** or drag. If the room is full, a table opens for them. The clock runs on, and their playing time starts now. They count as entries, and each pays the entry fee.
+
+If you set a limit for late registration, the app says when it is over. It still lets you add someone: that is up to you.
+
 ### Undoing a mistake
 
-**Undo**, above the tables, takes back the last thing you did, and says what that was: a bust or an unbust, a seat, a move, a draw, a level you skipped, or a change of the time. Click it again to go back further.
+**Undo**, above the tables, takes back the last thing you did, and says what that was: a player you added, a bust or an unbust, a seat, a move, a draw, a level you skipped, or a change of the time. Click it again to go back further.
 
 - **Players:** everyone gets back the seat and the place they had, also when a table was closed or players were moved because of the mistake. If someone has to change seats again, the clock pauses and the **Seat changes** popup says who. The clock keeps its time.
 - **Clock:** it goes back to where it would be without the change. If you skipped a level by mistake 20 seconds ago, you get the old level back, 20 seconds further on.

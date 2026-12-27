@@ -46,6 +46,7 @@ describe('creating a tournament', () => {
         autoMerge: true,
         shuffleFinalTable: true,
         entryFee: 12.5,
+        lastEntryLevel: 4,
         prizes: [
             { place: 1, amount: 20 },
             { place: 3, amount: 5 },
@@ -64,6 +65,8 @@ describe('creating a tournament', () => {
         ['half a seat', { maxPlayersPerTable: 8.5 }],
         ['a huge table', { maxPlayersPerTable: 1e9 }],
         ['a negative fee', { entryFee: -1 }],
+        ['a level that does not exist', { lastEntryLevel: 0 }],
+        ['half a level', { lastEntryLevel: 1.5 }],
         ['a fee that is not a number', { entryFee: NaN }],
         ['a prize for place 0', { prizes: [{ place: 0, amount: 10 }] }],
         ['a negative prize', { prizes: [{ place: 1, amount: -10 }] }],

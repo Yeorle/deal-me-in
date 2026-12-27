@@ -66,6 +66,7 @@ function initialize(
             startingChips,
             prizes,
             entryFee: meta.entryFee,
+            lastEntryLevel: 1,
             currency: meta.currency,
             tableCount,
         },
@@ -1861,6 +1862,107 @@ describe('rules the operator relies on', () => {
         vi.advanceTimersByTime(5_000);
         expect(manager.getState().isPaused).toBe(true);
         expect(logged).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe('late registration', () => {
+    const late = (id: number): Player => ({ id, name: `Late ${id}`, email: 'late@example.com' }) as Player;
+
+    beforeEach(() => {
+        vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'], now: 1_700_000_000_000 });
+    });
+    afterEach(() => {
+        vi.useRealTimers();
+    });
+
+    it('adds a player who waits for a seat, while the clock runs on', () => {
+        const manager = setup({ players: 8 });
+        manager.startTimer();
+        vi.advanceTimersByTime(100_000);
+        manager.enterPlayers([late(20)]);
+        const state = manager.getState();
+        expect(state).toMatchObject({ isPaused: false, totalEntries: 9, playersRemaining: 9 });
+        expect(state.unassignedPlayers).toEqual([{ id: 20, name: 'Late 20' }]); // no email address
+        expect(state.undo).toMatchObject({ action: 'enter', playerNames: ['Late 20'] });
+    });
+
+    it('counts their playing time from when they came, also after a restart', () => {
+        let manager = setup({ players: 8 });
+        manager.startTimer();
+        vi.advanceTimersByTime(100_000);
+        manager.enterPlayers([late(20), late(21)]);
+        manager.randomizeSeating();
+        manager.startTimer(); // in case someone had to move
+        vi.advanceTimersByTime(50_000);
+        manager.pauseTimer();
+        const state = JSON.stringify(vi.mocked(updateTournamentState).mock.calls.at(-1)![1]);
+        vi.mocked(getRunningTournament).mockReturnValueOnce(savedRow({ state }));
+        manager = newManager();
+        manager.load();
+        manager.bustPlayer(20);
+        manager.bustPlayer(1);
+        const playtime = Object.fromEntries(manager.getStandings().map((r) => [r.playerId, r.playtimeSec]));
+        expect(playtime).toMatchObject({ 20: 50, 1: 150, 21: 50, 2: 150 });
+    });
+
+    it('opens a table when the room is full', () => {
+        const manager = setup({ players: 9, playersPerTable: 9 });
+        manager.enterPlayers([late(20)]);
+        expect(manager.getState().tables).toHaveLength(2);
+        manager.randomizeSeating();
+        expect(tableCounts(manager)).toEqual([5, 5]);
+    });
+
+    it('works before the first draw', () => {
+        const manager = setup({ players: 9 });
+        manager.undo(manager.getState().undo!.id); // the draw
+        manager.enterPlayers([late(20)]);
+        expect(manager.getState().tables).toEqual([]);
+        manager.randomizeSeating();
+        expect(seatedCount(manager)).toBe(10);
+    });
+
+    it('never enters anyone twice, whether they play, wait or are out', () => {
+        const manager = setup({ players: 9 });
+        manager.bustPlayer(1);
+        manager.bustPlayer(2);
+        manager.unbustPlayer(2);
+        const before = manager.getState();
+        manager.enterPlayers([late(1), late(2), late(3)]);
+        expect(manager.getState()).toEqual(before);
+        manager.enterPlayers([late(3), late(20)]);
+        expect(manager.getState().totalEntries).toBe(10);
+    });
+
+    it('says when it is over, and goes on to accept players', () => {
+        const manager = newManager();
+        initialize(
+            manager,
+            fakeWindow(),
+            [
+                { smallBlind: 100, bigBlind: 200, duration: 900 },
+                { smallBlind: 0, bigBlind: 0, duration: 600, isBreak: true },
+                { smallBlind: 200, bigBlind: 400, duration: 900 },
+            ],
+            makePlayers(5),
+            9,
+            'Until the end of level 1',
+            true,
+            true,
+            true,
+            10000,
+            [],
+            { entryFee: 0, currency: 'EUR', structureId: 1, structureName: 'S' },
+        );
+        expect(manager.getState().lateEntry).toEqual({ lastLevel: 1, isOpen: true });
+        manager.goToNextLevel();
+        expect(manager.getState().lateEntry.isOpen).toBe(true); // the break after it
+        manager.goToNextLevel();
+        expect(manager.getState().lateEntry.isOpen).toBe(false);
+        manager.enterPlayers([late(20)]);
+        expect(manager.getState().totalEntries).toBe(6);
+        manager.goToPreviousLevel();
+        expect(manager.getState().lateEntry.isOpen).toBe(true);
     });
 });
 
