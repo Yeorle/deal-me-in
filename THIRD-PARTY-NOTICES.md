@@ -1,6 +1,6 @@
 # Third-party notices
 
-The [MIT License](./LICENSE) covers the code in this repository. The app also contains:
+The [license of Deal me in](./LICENSE) covers the code in this repository. The app also contains:
 
 - **Sounds** from [Pixabay](https://pixabay.com), under the
   [Pixabay Content License](https://pixabay.com/service/license-summary/). They may be used in

@@ -3,7 +3,7 @@
 What changed for the people who use the app. For every change in the code, see the
 [commits](https://github.com/Yeorle/deal-me-in/commits/main).
 
-## 1.3.1 (2026-12-27)
+## 1.3.2 (2026-12-27)
 
 ### New
 
@@ -13,6 +13,7 @@ What changed for the people who use the app. For every change in the code, see t
 
 ### Changed
 
+- **A new license.** Deal me in stays free, and you may run your poker nights with it anywhere, also in a club or a bar. Selling it is no longer allowed. See the [license](https://github.com/Yeorle/deal-me-in/blob/main/LICENSE).
 - **The clock button shows a play or a pause icon** instead of the word.
 
 ## 1.3.0 (2026-12-27)

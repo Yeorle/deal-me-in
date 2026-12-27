@@ -50,4 +50,5 @@ Two things to know before your first change:
 - **`electron/` and `src/` share no code** except through `shared/`: one has no browser, the other
   no Node.
 
-By contributing you agree that your work is under the [MIT License](./LICENSE).
+By contributing you agree that your work is published under the [license of Deal me in](./LICENSE),
+and that the owner of the project may also publish it under other terms later.

@@ -121,6 +121,15 @@ every second, and `tabular-nums` does nothing. A fixed width for each digit leav
 every 1. So the two digits of the seconds share one box that is wide enough for any of them
 (`src/ui/Digits.tsx`): they look natural, and everything before them stays where it is.
 
+## The license does not allow selling the app
+
+It was the MIT License before 1.3.2, which allows everything. The app is a gift to people who host
+poker nights, and nobody else should make a product of it. The PolyForm Noncommercial License says
+that in terms lawyers wrote for software. On its own it would leave clubs and bars in doubt, and
+they are people the app is for, so an additional permission names them. The price is that this is
+not open source anymore as most people define it, so do not call it that. A strict license can be
+relaxed later, and not the other way round.
+
 ## The installers are not signed
 
 Certificates cost money every year. People see a warning the first time they open a version, and
