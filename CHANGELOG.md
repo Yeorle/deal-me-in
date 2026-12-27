@@ -3,6 +3,34 @@
 What changed for the people who use the app. For every change in the code, see the
 [commits](https://github.com/Yeorle/deal-me-in/commits/main).
 
+## 1.3.0 (2026-12-27)
+
+The first start after the update converts your data. A copy from before is kept in the
+`backups` folder, next to the database.
+
+### New
+
+- **Undo.** One button takes back the last thing you did, and says what that was: an elimination with all the seat changes it caused, a draw, a seat, a level you skipped. Click it again to go back further.
+- **Rebuys and add-ons**, each with its price, chips and time limit. When a player loses everything, "Bust" offers a rebuy, and they keep their seat. What the players paid, the average stack, the projector, the results and the earnings all count them.
+- **Late registration.** Add players while the tournament runs, also someone who has never been there. Their playing time starts when they come.
+- **The prizes can be changed during the tournament**, next to what the players have paid.
+- **Move a player to another seat:** drag them, or click "⋯" beside their name. Nobody else moves and the clock runs on.
+- **Volume and mute.** Set the volume of the sounds in the settings, or mute them in one click with the loudspeaker at the top of the control panel.
+- **Player photos can be removed.** New photos are stored small, so a long list of players opens quickly. Photos you already have stay as they are; choose one again to make it small.
+- **Help with a damaged database.** The app notices it at the start and offers to keep everything that can still be read, to go back to one of its own copies or a backup of yours, or to start without data. It says what is missing, and the damaged file is always kept.
+- **The control panel opens where you left it**, unless that screen is not connected.
+
+### Fixed
+
+- **Projector design.** A slider or colour that was moved quickly could jump back to an earlier value.
+- **Keyboard.** After some actions, such as an unbust, the focus was lost and Tab started at the top of the window again.
+
+### Changed
+
+- **The app starts in the language of your system.** If you never chose a language and your system is in French, the app is now in French. You can change it in the settings.
+- Backups made with this version can only be imported by this version or a newer one. Older backups work as before.
+- The app now refuses access to things it never needed, such as the camera, the microphone and your location.
+
 ## 1.2.0 (2026-12-26)
 
 ### New

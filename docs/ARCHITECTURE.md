@@ -358,7 +358,7 @@ database has the absolute path.
 - **Player photos** are made small in the page, when they are picked (`shrinkPhoto()` in
   `src/utils/photo.ts`): at most 400 px, as WebP. Chromium reads every format it can show there
   and turns photos the way the phone was held. The page sends the bytes, and `storePhoto()`
-  only takes a small WebP file and chooses its name. Photos from before 1.2.1 stay as large as
+  only takes a small WebP file and chooses its name. Photos from before 1.3 stay as large as
   they came; `Avatar` reads them only when they are in view.
 
 Renderers load them via
