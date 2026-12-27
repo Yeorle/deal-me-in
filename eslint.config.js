@@ -14,7 +14,7 @@ const unsafeRulesOff = Object.fromEntries(
 );
 
 export default defineConfig(
-    globalIgnores(['dist', 'dist-electron', 'release', 'screens']),
+    globalIgnores(['dist', 'dist-electron', 'release', 'screens', '_site']),
     { linterOptions: { reportUnusedDisableDirectives: 'error' } },
     js.configs.recommended,
 
@@ -38,6 +38,7 @@ export default defineConfig(
         rules: { ...unsafeRulesOff, '@typescript-eslint/unbound-method': 'off' },
     },
     { files: ['*.js', '.github/*.mjs', 'build/*.mjs'], languageOptions: { globals: globals.node } },
+    { files: ['website/*.js'], languageOptions: { globals: globals.browser } },
     {
         files: ['src/**'],
         extends: [reactHooks.configs.flat.recommended, reactRefresh.configs.vite()],

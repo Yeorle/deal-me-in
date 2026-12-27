@@ -25,7 +25,7 @@ plays a tournament in it, and prepares a draft. Nothing is public until you publ
 5. **Check the draft** on the [releases page](https://github.com/Yeorle/deal-me-in/releases):
    four installers and the notes. Install the one for your computer over the previous version
    and open an existing tournament.
-6. **Publish it.**
+6. **Publish it.** The website then links to the new version by itself, within a few minutes.
 
 If something is wrong before you publish, delete the tag in both places, or the next attempt
 would build the old code again:

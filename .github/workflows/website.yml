@@ -1,0 +1,74 @@
+name: Website
+
+# Puts website/ online at https://yeorle.github.io/deal-me-in/ with links to the files of the
+# latest release: after a change of the page, and when a release is published.
+on:
+  push:
+    branches: [main]
+    paths:
+      - website/**
+      - build/logo.svg
+      - .github/website.mjs
+      - .github/workflows/website.yml
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: website
+
+jobs:
+  # A release runs on its tag, but GitHub Pages only accepts what comes from main.
+  start-on-main:
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run website.yml --ref main --repo "$GITHUB_REPOSITORY"
+
+  website:
+    if: github.event_name != 'release'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Find the latest release
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Drafts do not count. Without a release there is nothing to download, so no website.
+          if gh release list --exclude-drafts --exclude-pre-releases --limit 1 | grep -q .; then
+            gh release view --json tagName,assets > "$RUNNER_TEMP/release.json"
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::No release has been published yet. The website goes online with the first one."
+          fi
+      - if: steps.release.outputs.found
+        run: node .github/website.mjs "$RUNNER_TEMP/release.json"
+      - if: steps.release.outputs.found
+        uses: actions/configure-pages@v6
+      - if: steps.release.outputs.found
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+      - if: steps.release.outputs.found
+        id: deployment
+        uses: actions/deploy-pages@v5

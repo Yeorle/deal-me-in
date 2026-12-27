@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Deal me in: run your poker night from one laptop</title>
+        <meta
+            name="description"
+            content="A free app for poker tournaments at home or in your club: blind timer, seating, prizes, and a big clock for the whole room. For Windows, macOS and Linux."
+        />
+        <meta property="og:type" content="website" />
+        <meta property="og:title" content="Deal me in" />
+        <meta
+            property="og:description"
+            content="Run your poker night from one laptop. Free, and it works without internet."
+        />
+        <meta property="og:url" content="https://yeorle.github.io/deal-me-in/" />
+        <meta property="og:image" content="https://yeorle.github.io/deal-me-in/images/share.png" />
+        <meta name="twitter:card" content="summary_large_image" />
+        <meta name="theme-color" content="#232e3a" />
+        <link rel="icon" type="image/svg+xml" href="logo.svg" />
+        <link rel="preload" href="fonts/dm-sans-600.woff2" as="font" type="font/woff2" crossorigin />
+        <link rel="stylesheet" href="style.css" />
+        <script type="module" src="clock.js"></script>
+    </head>
+    <body>
+        <!-- The state of the clock colours all of it: see clock.js. -->
+        <header class="hero" data-phase="running">
+            <div class="hero-inside">
+                <nav aria-label="Main">
+                    <a class="brand" href="./"><img src="logo.svg" alt="" width="40" height="40" />Deal me in</a>
+                    <div class="links">
+                        <a href="https://github.com/Yeorle/deal-me-in/blob/main/USER_GUIDE.md">Guide</a>
+                        <a href="https://github.com/Yeorle/deal-me-in/blob/main/CHANGELOG.md">What’s new</a>
+                        <a href="https://github.com/Yeorle/deal-me-in">GitHub</a>
+                    </div>
+                </nav>
+
+                <div class="intro">
+                    <h1>Run your poker night from one laptop</h1>
+                    <div>
+                        <p>
+                            Blinds, seats, prizes, and a big clock for the whole room. Free, and it works without
+                            internet.
+                        </p>
+                        <a class="button" href="#download">Download for free</a>
+                    </div>
+                </div>
+
+                <section aria-label="An example of the clock">
+                    <div class="level" id="level">Level 6</div>
+                    <div class="time" role="timer">
+                        <span id="minutes">12:</span><span class="seconds" id="seconds">34</span>
+                    </div>
+                    <div class="track"><div id="progress"></div></div>
+                    <div class="below">
+                        <dl>
+                            <div class="blinds">
+                                <dt id="blinds-label">Blinds, ante 75</dt>
+                                <dd id="blinds">300 / 600</dd>
+                            </div>
+                            <div class="next">
+                                <dt id="next-label">Next, ante 100</dt>
+                                <dd id="next">400 / 800</dd>
+                            </div>
+                        </dl>
+                        <!-- Only useful with the script, which shows them. -->
+                        <div class="states" role="group" aria-label="Show the clock like this" hidden>
+                            <button type="button" data-show="running" aria-pressed="true">Running</button>
+                            <button type="button" data-show="last" aria-pressed="false">Last minute</button>
+                            <button type="button" data-show="paused" aria-pressed="false">Paused</button>
+                            <button type="button" data-show="break" aria-pressed="false">Break</button>
+                        </div>
+                    </div>
+                </section>
+            </div>
+        </header>
+
+        <main>
+            <section class="wide">
+                <h2>The room sees the clock. You see everything else.</h2>
+                <img
+                    class="shot"
+                    src="images/control-panel.webp"
+                    width="2560"
+                    height="1624"
+                    loading="lazy"
+                    alt="The app during a tournament: the clock at the top, two tables with their players, and who is out."
+                />
+                <div class="facts">
+                    <div>
+                        <h3>Seats, drawn and kept even</h3>
+                        <p>
+                            Press one button to draw them. When players go out, the app moves people or closes a table,
+                            and tells you who sits where.
+                        </p>
+                    </div>
+                    <div>
+                        <h3>One click when someone is out</h3>
+                        <p>Their place is noted at once. Clicked the wrong person? Bring them back.</p>
+                    </div>
+                    <div>
+                        <h3>Nothing gets lost</h3>
+                        <p>
+                            Every step is saved as you go. After a crash or an empty battery, you go on where you
+                            stopped.
+                        </p>
+                    </div>
+                </div>
+            </section>
+
+            <section class="white">
+                <div class="wide beside">
+                    <img
+                        class="shot"
+                        src="images/results.webp"
+                        width="2560"
+                        height="1624"
+                        loading="lazy"
+                        alt="The results of a tournament in March: the winner at the top, then all players with place, playing time and prize."
+                    />
+                    <div>
+                        <h2>Who won in March?</h2>
+                        <p class="large">
+                            Every tournament stays in the history, with places, prizes and playing times, and every
+                            player has a page of their own.
+                        </p>
+                    </div>
+                </div>
+            </section>
+
+            <section class="night" id="download">
+                <div class="wide download">
+                    <div>
+                        <h2>Download Deal me in {version}</h2>
+                        <p class="large">
+                            Free, in English and French. No account, and your data stays on your computer.
+                        </p>
+                        <p>
+                            Windows and macOS warn you the first time, because the app has no paid certificate.
+                            <a href="https://github.com/Yeorle/deal-me-in/blob/main/docs/INSTALL.md"
+                                >How to open it anyway</a
+                            >
+                        </p>
+                    </div>
+                    <!-- .github/website.mjs fills in the files of the latest release. -->
+                    <ul>
+                        <li>
+                            <a href="{win-x64.exe}">
+                                <span><strong>Windows</strong> Windows 10 or later</span>
+                                <span>{win-x64.exe size}</span>
+                                <svg aria-hidden="true" viewBox="0 0 24 24">
+                                    <path d="M12 4v12M6 11l6 6 6-6M5 21h14" />
+                                </svg>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="{mac-arm64.dmg}">
+                                <span><strong>Mac, Apple silicon</strong> M1 or later, macOS 13 or later</span>
+                                <span>{mac-arm64.dmg size}</span>
+                                <svg aria-hidden="true" viewBox="0 0 24 24">
+                                    <path d="M12 4v12M6 11l6 6 6-6M5 21h14" />
+                                </svg>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="{mac-x64.dmg}">
+                                <span><strong>Mac, Intel</strong> macOS 13 or later</span>
+                                <span>{mac-x64.dmg size}</span>
+                                <svg aria-hidden="true" viewBox="0 0 24 24">
+                                    <path d="M12 4v12M6 11l6 6 6-6M5 21h14" />
+                                </svg>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="{linux-x86_64.AppImage}">
+                                <span><strong>Linux</strong> 64-bit AppImage, nothing to install</span>
+                                <span>{linux-x86_64.AppImage size}</span>
+                                <svg aria-hidden="true" viewBox="0 0 24 24">
+                                    <path d="M12 4v12M6 11l6 6 6-6M5 21h14" />
+                                </svg>
+                            </a>
+                        </li>
+                    </ul>
+                </div>
+            </section>
+        </main>
+
+        <footer>
+            <div class="wide">
+                <span>Deal me in is free and open source (MIT License).</span>
+                <div class="links">
+                    <a href="https://github.com/Yeorle/deal-me-in/blob/main/USER_GUIDE.md">Guide</a>
+                    <a href="https://github.com/Yeorle/deal-me-in/issues/new/choose">Report a problem</a>
+                    <a href="https://github.com/Yeorle/deal-me-in">Source code</a>
+                </div>
+            </div>
+        </footer>
+    </body>
+</html>
