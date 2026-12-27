@@ -1,6 +1,6 @@
 import { powerSaveBlocker, type BrowserWindow } from 'electron';
 import type { ApiEvents } from '../../shared/ipc';
-import type { SeatMove, SoundCue, StandingRow, TournamentState, UndoAction } from '../../shared/types';
+import type { Player, SeatMove, SoundCue, StandingRow, TournamentState, UndoAction } from '../../shared/types';
 import {
     archiveTournament,
     createTournament,
@@ -24,8 +24,17 @@ import {
 } from './seating';
 import { readSnapshot, toSnapshot } from './snapshot';
 import { bringBack, eliminate, rankPlayers } from './standings';
-import { emptyTournament, newTournament, survivors, type NewTournament, type Tournament } from './state';
-import { everyone, isClockAction, UndoHistory, withClockOf } from './undo';
+import {
+    emptyTournament,
+    enter,
+    everyone,
+    isOpenUntil,
+    newTournament,
+    survivors,
+    type NewTournament,
+    type Tournament,
+} from './state';
+import { isClockAction, UndoHistory, withClockOf } from './undo';
 
 // Moves the operator did not ask for. Nobody may miss a hand because of them.
 const PAUSING: SeatMove['reason'][] = ['merge', 'balance', 'final-table', 'undo'];
@@ -264,6 +273,18 @@ export class TournamentManager {
 
     // ----- Players
 
+    // Late registration. The operator decides whether it is still possible: the limit is only
+    // shown to them.
+    public enterPlayers(players: Player[]) {
+        const ids = players.map((p) => p.id);
+        this.act('enter', ids, () => {
+            this.clock.sync(this.t);
+            if (enter(this.t, players).length === 0) return null;
+            openTablesForWaiting(this.t);
+            return [];
+        });
+    }
+
     // Draws a seat for everyone who is waiting.
     public randomizeSeating() {
         this.act('draw', [], () => {
@@ -392,6 +413,7 @@ export class TournamentManager {
             bustedPlayers: t.bustedPlayers,
             playersRemaining: survivors(t).length,
             totalEntries: t.totalEntries,
+            lateEntry: { lastLevel: t.lastEntryLevel, isOpen: isOpenUntil(t, t.lastEntryLevel) },
 
             autoBalance: t.autoBalance,
             autoMerge: t.autoMerge,

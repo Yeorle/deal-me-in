@@ -255,6 +255,7 @@ describe('deletePlayer', () => {
             ],
             unassignedPlayers: [{ id: waiting.id, name: waiting.name }],
             bustedPlayers: [{ id: busted.id, name: busted.name }],
+            enteredAt: { [busted.id]: 30 },
             bustElapsed: { [busted.id]: 60 },
             playersRemaining: 3,
         });
@@ -266,6 +267,7 @@ describe('deletePlayer', () => {
         db.deletePlayer(busted.id); // was not counted as remaining
         const state = savedState(id);
         expect(state.playersRemaining).toBe(1);
+        expect(state.enteredAt).toEqual({});
         expect(state.bustElapsed).toEqual({});
         for (const p of [seated, waiting, busted]) expect(tournament(id).state).not.toContain(p.name);
         expect(tournament(id).state).toContain(other.name);

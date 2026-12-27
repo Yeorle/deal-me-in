@@ -14,6 +14,7 @@ const isObject = (v: unknown): v is Json => !!v && typeof v === 'object' && !Arr
 const objects = (v: unknown): Json[] => (Array.isArray(v) ? v.filter(isObject) : []);
 const number = (v: unknown, fallback: number) => (typeof v === 'number' && Number.isFinite(v) ? v : fallback);
 const boolean = (v: unknown, fallback: boolean) => (typeof v === 'boolean' ? v : fallback);
+const level = (v: unknown) => (Number.isInteger(v) && (v as number) > 0 ? (v as number) : null);
 const string = (v: unknown) => (typeof v === 'string' ? v : undefined);
 
 const readLevel = (v: Json): Level => ({
@@ -86,9 +87,11 @@ export function readSnapshot(row: TournamentRow): Tournament | null {
         tables: objects(state.tables).map(readTable),
         unassignedPlayers: readPlayers(state.unassignedPlayers),
         bustedPlayers,
+        enteredAt: readNumbersById(state.enteredAt),
         bustElapsed: readNumbersById(state.bustElapsed),
         bustNumber,
         totalEntries: number(state.totalEntries, 0),
+        lastEntryLevel: level(state.lastEntryLevel),
         playersPerTable: validTableSize(state.playersPerTable),
         tableCount: number(state.tableCount, defaults.tableCount),
         autoBalance: boolean(state.autoBalance, defaults.autoBalance),

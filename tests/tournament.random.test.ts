@@ -96,6 +96,7 @@ function initialize(
             startingChips,
             prizes,
             entryFee: meta.entryFee,
+            lastEntryLevel: null,
             currency: meta.currency,
             tableCount,
         },
@@ -121,7 +122,7 @@ interface Setup {
 }
 
 type Operation =
-    | { do: 'bust' | 'unbust'; id: number }
+    | { do: 'enter' | 'bust' | 'unbust'; id: number }
     | { do: 'seat'; id: number; pick: number }
     | { do: 'wait' | 'setTimeLeft'; seconds: number }
     | { do: 'randomize' | 'start' | 'pause' | 'nextLevel' | 'previousLevel' | 'undo' | 'restart' };
@@ -168,7 +169,9 @@ function randomOperation(random: () => number, players: number): Operation {
     if (roll < 0.86) return { do: 'wait', seconds: Math.floor(random() * 90) };
     if (roll < 0.89) return { do: 'nextLevel' };
     if (roll < 0.92) return { do: 'previousLevel' };
-    if (roll < 0.95) return { do: 'setTimeLeft', seconds: Math.floor(random() * 300) };
+    if (roll < 0.94) return { do: 'setTimeLeft', seconds: Math.floor(random() * 300) };
+    // Beyond those who are there from the start, but often enough someone who is.
+    if (roll < 0.97) return { do: 'enter', id: players - 3 + Math.floor(random() * 10) };
     return { do: 'restart' };
 }
 
@@ -182,6 +185,7 @@ const withoutClock = (s: TournamentState) => ({
     timeLeftInLevel: null,
     timeUntilNextBreak: null,
     elapsedTime: null,
+    lateEntry: null, // open or not depends on the level
 });
 // How far into the structure the clock is.
 const position = (s: TournamentState) =>
@@ -237,13 +241,18 @@ function play(seed: number, setup: Setup, operations: Operation[]) {
     // The model: everyone who entered, and when each player went out. The exit of an
     // un-busted player still counts until they are seated again: busting them before
     // that corrects a mistake and must change nothing.
-    const entered = Array.from({ length: setup.players }, (_, i) => i + 1);
+    let entered = Array.from({ length: setup.players }, (_, i) => i + 1);
+    let enteredAt = new Map<number, number>();
     let exits = new Map<number, { order: number; playtime: number }>();
     let out = new Set<number>();
     // What every action that can be undone started from, the last one at the end.
-    let undoable: { state: TournamentState; exits: typeof exits; out: typeof out }[] = [
-        { state: created, exits: new Map(), out: new Set() },
-    ];
+    let undoable: {
+        state: TournamentState;
+        exits: typeof exits;
+        out: typeof out;
+        entered: number[];
+        enteredAt: Map<number, number>;
+    }[] = [{ state: created, exits: new Map(), out: new Set(), entered, enteredAt }];
     const bustOrder = () => [...out].sort((a, b) => exits.get(a)!.order - exits.get(b)!.order);
     const prizeFor = (place: number) => setup.prizes.find((p) => p.place === place)?.amount ?? 0;
 
@@ -253,9 +262,18 @@ function play(seed: number, setup: Setup, operations: Operation[]) {
             'id' in operation &&
             [...seatedIds(before), ...before.unassignedPlayers.map((p) => p.id)].includes(operation.id);
         sent = [];
-        const start = { state: before, exits: new Map(exits), out: new Set(out) };
+        const start = { state: before, exits: new Map(exits), out: new Set(out), entered, enteredAt };
 
         switch (operation.do) {
+            case 'enter': {
+                const { id } = operation;
+                if (id < 1) break;
+                manager.enterPlayers([{ id, name: `P${id}` }]);
+                if (entered.includes(id)) break;
+                entered = [...entered, id].sort((a, b) => a - b);
+                enteredAt = new Map(enteredAt).set(id, before.elapsedTime);
+                break;
+            }
             case 'bust':
                 manager.bustPlayer(operation.id);
                 if (wasPlaying) {
@@ -304,7 +322,7 @@ function play(seed: number, setup: Setup, operations: Operation[]) {
                 if (!last) break;
                 manager.undo(before.undo!.id);
                 undoable.pop();
-                ({ exits, out } = last);
+                ({ exits, out, entered, enteredAt } = last);
                 const now = manager.getState();
                 expect(withoutClock(now), 'everything but the clock after an undo').toEqual(withoutClock(last.state));
                 expect(now.elapsedTime, 'played time after an undo').toBe(before.elapsedTime);
@@ -349,6 +367,7 @@ function play(seed: number, setup: Setup, operations: Operation[]) {
             [...playing, ...after.bustedPlayers.map((p) => p.id)].sort((a, b) => a - b),
             'each player in one place',
         ).toEqual(entered);
+        expect(after.totalEntries, 'entries').toBe(entered.length);
         expect(after.playersRemaining, 'players remaining').toBe(playing.length);
         expect(
             after.bustedPlayers.map((p) => p.id),
@@ -371,12 +390,11 @@ function play(seed: number, setup: Setup, operations: Operation[]) {
             bustedPlaces(after).map(({ player, place }) => [player.id, place]),
             'places on the control panel',
         ).toEqual(standings.filter((r) => !r.isSurvivor).map((r) => [r.playerId, r.place]));
-        const playtimes = standings.map((r) => r.playtimeSec);
-        expect(playtimes, 'nobody outlasts someone who placed higher').toEqual([...playtimes].sort((a, b) => b - a));
-        expect(
-            standings.map((r) => r.playtimeSec),
-            'playtime',
-        ).toEqual(standings.map((r) => (r.isSurvivor ? after.elapsedTime : exits.get(r.playerId)!.playtime)));
+        const left = standings.map((r) => r.playtimeSec + (enteredAt.get(r.playerId) ?? 0));
+        expect(left, 'nobody outlasts someone who placed higher').toEqual([...left].sort((a, b) => b - a));
+        expect(left, 'playtime').toEqual(
+            standings.map((r) => (r.isSurvivor ? after.elapsedTime : exits.get(r.playerId)!.playtime)),
+        );
 
         const numbers = after.tables.map((t) => t.tableNumber);
         expect(new Set(numbers).size, 'table numbers').toBe(numbers.length);
@@ -409,6 +427,8 @@ function play(seed: number, setup: Setup, operations: Operation[]) {
         const expected = locations(before);
         if (operation.do === 'bust') expected.delete(`P${operation.id}`);
         if (operation.do === 'unbust' && before.bustedPlayers.some((p) => p.id === operation.id))
+            expected.set(`P${operation.id}`, 'unassigned');
+        if (operation.do === 'enter' && after.totalEntries > before.totalEntries)
             expected.set(`P${operation.id}`, 'unassigned');
         if (operation.do === 'undo') {
             const now = locations(after);

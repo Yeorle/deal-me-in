@@ -25,7 +25,7 @@ import type {
 export interface ApiRequests {
     // Players
     getPlayers(): PlayerRecord[];
-    addPlayer(form: PlayerForm): void;
+    addPlayer(form: PlayerForm): number; // the new id
     updatePlayer(id: number, form: PlayerForm): void;
     // Refused while the player is in a running tournament; returns the names of those.
     deletePlayer(id: number): { deleted: boolean; runningTournaments: string[] };
@@ -46,6 +46,7 @@ export interface ApiRequests {
     setTimeLeft(seconds: number): void;
     nextLevel(): void;
     previousLevel(): void;
+    enterPlayers(playerIds: number[]): void; // from the roster, while it runs
     randomizeSeating(): void;
     // On a free seat, whether they wait for one or sit somewhere else.
     seatPlayer(playerId: number, tableNumber: number, seatNumber: number): void;
@@ -119,6 +120,7 @@ export const REQUESTS: Record<keyof ApiRequests, true> = {
     setTimeLeft: true,
     nextLevel: true,
     previousLevel: true,
+    enterPlayers: true,
     randomizeSeating: true,
     seatPlayer: true,
     bustPlayer: true,

@@ -51,12 +51,13 @@ export function rankPlayers(t: Tournament, survivorIds: number[] = [], eliminate
     return [...stillIn, ...out].map((player, i) => {
         const place = i + 1;
         const isSurvivor = i < stillIn.length;
+        const leftAt = isSurvivor ? t.elapsedTime : (t.bustElapsed[player.id] ?? t.elapsedTime);
         return {
             place,
             playerId: player.id,
             name: player.name,
             photoPath: player.photo_path ?? null,
-            playtimeSec: isSurvivor ? t.elapsedTime : (t.bustElapsed[player.id] ?? t.elapsedTime),
+            playtimeSec: Math.max(0, leftAt - (t.enteredAt[player.id] ?? 0)),
             prize: t.prizes.find((p) => p.place === place)?.amount ?? 0,
             isSurvivor,
         };

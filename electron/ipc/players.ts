@@ -30,10 +30,12 @@ export const playerHandlers = {
     getPlayerProfile,
 
     addPlayer(form) {
+        let id = 0;
         withPhoto(form, (photo_path) => {
-            addPlayer({ ...form, photo_path });
+            id = addPlayer({ ...form, photo_path });
             return true;
         });
+        return id;
     },
 
     updatePlayer(id, form) {

@@ -1,5 +1,5 @@
 import type { UndoAction } from '../../shared/types';
-import { survivors, type Tournament } from './state';
+import type { Tournament } from './state';
 
 // Enough for a whole night. A copy is about as large as the saved state: a few kilobytes.
 const MAX_ENTRIES = 200;
@@ -54,5 +54,3 @@ export const withClockOf = (copy: Tournament, now: Tournament): Tournament => ({
     timeLeftInLevel: now.timeLeftInLevel,
     elapsedTime: now.elapsedTime,
 });
-
-export const everyone = (t: Tournament) => [...survivors(t), ...t.bustedPlayers];

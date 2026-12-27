@@ -9,6 +9,7 @@ export interface SavedState {
     tables?: { seats?: { player: SavedPlayer | null }[] }[];
     unassignedPlayers?: SavedPlayer[];
     bustedPlayers?: SavedPlayer[];
+    enteredAt?: Record<string, number>;
     bustElapsed?: Record<string, number>;
     bustNumber?: Record<string, number>;
     playersRemaining?: number;
@@ -62,6 +63,7 @@ export function removePlayer(state: SavedState, id: number) {
         state.unassignedPlayers = waiting;
     }
     if (Array.isArray(state.bustedPlayers)) state.bustedPlayers = others(state.bustedPlayers);
+    delete state.enteredAt?.[id];
     delete state.bustElapsed?.[id];
     delete state.bustNumber?.[id];
     // Eliminated players are not counted as remaining.

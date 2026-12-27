@@ -64,6 +64,7 @@ describe('the form for a new tournament', () => {
             autoMerge: true,
             shuffleFinalTable: true,
             entryFee: 0,
+            lastEntryLevel: null,
             prizes: [],
         });
     });
@@ -86,6 +87,7 @@ describe('the form for a new tournament', () => {
         ['creator.pleaseSelectPlayers', { playerIds: [] }],
         ['creator.notEnoughSeats', { tableCount: 1 }],
         ['creator.invalidAmount', { entryFee: NaN }],
+        ['creator.invalidLevel', { lastEntryLevel: 0 }],
         ['creator.invalidAmount', { prizes: [{ key: 0, amount: NaN }] }],
     ])('explains %s', (problem, patch) => expect(findTournamentProblem(form(patch))).toBe(problem));
 
