@@ -3,6 +3,7 @@ import type { ProjectorTheme } from '../../../shared/types';
 import type { ClockColors } from '../../utils/clock';
 import { contrastRatio } from '../../utils/contrast';
 import { mediaUrl } from '../../utils/media';
+import logo from '../../../build/logo.svg?raw';
 import { size } from './size';
 
 export type PanelColors = Omit<ClockColors, 'raised'>;
@@ -12,6 +13,17 @@ const WHITE = '#ffffff';
 const isReadable = (text: string, background: string) => contrastRatio(text, background) >= 4.5;
 
 const hasImage = (theme: ProjectorTheme) => theme.backgroundType === 'image' && !!theme.backgroundImage;
+
+// On a dark colour, the logo of the app lies directly on it, without its tile. Elsewhere the
+// tile stays: the letter is white.
+export function logoOf(theme: ProjectorTheme): string {
+    if (theme.logoPath) return mediaUrl(theme.logoPath);
+    const { backgroundColor } = theme;
+    const tile = !hasImage(theme) && isReadable(WHITE, backgroundColor) ? backgroundColor : LOGO_TILE;
+    return `data:image/svg+xml,${encodeURIComponent(logo.replaceAll(LOGO_TILE, tile))}`;
+}
+
+const LOGO_TILE = '#232E3A';
 
 export const backgroundOf = (theme: ProjectorTheme) =>
     hasImage(theme) ? `center / cover no-repeat url("${mediaUrl(theme.backgroundImage!)}")` : theme.backgroundColor;

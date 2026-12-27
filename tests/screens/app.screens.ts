@@ -6,7 +6,6 @@ import path from 'node:path';
 import Database from 'better-sqlite3';
 import type { CreateTournamentConfig, Language, Level, ProjectorTheme } from '../../shared/types';
 import { accentPalettes } from '../../src/i18n/accents';
-import { DEFAULT_PROJECTOR_THEME } from '../../src/i18n/defaults';
 import { translate, type TranslationKey } from '../../src/i18n/translations';
 import { launchApp, quitApp, root } from '../launch';
 
@@ -415,6 +414,17 @@ const mainWindow = (language: Language, sizes: Size[], editorSizes: Size[]) =>
         await shoot(page, 'settings');
         await goTo(page, '/projector-designer');
         await shoot(page, 'projector-designer');
+        await page.evaluate(() =>
+            window.api.setSetting(
+                'projectorTheme',
+                JSON.stringify({ backgroundColor: '#f4e9d8', textShadow: true, textOutline: true }),
+            ),
+        );
+        await shoot(page, 'projector-designer-changed');
+        await press(page, t('projectorDesigner.resetAll'));
+        await dialogOpen(page);
+        await shoot(page, 'dialog-reset-design');
+        await closeDialog(page, t('common.cancel'));
 
         const editor = await openWindow(app, () =>
             page.evaluate((id) => window.api.openStructureEditor(id), structureId),
@@ -529,7 +539,6 @@ const projectorWindow = (language: Language) =>
         const image = await page.evaluate((file) => window.api.importProjectorImage(file), IMAGE);
         for (const [name, theme] of Object.entries(THEMES)) {
             await page.evaluate((theme) => window.api.setSetting('projectorTheme', JSON.stringify(theme)), {
-                ...DEFAULT_PROJECTOR_THEME,
                 ...theme,
                 backgroundImage: image,
             });
@@ -540,6 +549,14 @@ const projectorWindow = (language: Language) =>
             await page.evaluate(() => window.api.pauseTimer());
         }
         await page.evaluate(() => window.api.setSetting('projectorTheme', '{}'));
+        // Without a choice, it follows the app.
+        for (const name of ['pine', 'terracotta', 'plum', 'charcoal']) {
+            await page.evaluate((name) => window.api.setSetting('accentColor', name), name);
+            await page.evaluate(() => window.api.startTimer());
+            await shoot(projector, `accent-${name}`);
+            await page.evaluate(() => window.api.pauseTimer());
+        }
+        await page.evaluate((name) => window.api.setSetting('accentColor', name), accent || 'slate');
 
         const prizes = toPrizes([400, 250, 160, 100, 75, 50, 40, 30, 20, 15]);
         await createTournament(page, { structureId, prizes });

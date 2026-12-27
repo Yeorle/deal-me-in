@@ -93,7 +93,7 @@ The color of the clock says what it is doing, here and on the projector:
 - **Orange** — the last minute of a level or a break.
 - **Yellow** — paused.
 - **Blue** — a break.
-- At any other time it is calm: a dark shade of your accent color here, and your own design on the projector.
+- At any other time it is calm: a dark shade of your accent color, or your own design on the projector.
 
 > If the app moves players to other seats, the clock pauses and a **Seat changes** popup shows exactly who moved, from where, to where, and why. Resume with **Play** when the room is ready.
 
@@ -156,7 +156,8 @@ It updates live and needs no interaction. While no tournament is running, it sho
 
 - **Wrong screen?** Press **Esc** on the projector window to leave full screen, drag it to the right screen, and press **F11** (**Ctrl+Cmd+F** on a Mac). The app remembers the screen for next time.
 - **Close it** with **Close projector** on the **Control panel**. The tournament keeps running.
-- **Your own design:** choose the background, the text color and the logo under **Projector** in the sidebar. The preview shows the result.
+- **Your own design:** the projector has the colors of the app, and changes with the accent color. Under **Projector** in the sidebar you can choose your own background, text color and logo, and add a shadow or an outline to the texts. The preview shows the result. What you don't choose goes on following the app: with a light background, for example, the text turns dark.
+- **Going back:** **Reset** beside a setting takes back only that one, and **Reset everything** the whole design.
 
 ---
 

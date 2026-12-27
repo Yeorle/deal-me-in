@@ -1,40 +1,70 @@
-import React, { useId } from 'react';
+import React, { useId, useRef, useState } from 'react';
 import type { ProjectorTheme, TournamentState } from '../../../shared/types';
 import { useAction } from '../../hooks/useAction';
+import { useFocusRescue } from '../../hooks/useFocusRescue';
+import { ALL_KEYS, isChosen, reset, type ProjectorDesign } from '../../i18n/projectorDesign';
 import { useSettings } from '../../i18n/useSettings';
 import Button from '../../ui/Button';
 import Card from '../../ui/Card';
 import Choice from '../../ui/Choice';
+import ConfirmationModal from '../../ui/ConfirmationModal';
 import ErrorBanner from '../../ui/ErrorBanner';
 import FilePicker from '../../ui/FilePicker';
 import Page from '../../ui/Page';
 import Toggle from '../../ui/Toggle';
 import { clockLabel } from '../../utils/clock';
-import { DEFAULT_LOGO, mediaUrl } from '../../utils/media';
+import { mediaUrl } from '../../utils/media';
 import LiveDisplay from './LiveDisplay';
 import ProjectorScreen from './ProjectorScreen';
+import { logoOf } from './theme';
 
 const ProjectorDesigner: React.FC = () => {
-    const { t, projector, updateProjectorTheme } = useSettings();
+    const { t, projector, projectorDesign, updateProjectorTheme } = useSettings();
+    const [isConfirming, setIsConfirming] = useState(false);
+    const preview = useRef<HTMLDivElement>(null);
+    const rescueFocus = useFocusRescue(preview);
     const { error, run, clearError } = useAction();
 
-    const update = (patch: Partial<ProjectorTheme>) => void run(() => updateProjectorTheme(patch));
+    const update = (patch: ProjectorDesign) => void run(() => updateProjectorTheme(patch));
 
-    const pickImage = (file: File, toPatch: (path: string) => Partial<ProjectorTheme>) =>
+    const pickImage = (file: File, toPatch: (path: string) => ProjectorDesign) =>
         void run(async () => {
             const path = await window.api.importProjectorImage(window.api.getPathForFile(file));
             await updateProjectorTheme(toPatch(path));
         });
 
+    // At the right of the title of a card, while anything in it was changed.
+    const resetButton = (title: string, keys: (keyof ProjectorTheme)[]) => (
+        <ResetButton title={title} isNeeded={isChosen(projectorDesign, keys)} onReset={() => update(reset(keys))} />
+    );
+
     return (
-        <Page title={t('projectorDesigner.title')} width="narrow">
+        <Page
+            title={t('projectorDesigner.title')}
+            width="narrow"
+            actions={
+                <Button disabled={!isChosen(projectorDesign, ALL_KEYS)} onClick={() => setIsConfirming(true)}>
+                    {t('projectorDesigner.resetAll')}
+                </Button>
+            }
+        >
             <ErrorBanner message={error} onDismiss={clearError} />
 
-            <Card title={t('projectorDesigner.preview')} description={t('projectorDesigner.previewDesc')}>
-                <Preview theme={projector} />
-            </Card>
+            <div ref={preview} tabIndex={-1} className="[outline-style:none]">
+                <Card title={t('projectorDesigner.preview')} description={t('projectorDesigner.previewDesc')}>
+                    <Preview theme={projector} />
+                </Card>
+            </div>
 
-            <Card title={t('projectorDesigner.background')} description={t('projectorDesigner.backgroundDesc')}>
+            <Card
+                title={t('projectorDesigner.background')}
+                description={t('projectorDesigner.backgroundDesc')}
+                control={resetButton(t('projectorDesigner.background'), [
+                    'backgroundType',
+                    'backgroundColor',
+                    'backgroundImage',
+                ])}
+            >
                 <Choice
                     label={t('projectorDesigner.background')}
                     options={[
@@ -49,6 +79,11 @@ const ProjectorDesigner: React.FC = () => {
                         <ColorInput
                             label={t('projectorDesigner.backgroundColor')}
                             value={projector.backgroundColor}
+                            note={
+                                projectorDesign.backgroundColor === undefined
+                                    ? t('projectorDesigner.followsAccent')
+                                    : undefined
+                            }
                             onChange={(backgroundColor) => update({ backgroundColor })}
                         />
                     ) : (
@@ -72,18 +107,29 @@ const ProjectorDesigner: React.FC = () => {
                 </div>
             </Card>
 
-            <Card title={t('projectorDesigner.textColor')} description={t('projectorDesigner.textColorDesc')}>
+            <Card
+                title={t('projectorDesigner.textColor')}
+                description={t('projectorDesigner.textColorDesc')}
+                control={resetButton(t('projectorDesigner.textColor'), ['textColor'])}
+            >
                 <ColorInput
                     label={t('projectorDesigner.textColor')}
                     value={projector.textColor}
+                    note={
+                        projectorDesign.textColor === undefined ? t('projectorDesigner.followsBackground') : undefined
+                    }
                     onChange={(textColor) => update({ textColor })}
                 />
             </Card>
 
-            <Card title={t('projectorDesigner.logo')} description={t('projectorDesigner.logoDesc')}>
+            <Card
+                title={t('projectorDesigner.logo')}
+                description={t('projectorDesigner.logoDesc')}
+                control={resetButton(t('projectorDesigner.logo'), ['logoPath'])}
+            >
                 <div className="flex items-center gap-4">
                     <img
-                        src={projector.logoPath ? mediaUrl(projector.logoPath) : DEFAULT_LOGO}
+                        src={logoOf(projector)}
                         alt=""
                         className="h-12 w-12 shrink-0 rounded border border-line bg-surface-sunken object-contain"
                     />
@@ -92,11 +138,6 @@ const ProjectorDesigner: React.FC = () => {
                         accept="image/*"
                         onPick={(file) => pickImage(file, (path) => ({ logoPath: path }))}
                     />
-                    {projector.logoPath && (
-                        <Button size="sm" variant="quiet" onClick={() => update({ logoPath: null })}>
-                            {t('projectorDesigner.resetLogo')}
-                        </Button>
-                    )}
                 </div>
             </Card>
 
@@ -104,11 +145,18 @@ const ProjectorDesigner: React.FC = () => {
                 title={t('projectorDesigner.textShadow')}
                 description={t('projectorDesigner.textShadowDesc')}
                 control={
-                    <Toggle
-                        label={t('projectorDesigner.textShadow')}
-                        checked={projector.textShadow}
-                        onChange={(textShadow) => update({ textShadow })}
-                    />
+                    <div className="flex items-center gap-4">
+                        {resetButton(t('projectorDesigner.textShadow'), [
+                            'textShadow',
+                            'textShadowColor',
+                            'textShadowBlur',
+                        ])}
+                        <Toggle
+                            label={t('projectorDesigner.textShadow')}
+                            checked={projector.textShadow}
+                            onChange={(textShadow) => update({ textShadow })}
+                        />
+                    </div>
                 }
             >
                 {projector.textShadow && (
@@ -128,11 +176,18 @@ const ProjectorDesigner: React.FC = () => {
                 title={t('projectorDesigner.textOutline')}
                 description={t('projectorDesigner.textOutlineDesc')}
                 control={
-                    <Toggle
-                        label={t('projectorDesigner.textOutline')}
-                        checked={projector.textOutline}
-                        onChange={(textOutline) => update({ textOutline })}
-                    />
+                    <div className="flex items-center gap-4">
+                        {resetButton(t('projectorDesigner.textOutline'), [
+                            'textOutline',
+                            'textOutlineColor',
+                            'textOutlineWidth',
+                        ])}
+                        <Toggle
+                            label={t('projectorDesigner.textOutline')}
+                            checked={projector.textOutline}
+                            onChange={(textOutline) => update({ textOutline })}
+                        />
+                    </div>
                 }
             >
                 {projector.textOutline && (
@@ -147,17 +202,60 @@ const ProjectorDesigner: React.FC = () => {
                     />
                 )}
             </Card>
+            {isConfirming && (
+                <ConfirmationModal
+                    onClose={() => setIsConfirming(false)}
+                    onConfirm={() => {
+                        setIsConfirming(false);
+                        update(reset(ALL_KEYS));
+                        rescueFocus(); // the button that opened this is disabled now
+                    }}
+                    title={t('projectorDesigner.resetAllTitle')}
+                    message={t('projectorDesigner.resetAllMessage')}
+                    confirmButtonText={t('projectorDesigner.resetAll')}
+                />
+            )}
         </Page>
+    );
+};
+
+interface ResetButtonProps {
+    title: string; // of what it resets
+    isNeeded: boolean;
+    onReset: () => void;
+}
+
+const ResetButton: React.FC<ResetButtonProps> = ({ title, isNeeded, onReset }) => {
+    const { t } = useSettings();
+    const place = useRef<HTMLDivElement>(null);
+    const rescueFocus = useFocusRescue(place);
+    return (
+        <div ref={place} tabIndex={-1} className="-my-1.5 shrink-0 last:-mr-3 [outline-style:none]">
+            {isNeeded && (
+                <Button
+                    size="sm"
+                    variant="quiet"
+                    aria-label={`${t('projectorDesigner.reset')}: ${title}`}
+                    onClick={() => {
+                        onReset();
+                        rescueFocus(); // with nothing to reset, the button goes away
+                    }}
+                >
+                    {t('projectorDesigner.reset')}
+                </Button>
+            )}
+        </div>
     );
 };
 
 interface ColorInputProps {
     label: string;
     value: string;
+    note?: string;
     onChange: (color: string) => void;
 }
 
-const ColorInput: React.FC<ColorInputProps> = ({ label, value, onChange }) => (
+const ColorInput: React.FC<ColorInputProps> = ({ label, value, note, onChange }) => (
     <label className="flex items-center gap-3 text-sm text-ink-muted">
         <input
             type="color"
@@ -167,6 +265,7 @@ const ColorInput: React.FC<ColorInputProps> = ({ label, value, onChange }) => (
             className="h-9 w-14 cursor-pointer rounded border border-line-field bg-surface p-0.5"
         />
         <span className="tabular">{value}</span>
+        {note && <span className="text-xs">{note}</span>}
     </label>
 );
 

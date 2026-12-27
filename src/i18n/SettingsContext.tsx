@@ -6,6 +6,7 @@ import { applyAccent } from './accents';
 import { SettingsContext, SettingsContextValue } from './context';
 import { DEFAULT_SETTINGS } from './defaults';
 import { parseSettings } from './parseSettings';
+import { resolveDesign } from './projectorDesign';
 
 // The settings with several parts, which are stored as JSON.
 const STORED_AS = { projector: 'projectorTheme', sound: 'sound' } as const;
@@ -73,6 +74,8 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     const value = useMemo<SettingsContextValue>(
         () => ({
             ...settings,
+            projector: resolveDesign(settings.projector, settings.accentColor),
+            projectorDesign: settings.projector,
             t: (key, vars) => translate(settings.language, key, vars),
             tn: (n, one, other) => translate(settings.language, isOne(n, settings.language) ? one : other, { n }),
             formatMoney: (amount, currency) => formatMoney(amount, currency ?? settings.currency, settings.language),

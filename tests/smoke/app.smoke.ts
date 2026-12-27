@@ -918,6 +918,67 @@ test('a structure that cannot be read does not block the editor window', async (
     await expect.poll(() => editor.getByPlaceholder('e.g. Weekly Turbo').inputValue()).toBe('Deep Stack');
 });
 
+test('the projector follows the app until it gets a design of its own, which can be reset', async () => {
+    const page = await launch();
+    const [projector] = await Promise.all([
+        app!.waitForEvent('window'),
+        page.evaluate(() => window.api.openProjector()),
+    ]);
+    const expectBackground = (color: string) =>
+        expect
+            .poll(() =>
+                projector.evaluate(() => {
+                    const screen = document.querySelector('#root .font-semibold');
+                    return screen && getComputedStyle(screen).backgroundColor;
+                }),
+            )
+            .toBe(color);
+    const accent = async (name: string) => {
+        await page.getByRole('link', { name: 'Settings' }).click();
+        await button(page, name).click();
+    };
+    await expectBackground('rgb(35, 46, 58)');
+    await accent('Plum');
+    await expectBackground('rgb(53, 39, 56)');
+
+    // Something else is chosen: the colours still follow.
+    await page.getByRole('link', { name: 'Projector' }).click();
+    const resetAll = button(page, 'Reset everything');
+    expect(await resetAll.isDisabled()).toBe(true);
+    await page.getByRole('switch', { name: 'Text shadow' }).click();
+    await accent('Pine');
+    await expectBackground('rgb(29, 49, 44)');
+
+    // The background is chosen, and stays until it is reset. A dark text comes with a light one.
+    await page.getByRole('link', { name: 'Projector' }).click();
+    await page.getByLabel('Background color').fill('#f0f0f0');
+    await expectBackground('rgb(240, 240, 240)');
+    expect(await page.getByLabel('Text color').inputValue()).toBe('#1a1a1a');
+    await accent('Terracotta');
+    await expectBackground('rgb(240, 240, 240)');
+    await page.getByRole('link', { name: 'Projector' }).click();
+    await button(page, 'Reset: Background').click();
+    await expectBackground('rgb(67, 44, 34)');
+    await expectFocusIsKept(page);
+    await button(page, 'Reset: Text shadow').waitFor(); // which is still on
+
+    // Everything at once, with the image that was chosen.
+    await page
+        .locator('input[type=file]')
+        .first()
+        .setInputFiles(path.join(root, 'public', 'default_avatar.jpg'));
+    await button(page, 'Reset: Logo').waitFor();
+    const images = () => fs.readdirSync(path.join(dataDir, 'projector'));
+    expect(images()).toHaveLength(1);
+    await resetAll.click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Reset everything' }).click();
+    await expect.poll(() => resetAll.isDisabled()).toBe(true);
+    expect(await buttonsFor(page, 'Reset').count()).toBe(0);
+    await expect.poll(images).toEqual([]);
+    await expectFocusIsKept(page);
+    expect(problems).toEqual([]);
+});
+
 test('long amounts fit on the projector', async () => {
     const page = await launch();
     const create = async (firstPrize: number) => {

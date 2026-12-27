@@ -102,6 +102,13 @@ setting for it would let people choose something unreadable. So the panel is the
 moved a little towards the text, or away from it where the text would become hard to read. Over an
 image, it is a dark or light layer, as transparent as the text allows.
 
+## Only what the operator chose for the projector is stored
+
+Until 1.3, one change stored all values of the design. The colours then stayed as they were,
+whatever the accent colour, and nobody could go back. Now a missing value means "like the app", so
+resetting is deleting. Those versions left designs behind in which nobody can tell a choice from
+a default. If they have both default colours, they count as not chosen.
+
 ## `moss` is translated when it is read, not in the database
 
 Pine replaced moss in 1.2. A migration would change the database once, but older backups can
