@@ -1,4 +1,5 @@
 import type { Player, StandingRow } from '../../shared/types';
+import { extraPaid } from './money';
 import { survivors, type Tournament } from './state';
 
 // Takes a player out of the tournament as of now. Returns false if they are not playing.
@@ -58,6 +59,7 @@ export function rankPlayers(t: Tournament, survivorIds: number[] = [], eliminate
             name: player.name,
             photoPath: player.photo_path ?? null,
             playtimeSec: Math.max(0, leftAt - (t.enteredAt[player.id] ?? 0)),
+            paid: t.entryFee + extraPaid(t, player.id),
             prize: t.prizes.find((p) => p.place === place)?.amount ?? 0,
             isSurvivor,
         };

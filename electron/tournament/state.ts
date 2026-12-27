@@ -1,8 +1,8 @@
-import type { Level, Player, Prize, Table } from '../../shared/types';
+import type { Level, Offers, Player, Prize, Purchase, Table } from '../../shared/types';
 
 // Everything there is to know about a tournament, as plain data. The modules in this
 // folder contain the rules and change it in place; manager.ts saves and shows it.
-export interface Tournament {
+export interface Tournament extends Offers {
     name: string;
     levels: Level[]; // durations in seconds
     currentLevelIndex: number;
@@ -24,7 +24,7 @@ export interface Tournament {
     bustNumber: Record<number, number>;
 
     totalEntries: number;
-    lastEntryLevel: number | null; // late registration is open until its end; null: always
+    purchases: Purchase[]; // rebuys and add-ons, in the order they were bought
     playersPerTable: number;
     tableCount: number; // tables the operator asked for; only the first seating uses it
     autoBalance: boolean;
@@ -57,6 +57,9 @@ export function emptyTournament(): Tournament {
         bustNumber: {},
         totalEntries: 0,
         lastEntryLevel: null,
+        rebuy: null,
+        addOn: null,
+        purchases: [],
         playersPerTable: DEFAULT_PLAYERS_PER_TABLE,
         tableCount: 0,
         autoBalance: true,
@@ -79,7 +82,7 @@ export type NewTournament = Pick<
     | 'shuffleFinalTable'
     | 'startingChips'
     | 'prizes'
-    | 'lastEntryLevel'
+    | keyof Offers
     | 'entryFee'
     | 'currency'
 > & { players: Player[]; tableCount?: number };
@@ -111,9 +114,6 @@ export function enter(t: Tournament, players: Player[]): Player[] {
 export function changePrizes(t: Tournament, prizes: Prize[]) {
     t.prizes = byPlace(prizes);
 }
-
-// What all players paid.
-export const totalPaid = (t: Tournament): number => t.totalEntries * t.entryFee;
 
 // Whether something that ends with a level is still possible. Players count levels without the
 // breaks, and the break after the last level still belongs to it: people register then.

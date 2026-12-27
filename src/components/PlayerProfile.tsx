@@ -121,7 +121,7 @@ const PlayHistory: React.FC<{ profile: PlayerProfileData }> = ({ profile: { hist
                             {formatDuration(h.playtime_sec)}
                         </td>
                         <td className="text-right">
-                            <Earnings amount={h.prize - h.entry_fee} currency={h.currency} />
+                            <Earnings amount={h.prize - h.entry_fee - h.extra_paid} currency={h.currency} />
                         </td>
                     </tr>
                 ))}

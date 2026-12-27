@@ -83,7 +83,18 @@ function makeRows(root = SRC): DataDumpRows {
             },
         ],
         tournamentResults: [
-            { id: 1, tournament_id: 7, player_id: 3, place: 3, playtime_sec: 3600, prize: 0, entry_fee: 20 },
+            {
+                id: 1,
+                tournament_id: 7,
+                player_id: 3,
+                place: 3,
+                playtime_sec: 3600,
+                prize: 0,
+                entry_fee: 20,
+                rebuys: 1,
+                add_ons: 1,
+                extra_paid: 30,
+            },
         ],
         settings: [
             { key: 'currency', value: 'EUR' },
@@ -252,7 +263,7 @@ describe('validateDump', () => {
         expect(dump.tournaments[0].entry_fee).toBe(0);
         expect(dump.tournaments[0].currency).toBe('EUR');
         expect(dump.tournaments[0].structure_id).toBeNull();
-        expect(dump.tournamentResults[0].playtime_sec).toBe(0);
+        expect(dump.tournamentResults[0]).toMatchObject({ playtime_sec: 0, rebuys: 0, add_ons: 0, extra_paid: 0 });
         expect(dump.settings[0].value).toBe('');
     });
 

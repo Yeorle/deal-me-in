@@ -1,6 +1,17 @@
 import { powerSaveBlocker, type BrowserWindow } from 'electron';
 import type { ApiEvents } from '../../shared/ipc';
-import type { Player, Prize, SeatMove, SoundCue, StandingRow, TournamentState, UndoAction } from '../../shared/types';
+import type {
+    Offer,
+    Offers,
+    Player,
+    Prize,
+    PurchaseKind,
+    SeatMove,
+    SoundCue,
+    StandingRow,
+    TournamentState,
+    UndoAction,
+} from '../../shared/types';
 import {
     archiveTournament,
     createTournament,
@@ -23,6 +34,8 @@ import {
     tidyTables,
 } from './seating';
 import { readSnapshot, toSnapshot } from './snapshot';
+import { extraPaid, purchasesOf, totalChips, totalPaid } from './money';
+import { buy, changeOffers } from './rebuys';
 import { bringBack, eliminate, rankPlayers } from './standings';
 import {
     changePrizes,
@@ -32,7 +45,6 @@ import {
     isOpenUntil,
     newTournament,
     survivors,
-    totalPaid,
     type NewTournament,
     type Tournament,
 } from './state';
@@ -133,6 +145,9 @@ export class TournamentManager {
             playtime_sec: r.playtimeSec,
             prize: r.prize,
             entry_fee: this.t.entryFee,
+            rebuys: purchasesOf(this.t, r.playerId, 'rebuy').length,
+            add_ons: purchasesOf(this.t, r.playerId, 'addOn').length,
+            extra_paid: extraPaid(this.t, r.playerId),
         }));
         finalizeTournament(id, results); // if this fails, the tournament stays open
         this.close();
@@ -341,6 +356,23 @@ export class TournamentManager {
         });
     }
 
+    // The prices and the limits. What was bought before stays as it is.
+    public setOffers(offers: Offers) {
+        this.act('offers', [], () => {
+            changeOffers(this.t, offers);
+            return [];
+        });
+    }
+
+    // Someone who still plays keeps their seat; someone who is out comes back and needs one.
+    public buy(playerId: number, kind: PurchaseKind) {
+        this.act(kind, [playerId], () => {
+            if (!buy(this.t, playerId, kind)) return null;
+            openTablesForWaiting(this.t);
+            return [];
+        });
+    }
+
     // After an edit in the roster. Undefined leaves a value as it is, null removes it.
     public updatePlayerInfo(
         playerId: number,
@@ -396,6 +428,7 @@ export class TournamentManager {
     public getState(): TournamentState {
         const { t } = this;
         const { last } = this.history;
+        const withState = (offer: Offer | null) => offer && { ...offer, isOpen: isOpenUntil(t, offer.lastLevel) };
         return structuredClone({
             id: this.id ?? undefined,
             isActive: this.id !== null,
@@ -431,6 +464,10 @@ export class TournamentManager {
             prizes: t.prizes,
             entryFee: t.entryFee,
             totalPaid: totalPaid(t),
+            totalChips: totalChips(t),
+            rebuy: withState(t.rebuy),
+            addOn: withState(t.addOn),
+            purchases: t.purchases,
             currency: t.currency,
         });
     }

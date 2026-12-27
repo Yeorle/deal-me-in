@@ -29,7 +29,8 @@ import { UserError } from './texts';
 // under vitest with `electron` and `./db` mocked.
 
 export const BACKUP_FORMAT = 'dealmein-backup';
-export const BACKUP_FORMAT_VERSION = 1;
+// 2: results count rebuys and add-ons. Without them, an older app would show wrong earnings.
+export const BACKUP_FORMAT_VERSION = 2;
 
 // Import guards against a zip bomb / pathological archive. Backups hold small
 // JSON plus user photos, so these are far above any legitimate payload while
@@ -322,6 +323,9 @@ export function validateDump(json: unknown): DataDumpRows {
         playtime_sec: numInt(r.playtime_sec, 0),
         prize: num(r.prize, 0),
         entry_fee: num(r.entry_fee, 0),
+        rebuys: numInt(r.rebuys, 0),
+        add_ons: numInt(r.add_ons, 0),
+        extra_paid: num(r.extra_paid, 0),
     }));
     const settings = (d.settings as Raw[]).map((s): SettingExportRow => {
         if (typeof s.key !== 'string' || !s.key) {

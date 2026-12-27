@@ -41,6 +41,9 @@ export interface TournamentResultExportRow {
     playtime_sec: number;
     prize: number;
     entry_fee: number;
+    rebuys: number;
+    add_ons: number;
+    extra_paid: number;
 }
 
 export interface SettingExportRow {
@@ -77,7 +80,7 @@ export function getAllRowsForExport(): DataDumpRows {
             .all(),
         tournamentResults: db
             .prepare<[], TournamentResultExportRow>(
-                `SELECT id, tournament_id, player_id, place, playtime_sec, prize, entry_fee
+                `SELECT id, tournament_id, player_id, place, playtime_sec, prize, entry_fee, rebuys, add_ons, extra_paid
                  FROM TournamentResults ORDER BY id`,
             )
             .all(),
@@ -102,8 +105,8 @@ export function replaceAllData(rows: DataDumpRows, database = getDB()) {
     VALUES (@id, @name, @start_date, @end_date, @status, @state, @entry_fee, @currency, @structure_id, @structure_name)
   `);
     const insertResult = database.prepare(`
-    INSERT INTO TournamentResults (id, tournament_id, player_id, place, playtime_sec, prize, entry_fee)
-    VALUES (@id, @tournament_id, @player_id, @place, @playtime_sec, @prize, @entry_fee)
+    INSERT INTO TournamentResults (id, tournament_id, player_id, place, playtime_sec, prize, entry_fee, rebuys, add_ons, extra_paid)
+    VALUES (@id, @tournament_id, @player_id, @place, @playtime_sec, @prize, @entry_fee, @rebuys, @add_ons, @extra_paid)
   `);
     const insertSetting = database.prepare('INSERT INTO Settings (key, value) VALUES (@key, @value)');
 

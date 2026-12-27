@@ -3,10 +3,12 @@ import type {
     BackupOperationResult,
     CreateTournamentConfig,
     NewStructure,
+    Offers,
     PlayerForm,
     PlayerProfileData,
     PlayerRecord,
     Prize,
+    PurchaseKind,
     RunningTournament,
     SeatMove,
     SettingKey,
@@ -55,6 +57,9 @@ export interface ApiRequests {
     unbustPlayer(playerId: number): void;
     undo(actionId: number): void; // TournamentState.undo.id; does nothing if it is not the last one
     setPrizes(prizes: Prize[]): void;
+    setOffers(offers: Offers): void;
+    // Someone who is out comes back with a rebuy and waits for a seat.
+    buy(playerId: number, kind: PurchaseKind): void;
     getStandings(): StandingRow[];
     // Both lists best place first. Returns the id of the archived tournament.
     finalizeTournament(survivorIds: number[], eliminatedIds: number[]): number | null;
@@ -129,6 +134,8 @@ export const REQUESTS: Record<keyof ApiRequests, true> = {
     unbustPlayer: true,
     undo: true,
     setPrizes: true,
+    setOffers: true,
+    buy: true,
     getStandings: true,
     finalizeTournament: true,
     stopTournament: true,

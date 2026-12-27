@@ -1,7 +1,8 @@
 import type { CreateTournamentConfig, Prize } from '../../../shared/types';
 import type { TranslationKey } from '../../i18n/translations';
+import { findOffersProblem, NO_OFFERS, toOffers, type OffersForm } from './offersForm';
 
-export interface TournamentForm {
+export interface TournamentForm extends OffersForm {
     name: string;
     structureId: number | null;
     playerIds: number[];
@@ -12,8 +13,6 @@ export interface TournamentForm {
     autoMerge: boolean;
     shuffleFinalTable: boolean;
     entryFee: number | null;
-    // Late registration ends with it. Null: no limit.
-    lastEntryLevel: number | null;
     // The first one is for first place. Null for a place that wins nothing.
     prizes: PrizeRow[];
 }
@@ -34,7 +33,7 @@ export const newForm = (structureIds: number[], playerIds: number[]): Tournament
     autoMerge: true,
     shuffleFinalTable: true,
     entryFee: null,
-    lastEntryLevel: null,
+    ...NO_OFFERS,
     prizes: [{ key: 0, amount: null }],
 });
 
@@ -63,8 +62,6 @@ const isWholeBetween = (n: number | null, min: number, max: number): n is number
 export const isTableSizeValid = (form: TournamentForm) => isWholeBetween(form.playersPerTable, 2, 10);
 export const isTableCountValid = (form: TournamentForm) => isWholeBetween(countTables(form), 1, 1000);
 
-export const isLastLevelValid = (level: number | null) => level === null || isWholeBetween(level, 1, 1000);
-
 export function countTables(form: TournamentForm): number {
     if (form.tableCount !== null) return form.tableCount;
     return isTableSizeValid(form) ? Math.max(1, Math.ceil(form.playerIds.length / form.playersPerTable!)) : 1;
@@ -82,13 +79,12 @@ export function findProblem(form: TournamentForm): TranslationKey | null {
     if (form.structureId === null) return 'creator.pleaseSelectStructure';
     if (!isTableSizeValid(form)) return 'creator.invalidTableSize';
     if (!isTableCountValid(form)) return 'creator.invalidTableCount';
-    if (!isLastLevelValid(form.lastEntryLevel)) return 'creator.invalidLevel';
     if (form.playerIds.length === 0) return 'creator.pleaseSelectPlayers';
     if (form.playerIds.length > countSeats(form)) return 'creator.notEnoughSeats';
     if ([form.entryFee, ...form.prizes.map((p) => p.amount)].some((n) => Number.isNaN(n))) {
         return 'creator.invalidAmount';
     }
-    return null;
+    return findOffersProblem(form);
 }
 
 // Only for a form without problems.
@@ -103,7 +99,7 @@ export function toConfig(form: TournamentForm): CreateTournamentConfig {
         autoMerge: form.autoMerge,
         shuffleFinalTable: form.shuffleFinalTable,
         entryFee: amountOf(form.entryFee),
-        lastEntryLevel: form.lastEntryLevel,
+        ...toOffers(form),
         prizes: toPrizes(form.prizes),
     };
 }

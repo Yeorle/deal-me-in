@@ -1,5 +1,14 @@
 import type { Handlers } from '.';
-import type { CreateTournamentConfig, Level, Player, PlayerRecord, Prize, Structure } from '../../shared/types';
+import type {
+    CreateTournamentConfig,
+    Level,
+    Offer,
+    Offers,
+    Player,
+    PlayerRecord,
+    Prize,
+    Structure,
+} from '../../shared/types';
 import {
     deleteTournament,
     getArchivedTournaments,
@@ -21,22 +30,30 @@ export function checkPrizes(prizes: Prize[]) {
     }
 }
 
+const isLastLevel = (n: number | null) => n === null || (Number.isInteger(n) && n > 0);
+
+export function checkOffers({ rebuy, addOn, lastEntryLevel }: Offers) {
+    const isValid = (offer: Offer | null) =>
+        offer === null ||
+        (isAmount(offer.price) && Number.isInteger(offer.chips) && offer.chips > 0 && isLastLevel(offer.lastLevel));
+    if (!isLastLevel(lastEntryLevel)) throw new Error('Invalid level');
+    if (!isValid(rebuy) || !isValid(addOn)) throw new Error('Invalid rebuy or add-on');
+}
+
 // Wrong numbers here would end up in the results or make the seating loop forever, so
 // refuse them whatever the form allowed.
 export function checkConfig(config: CreateTournamentConfig) {
-    const { name, tableCount, maxPlayersPerTable, playerIds, entryFee, prizes, lastEntryLevel } = config;
+    const { name, tableCount, maxPlayersPerTable, playerIds, entryFee, prizes } = config;
     if (typeof name !== 'string' || !name.trim()) throw new Error('The tournament needs a name');
     if (!Number.isInteger(maxPlayersPerTable) || maxPlayersPerTable < 1 || maxPlayersPerTable > MAX_PLAYERS_PER_TABLE) {
         throw new Error('Invalid table size');
     }
     if (!Number.isInteger(tableCount) || tableCount < 1) throw new Error('Invalid number of tables');
     if (!Array.isArray(playerIds) || playerIds.length === 0) throw new Error('Invalid player list');
-    if (!isLastLevel(lastEntryLevel)) throw new Error('Invalid level');
     if (!isAmount(entryFee)) throw new Error('Invalid entry fee');
     checkPrizes(prizes);
+    checkOffers(config);
 }
-
-const isLastLevel = (n: number | null) => n === null || (Number.isInteger(n) && n > 0);
 
 // A structure stores durations in minutes; a tournament counts seconds.
 export function toLevels(structure: Structure): Level[] {
@@ -81,6 +98,8 @@ export const tournamentHandlers = {
                 prizes: config.prizes,
                 entryFee: config.entryFee,
                 lastEntryLevel: config.lastEntryLevel,
+                rebuy: config.rebuy,
+                addOn: config.addOn,
                 currency: getSettings().currency || 'EUR',
             },
             structure,
@@ -103,6 +122,11 @@ export const tournamentHandlers = {
         checkPrizes(prizes);
         tournamentManager.setPrizes(prizes);
     },
+    setOffers(offers) {
+        checkOffers(offers);
+        tournamentManager.setOffers(offers);
+    },
+    buy: (playerId, kind) => tournamentManager.buy(playerId, kind),
     getStandings: () => tournamentManager.getStandings(),
     finalizeTournament: (survivorIds, eliminatedIds) => tournamentManager.finalize(survivorIds, eliminatedIds),
     stopTournament: () => tournamentManager.reset(),

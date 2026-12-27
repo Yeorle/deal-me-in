@@ -70,6 +70,30 @@ export interface Prize {
     amount: number;
 }
 
+// What players can buy during a tournament, besides their entry.
+export interface Offer {
+    price: number;
+    chips: number;
+    lastLevel: number | null; // until its end; null: always
+}
+
+export type PurchaseKind = 'rebuy' | 'addOn';
+
+export interface Purchase {
+    playerId: number;
+    kind: PurchaseKind;
+    // At the time it was bought.
+    price: number;
+    chips: number;
+}
+
+// Until when players can enter, and what they can buy. Null: not offered.
+export interface Offers {
+    rebuy: Offer | null;
+    addOn: Offer | null; // one for each player
+    lastEntryLevel: number | null; // late registration ends with it; null: no limit
+}
+
 export interface StandingRow {
     place: number;
     playerId: number;
@@ -77,6 +101,7 @@ export interface StandingRow {
     photoPath?: string | null;
     playtimeSec: number;
     prize: number;
+    paid: number; // the entry fee, rebuys and add-ons
     isSurvivor: boolean; // still playing when finalized: the operator orders these
 }
 
@@ -99,6 +124,9 @@ export interface TournamentResultRow {
     playtime_sec: number;
     prize: number;
     entry_fee: number;
+    rebuys: number;
+    add_ons: number;
+    extra_paid: number; // for the rebuys and add-ons
     name: string | null;
     nickname: string | null;
     photo_path: string | null;
@@ -126,6 +154,7 @@ export interface PlayerHistoryRow {
     playtime_sec: number;
     prize: number;
     entry_fee: number;
+    extra_paid: number; // for rebuys and add-ons
     // Snapshot taken at tournament creation — never re-label history with the
     // current settings currency.
     currency: string;
@@ -203,7 +232,19 @@ export interface AppSettings {
 
 // What the operator can take back.
 export type UndoAction =
-    'enter' | 'bust' | 'unbust' | 'seat' | 'move' | 'draw' | 'nextLevel' | 'previousLevel' | 'setTime' | 'prizes';
+    | 'enter'
+    | 'bust'
+    | 'unbust'
+    | 'seat'
+    | 'move'
+    | 'draw'
+    | 'nextLevel'
+    | 'previousLevel'
+    | 'setTime'
+    | 'prizes'
+    | 'rebuy'
+    | 'addOn'
+    | 'offers';
 
 export interface TournamentState {
     id?: number;
@@ -231,6 +272,11 @@ export interface TournamentState {
     prizes: Prize[];
     entryFee?: number;
     totalPaid: number; // by all players together
+    totalChips: number; // of everyone still in
+    // What can be bought, and whether it is still time for it. Null: not offered.
+    rebuy: (Offer & { isOpen: boolean }) | null;
+    addOn: (Offer & { isOpen: boolean }) | null;
+    purchases: Purchase[];
     // Currency snapshot taken at tournament creation — format money with it,
     // not the current settings currency.
     currency?: string;
@@ -244,7 +290,7 @@ export interface TournamentState {
 export type SoundCue = 'level-warning' | 'level-start' | 'break-start' | 'eliminate';
 
 // What the operator enters to create a tournament.
-export interface CreateTournamentConfig {
+export interface CreateTournamentConfig extends Offers {
     structureId: number;
     playerIds: number[];
     tableCount: number;
@@ -255,5 +301,4 @@ export interface CreateTournamentConfig {
     shuffleFinalTable: boolean;
     prizes: Prize[];
     entryFee: number;
-    lastEntryLevel: number | null; // late registration ends with it; null: no limit
 }

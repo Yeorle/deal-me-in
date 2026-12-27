@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import type { Player, Seat, TournamentState } from '../../../shared/types';
+import type { Offer, Player, Seat, TournamentState } from '../../../shared/types';
 import { useAction } from '../../hooks/useAction';
 import { useSettings } from '../../i18n/useSettings';
 import Avatar from '../../ui/Avatar';
@@ -18,7 +18,7 @@ const ROW = 'flex min-h-11 items-center gap-2.5 rounded bg-surface py-1 pl-3 pr-
 type Dialog = { kind: 'bust' | 'unbust' | 'seat' | 'more'; player: Player };
 
 const SeatingPanel: React.FC<{ state: TournamentState; search: string }> = ({ state, search }) => {
-    const { t, tn } = useSettings();
+    const { t, tn, formatMoney, formatNumber } = useSettings();
     const { error, run, clearError } = useAction();
     const [dialog, setDialog] = useState<Dialog | null>(null);
     const panel = useRef<HTMLDivElement>(null);
@@ -56,6 +56,10 @@ const SeatingPanel: React.FC<{ state: TournamentState; search: string }> = ({ st
         });
     };
 
+    const describeRebuy = ({ price, chips }: Offer) => ({
+        price: formatMoney(price, state.currency),
+        chips: formatNumber(chips),
+    });
     const open = (kind: Dialog['kind'], player: Player) => {
         clearError();
         setDialog({ kind, player });
@@ -201,7 +205,14 @@ const SeatingPanel: React.FC<{ state: TournamentState; search: string }> = ({ st
                     onConfirm={() => confirm(() => window.api.bustPlayer(dialog.player.id))}
                     error={error}
                     title={t('manage.bustTitle')}
-                    message={t('manage.bustMessage', { name: dialog.player.name })}
+                    // Whoever buys in again right away keeps their seat, and was never out.
+                    message={
+                        state.rebuy?.isOpen
+                            ? t('offers.bustMessage', { name: dialog.player.name, ...describeRebuy(state.rebuy) })
+                            : t('manage.bustMessage', { name: dialog.player.name })
+                    }
+                    alternativeText={state.rebuy?.isOpen ? t('offers.rebuy') : undefined}
+                    onAlternative={() => confirm(() => window.api.buy(dialog.player.id, 'rebuy'))}
                     confirmButtonText={t('manage.bustConfirm')}
                     isDestructive
                 />
@@ -212,7 +223,15 @@ const SeatingPanel: React.FC<{ state: TournamentState; search: string }> = ({ st
                     onConfirm={() => confirm(() => window.api.unbustPlayer(dialog.player.id))}
                     error={error}
                     title={t('manage.unbustTitle')}
-                    message={t('manage.unbustMessage', { name: dialog.player.name })}
+                    message={[
+                        t('manage.unbustMessage', { name: dialog.player.name }),
+                        state.rebuy && t('offers.unbustMessage', describeRebuy(state.rebuy)),
+                        state.rebuy && !state.rebuy.isOpen && t('offers.closed', { n: state.rebuy.lastLevel ?? 0 }),
+                    ]
+                        .filter(Boolean)
+                        .join(' ')}
+                    alternativeText={state.rebuy ? t('offers.rebuy') : undefined}
+                    onAlternative={() => confirm(() => window.api.buy(dialog.player.id, 'rebuy'))}
                     confirmButtonText={t('manage.unbust')}
                 />
             )}
@@ -225,6 +244,7 @@ const SeatingPanel: React.FC<{ state: TournamentState; search: string }> = ({ st
                     onMove={(tableNumber, seatNumber) =>
                         confirm(() => window.api.seatPlayer(dialog.player.id, tableNumber, seatNumber))
                     }
+                    onBuy={(kind) => confirm(() => window.api.buy(dialog.player.id, kind))}
                 />
             )}
             {dialog?.kind === 'seat' && (

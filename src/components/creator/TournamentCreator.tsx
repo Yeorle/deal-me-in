@@ -13,6 +13,7 @@ import MoneyInput from '../../ui/MoneyInput';
 import NumberInput from '../../ui/NumberInput';
 import SectionTitle from '../../ui/SectionTitle';
 import Toggle from '../../ui/Toggle';
+import OffersFields from './OffersFields';
 import PlayerPicker from './PlayerPicker';
 import PrizeFields from './PrizeFields';
 import Totals from './Totals';
@@ -21,7 +22,6 @@ import {
     countSeats,
     countTables,
     findProblem,
-    isLastLevelValid,
     isTableCountValid,
     isTableSizeValid,
     newForm,
@@ -258,22 +258,16 @@ const CreatorForm: React.FC<CreatorFormProps> = ({ structures, players, currentN
                 </section>
 
                 <section>
-                    <SectionTitle>{t('lateEntry.name')}</SectionTitle>
-                    <div className="grid grid-cols-2 items-end gap-6">
-                        <Field label={t('lateEntry.untilLevel')}>
-                            {(id) => (
-                                <NumberInput
-                                    id={id}
-                                    min={1}
-                                    placeholder={t('lateEntry.noLimit')}
-                                    aria-invalid={!isLastLevelValid(form.lastEntryLevel)}
-                                    value={form.lastEntryLevel}
-                                    onChange={(lastEntryLevel) => change({ lastEntryLevel })}
-                                />
-                            )}
-                        </Field>
-                        <p className="pb-2 text-xs text-ink-muted">{t('lateEntry.untilLevelHint')}</p>
-                    </div>
+                    <SectionTitle>{t('offers.title')}</SectionTitle>
+                    <OffersFields
+                        form={form}
+                        onChange={change}
+                        suggestion={{
+                            price: form.entryFee,
+                            chips: structures.find((s) => s.id === form.structureId)?.starting_chips || null,
+                            lastLevel: form.lastEntryLevel,
+                        }}
+                    />
                 </section>
             </div>
         </Modal>
