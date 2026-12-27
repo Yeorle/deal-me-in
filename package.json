@@ -1,7 +1,7 @@
 {
   "name": "deal-me-in",
   "private": true,
-  "version": "1.3.1",
+  "version": "1.3.2",
   "description": "Run live poker tournaments: blind timer, seating, prizes, and a projector display.",
   "homepage": "https://github.com/Yeorle/deal-me-in",
   "repository": {
@@ -10,7 +10,7 @@
   },
   "bugs": "https://github.com/Yeorle/deal-me-in/issues",
   "author": "Eloi Eynard",
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "desktopName": "deal-me-in",
   "type": "module",
   "engines": {

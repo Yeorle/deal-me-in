@@ -52,5 +52,11 @@ it works.
 
 ## License
 
-The code is under the [MIT License](./LICENSE). The sounds, the font and the libraries in the
-app have their own terms: see [THIRD-PARTY-NOTICES.md](./THIRD-PARTY-NOTICES.md).
+Deal me in is free for everything that is not commercial: use it, change it and share it. You may
+also run your poker nights with it in a club or a bar, even if you earn money with the event. Any
+other commercial use is not allowed, above all selling the app, a changed version of it, or access
+to it.
+
+The exact terms are the [PolyForm Noncommercial License with an additional permission](./LICENSE).
+Everything before version 1.3.2 was published under the MIT License. The sounds, the font and the libraries
+in the app have their own terms: see [THIRD-PARTY-NOTICES.md](./THIRD-PARTY-NOTICES.md).
