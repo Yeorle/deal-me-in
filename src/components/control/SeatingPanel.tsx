@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react';
 import type { Offer, Player, PurchaseKind, Seat, TournamentState } from '../../../shared/types';
 import { useAction } from '../../hooks/useAction';
 import { useFocusRescue } from '../../hooks/useFocusRescue';
+import { usePurchases } from '../../hooks/usePurchases';
 import { useSettings } from '../../i18n/useSettings';
 import Avatar from '../../ui/Avatar';
 import Button from '../../ui/Button';
@@ -23,6 +24,7 @@ type Dialog = { kind: 'bust' | 'unbust' | 'seat' | 'more'; player: Player; bough
 const SeatingPanel: React.FC<{ state: TournamentState; search: string }> = ({ state, search }) => {
     const { t, tn, formatMoney, formatNumber } = useSettings();
     const { error, run, clearError } = useAction();
+    const describePurchases = usePurchases(state);
     const [dialog, setDialog] = useState<Dialog | null>(null);
     const panel = useRef<HTMLDivElement>(null);
     const rescueFocus = useFocusRescue(panel);
@@ -75,17 +77,6 @@ const SeatingPanel: React.FC<{ state: TournamentState; search: string }> = ({ st
             );
         });
     };
-    // What a player bought, below their name.
-    const purchasesOf = ({ id }: Player) => {
-        const { rebuy: rebuys, addOn: addOns } = countPurchases(state, id);
-        return [
-            rebuys > 0 && tn(rebuys, 'offers.rebuyCount', 'offers.rebuysCount'),
-            addOns > 0 && tn(addOns, 'offers.addOnCount', 'offers.addOnsCount'),
-        ]
-            .filter(Boolean)
-            .join(', ');
-    };
-
     const describeRebuy = ({ price, chips }: Offer) => ({
         price: formatMoney(price, state.currency),
         chips: formatNumber(chips),
@@ -155,7 +146,7 @@ const SeatingPanel: React.FC<{ state: TournamentState; search: string }> = ({ st
                         <ul className="mt-4 grid grid-cols-[repeat(auto-fill,minmax(17rem,1fr))] gap-x-4 gap-y-1.5">
                             {waiting.map((player) => (
                                 <li key={player.id} {...draggable(player)}>
-                                    <PlayerName player={player} note={purchasesOf(player)} />
+                                    <PlayerName player={player} note={describePurchases(player.id)} />
                                     <span className="flex shrink-0">
                                         {state.tables.length > 0 && actionButton('seat', player)}
                                         {actionButton('bust', player)}
@@ -189,7 +180,7 @@ const SeatingPanel: React.FC<{ state: TournamentState; search: string }> = ({ st
                                     void run(() => window.api.seatPlayer(draggedId, table.tableNumber, seatNumber));
                                 }}
                                 draggable={draggable}
-                                purchasesOf={purchasesOf}
+                                describePurchases={describePurchases}
                                 renderActions={(player) => (
                                     <span className="flex shrink-0">
                                         <MoreButton player={player} onClick={() => open('more', player)} />
@@ -222,14 +213,14 @@ const SeatingPanel: React.FC<{ state: TournamentState; search: string }> = ({ st
                                             {player.name}
                                         </span>
                                         {/* A button of its own would take the room of the name. */}
-                                        {purchasesOf(player) && (
+                                        {describePurchases(player.id) && (
                                             <button
                                                 type="button"
                                                 className="-my-1 block max-w-full truncate py-1 text-xs text-ink-muted underline underline-offset-2 hover:text-ink"
-                                                aria-label={`${purchasesOf(player)}: ${player.name}`}
+                                                aria-label={`${describePurchases(player.id)}: ${player.name}`}
                                                 onClick={() => open('more', player)}
                                             >
-                                                {purchasesOf(player)}
+                                                {describePurchases(player.id)}
                                             </button>
                                         )}
                                     </span>
@@ -322,7 +313,7 @@ interface TableSeatsProps {
     isDragging: boolean; // someone is being dragged: show where they can be dropped
     onDrop: (seatNumber: number) => void;
     draggable: (player: Player) => React.HTMLAttributes<HTMLLIElement>;
-    purchasesOf: (player: Player) => string;
+    describePurchases: (playerId: number) => string; // below the name
     renderActions: (player: Player) => React.ReactNode;
 }
 
@@ -334,7 +325,7 @@ const TableSeats: React.FC<TableSeatsProps> = ({
     isDragging,
     onDrop,
     draggable,
-    purchasesOf,
+    describePurchases,
     renderActions,
 }) => {
     const { t } = useSettings();
@@ -356,7 +347,7 @@ const TableSeats: React.FC<TableSeatsProps> = ({
                     player ? (
                         <li key={seatNumber} {...draggable(player)}>
                             <SeatNumber n={seatNumber} />
-                            <PlayerName player={player} note={purchasesOf(player)} />
+                            <PlayerName player={player} note={describePurchases(player.id)} />
                             {renderActions(player)}
                         </li>
                     ) : (

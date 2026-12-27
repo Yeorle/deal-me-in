@@ -11,6 +11,26 @@ import { initials } from '../src/utils/initials';
 import { blindsToShow, levelNumber, nextBlinds } from '../src/utils/levels';
 import { fitPhoto } from '../src/utils/photo';
 
+import type { SeatMove } from '../shared/types';
+import { withoutMoves } from '../src/utils/moves';
+
+describe('seat changes that were announced', () => {
+    const move = (playerName: string, seatNumber = 1): SeatMove => ({
+        playerName,
+        from: { kind: 'unassigned' },
+        to: { kind: 'seat', tableNumber: 1, seatNumber },
+        reason: 'random',
+    });
+
+    it('go away, and newer ones stay', () => {
+        expect(withoutMoves([move('A'), move('B'), move('C')], [move('B'), move('A')])).toEqual([move('C')]);
+        // The same person, sent back to the same seat later.
+        expect(withoutMoves([move('A'), move('A')], [move('A')])).toEqual([move('A')]);
+        expect(withoutMoves([move('A', 2)], [move('A', 3)])).toEqual([move('A', 2)]);
+        expect(withoutMoves([], [move('A')])).toEqual([]);
+    });
+});
+
 describe('levels', () => {
     const level = (smallBlind: number) => ({ smallBlind, bigBlind: smallBlind * 2, duration: 600 });
     const pause = { smallBlind: 0, bigBlind: 0, duration: 300, isBreak: true };

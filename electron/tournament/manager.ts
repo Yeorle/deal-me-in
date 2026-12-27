@@ -419,6 +419,11 @@ export class TournamentManager {
         if (moves.length > 0) this.send('onSeatMoves', moves);
     }
 
+    // Someone has announced them, so the others do not have to.
+    public markSeatMovesRead(moves: SeatMove[]) {
+        this.send('onSeatMovesRead', moves);
+    }
+
     // ----- Saving and showing
 
     // A failure must not stop the evening: the state says so, and every later save tries

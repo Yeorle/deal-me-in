@@ -22,7 +22,7 @@ export const PORT = 4717;
 const PORTS_TO_TRY = 10;
 
 const MAX_CONNECTIONS = 100;
-const MAX_MESSAGE_BYTES = 4096; // from a phone
+const MAX_MESSAGE_BYTES = 256 * 1024; // from a phone: the seats of everyone, after a draw
 const MAX_WAITING_BYTES = 4 * 1024 * 1024; // for a phone that does not take them
 const GREETING_TIMEOUT_MS = 10_000;
 const MAX_SILENCES = 5; // times ALIVE_EVERY_MS

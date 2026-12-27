@@ -66,6 +66,8 @@ export interface ApiRequests {
     // recording the same rebuy must not make two.
     buy(playerId: number, kind: PurchaseKind, bought: number): void;
     removePurchase(playerId: number, kind: PurchaseKind): void; // the last one, recorded by mistake
+    // The operator has read them and told the players: closes the list everywhere.
+    markSeatMovesRead(moves: SeatMove[]): void;
     getStandings(): StandingRow[];
     // Both lists best place first. Returns the id of the archived tournament.
     finalizeTournament(survivorIds: number[], eliminatedIds: number[]): number | null;
@@ -107,6 +109,7 @@ export interface ApiEvents {
     // After every change to the tournament, and every second while the clock runs.
     onTournamentState: TournamentState;
     onSeatMoves: SeatMove[];
+    onSeatMovesRead: SeatMove[];
     onSoundCue: SoundCue; // control panel only, or every window would play it
     onSettingsUpdate: Record<string, string>;
     onStructuresUpdate: void;
@@ -152,6 +155,7 @@ export const REQUESTS: Record<keyof ApiRequests, true> = {
     setOffers: true,
     buy: true,
     removePurchase: true,
+    markSeatMovesRead: true,
     getStandings: true,
     finalizeTournament: true,
     stopTournament: true,
@@ -180,6 +184,7 @@ export const REQUESTS: Record<keyof ApiRequests, true> = {
 export const EVENTS: Record<keyof ApiEvents, true> = {
     onTournamentState: true,
     onSeatMoves: true,
+    onSeatMovesRead: true,
     onSoundCue: true,
     onSettingsUpdate: true,
     onStructuresUpdate: true,

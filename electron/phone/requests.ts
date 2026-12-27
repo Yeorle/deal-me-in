@@ -5,6 +5,8 @@ import { UserError } from '../texts';
 import { tournamentManager } from '../tournament';
 
 const isId = (value: unknown) => Number.isSafeInteger(value) && (value as number) >= 0;
+// Only passed on to the other screens, which compare them with what they show.
+const isList = (value: unknown) => Array.isArray(value);
 const isKind = (value: unknown) => value === 'rebuy' || value === 'addOn';
 
 // What each argument has to be. Unlike the app's own pages, what a phone sends came over a
@@ -21,6 +23,7 @@ const ARGUMENTS: Record<PhoneRequest, ((value: unknown) => boolean)[]> = {
     unbustPlayer: [isId],
     undo: [isId],
     buy: [isId, isKind, isId],
+    markSeatMovesRead: [isList],
 };
 
 const isPhoneRequest = (name: unknown): name is PhoneRequest =>

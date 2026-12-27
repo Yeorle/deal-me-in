@@ -17,6 +17,7 @@ export const PHONE_REQUESTS = {
     unbustPlayer: true,
     undo: true,
     buy: true,
+    markSeatMovesRead: true,
 } satisfies Partial<Record<keyof ApiRequests, true>>;
 export type PhoneRequest = keyof typeof PHONE_REQUESTS;
 
@@ -24,6 +25,7 @@ export type PhoneRequest = keyof typeof PHONE_REQUESTS;
 export const PHONE_EVENTS = {
     onTournamentState: true,
     onSeatMoves: true,
+    onSeatMovesRead: true,
     onSettingsUpdate: true,
 } satisfies Partial<Record<keyof ApiEvents, true>>;
 export type PhoneEvent = keyof typeof PHONE_EVENTS;

@@ -48,6 +48,7 @@ export class Connection {
     private readonly subscribers: { [K in PhoneEvent]: Set<(payload: ApiEvents[K]) => void> } = {
         onTournamentState: new Set(),
         onSeatMoves: new Set(),
+        onSeatMovesRead: new Set(),
         onSettingsUpdate: new Set(),
     };
 
@@ -243,6 +244,7 @@ export class Connection {
             getSettings: () => Promise.resolve(this.settings),
             onTournamentState: subscribeTo('onTournamentState'),
             onSeatMoves: subscribeTo('onSeatMoves'),
+            onSeatMovesRead: subscribeTo('onSeatMovesRead'),
             onSettingsUpdate: subscribeTo('onSettingsUpdate'),
         };
     }
