@@ -1,5 +1,5 @@
-import { AccentName, AppSettings, CurrencyCode, Language, ProjectorTheme } from '../../shared/types';
-import { DEFAULT_PROJECTOR_THEME, DEFAULT_SETTINGS } from './defaults';
+import { AccentName, AppSettings, CurrencyCode, Language, ProjectorTheme, SoundSettings } from '../../shared/types';
+import { DEFAULT_PROJECTOR_THEME, DEFAULT_SETTINGS, MIN_VOLUME } from './defaults';
 
 const ALLOWED_LANGUAGES: Language[] = ['en', 'fr'];
 const ALLOWED_ACCENTS: AccentName[] = ['slate', 'pine', 'terracotta', 'plum', 'charcoal'];
@@ -55,6 +55,17 @@ function parseProjectorTheme(raw: string | undefined): ProjectorTheme {
     }
 }
 
+// Anything unclear is loud: a missed sound is worse than one too many.
+function parseSound(raw: string | undefined): SoundSettings {
+    try {
+        const { volume, isMuted } = JSON.parse(raw ?? '{}') as Partial<SoundSettings>;
+        const isValid = typeof volume === 'number' && volume >= MIN_VOLUME && volume <= 100;
+        return { volume: isValid ? volume : DEFAULT_SETTINGS.sound.volume, isMuted: isMuted === true };
+    } catch {
+        return DEFAULT_SETTINGS.sound;
+    }
+}
+
 // The settings as stored, which can also come from an old version or an imported backup.
 export function parseSettings(raw: Record<string, string>): AppSettings {
     const language = ALLOWED_LANGUAGES.includes(raw.language as Language)
@@ -67,5 +78,5 @@ export function parseSettings(raw: Record<string, string>): AppSettings {
         ? (raw.currency as CurrencyCode)
         : DEFAULT_SETTINGS.currency;
     const projector = parseProjectorTheme(raw.projectorTheme);
-    return { language, accentColor, currency, projector };
+    return { language, accentColor, currency, projector, sound: parseSound(raw.sound) };
 }

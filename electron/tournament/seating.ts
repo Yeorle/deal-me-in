@@ -73,14 +73,51 @@ export function seatEveryone(t: Tournament): SeatMove[] {
 
 const orderOf = (l: SeatLocation) => (l.kind === 'seat' ? l.tableNumber * 1000 + l.seatNumber : 0);
 
-// Seats a waiting player on a chosen free seat. Does nothing if that is not possible.
+// Who sits somewhere else after an undo. Someone who is back in their seat only counts when
+// others have to move as well.
+export function movesBetween(before: Tournament, after: Tournament): SeatMove[] {
+    const from = locations(before);
+    const moves: SeatMove[] = [...locations(after)].map(([id, { name, location }]) => ({
+        playerName: name,
+        from: from.get(id)?.location ?? WAITING,
+        to: location,
+        reason: 'undo',
+    }));
+    const changed = moves.filter((m) => orderOf(m.from) !== orderOf(m.to));
+    return changed.some((m) => m.from.kind === 'seat') ? changed.sort((a, b) => orderOf(a.to) - orderOf(b.to)) : [];
+}
+
+// Where everyone still in is, by player id.
+function locations(t: Tournament): Map<number, { name: string; location: SeatLocation }> {
+    const seated = t.tables.flatMap((table) =>
+        table.seats.flatMap((seat) =>
+            seat.player ? [{ player: seat.player, location: locationOf(table, seat) }] : [],
+        ),
+    );
+    const waiting = t.unassignedPlayers.map((player) => ({ player, location: WAITING }));
+    return new Map([...seated, ...waiting].map(({ player, location }) => [player.id, { name: player.name, location }]));
+}
+
+// Puts a player on a chosen free seat, from another one or from waiting. Does nothing if that
+// is not possible.
 export function seatAt(t: Tournament, playerId: number, tableNumber: number, seatNumber: number): SeatMove[] {
-    const player = t.unassignedPlayers.find((p) => p.id === playerId);
     const table = t.tables.find((x) => x.tableNumber === tableNumber);
     const seat = table?.seats.find((s) => s.seatNumber === seatNumber);
-    if (!player || !table || !seat || seat.player) return [];
-    t.unassignedPlayers = t.unassignedPlayers.filter((p) => p !== player);
-    return [sitDown(t, player, table, seat, WAITING, 'manual')];
+    if (!table || !seat || seat.player) return [];
+
+    const player = t.unassignedPlayers.find((p) => p.id === playerId);
+    if (player) {
+        t.unassignedPlayers = t.unassignedPlayers.filter((p) => p !== player);
+        return [sitDown(t, player, table, seat, WAITING, 'manual')];
+    }
+    for (const fromTable of t.tables) {
+        const from = fromTable.seats.find((s) => s.player?.id === playerId);
+        if (!from?.player) continue;
+        const move = sitDown(t, from.player, table, seat, locationOf(fromTable, from), 'manual');
+        from.player = null;
+        return [move];
+    }
+    return [];
 }
 
 // Makes sure that everyone who is waiting could sit down. Otherwise bringing a player

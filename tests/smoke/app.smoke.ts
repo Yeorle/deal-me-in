@@ -1,11 +1,13 @@
 import { test, expect, beforeEach, afterEach } from 'vitest';
 import type { ElectronApplication, Locator, Page } from 'playwright-core';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import Database from 'better-sqlite3';
-import type { TournamentState } from '../../shared/types';
-import { launchApp, quitApp, root } from '../launch';
+import type { Language, TournamentState } from '../../shared/types';
+import { translate } from '../../src/i18n/translations';
+import { launchApp, quitApp, root, systemArgs } from '../launch';
 
 // Plays a short tournament in the real app, through the real interface. It covers
 // what the unit tests cannot see: startup, the preload bridge, IPC, SQLite and the
@@ -34,16 +36,18 @@ const resize = (urlPart: string) =>
         )
         .toBe(true);
 
-async function launch(appFolder = root): Promise<Page> {
-    app = await launchApp(dataDir, appFolder);
+async function launch(appFolder = root, systemLanguage: Language = 'en'): Promise<Page> {
+    app = await launchApp(dataDir, { appFolder, systemLocale: systemLanguage });
     const page = await app.firstWindow();
     page.setDefaultTimeout(10_000);
-    page.on('pageerror', (e) => problems.push(`page error: ${e.message}`));
-    page.on('console', (m) => {
+    // In every window. What the content security policy blocks is an error in the console.
+    app.context().on('weberror', (e) => problems.push(`page error: ${e.error().message}`));
+    app.context().on('console', (m) => {
         if (m.type() === 'error') problems.push(`console error: ${m.text()}`);
     });
     await resize('index.html');
-    await button(page, 'New tournament').waitFor(); // with and without a tournament
+    // With and without a tournament.
+    await button(page, translate(systemLanguage, 'controlPanel.newTournament')).waitFor();
     return page;
 }
 
@@ -53,7 +57,22 @@ const buttonsFor = (page: Page | Locator, action: string) =>
     page.getByRole('button', { name: new RegExp(`^${action}: `) });
 const state = (page: Page) => page.evaluate(() => window.api.getTournamentState());
 
+// The keyboard must not start at the top of the window again after an action.
+const expectFocusIsKept = (page: Page) =>
+    expect.poll(() => page.evaluate(() => document.activeElement !== document.body)).toBe(true);
+
 const seating = (s: TournamentState) => s.tables.map((t) => t.seats.map((seat) => seat.player?.id ?? null));
+
+// Answers the system's dialogs, which a test cannot click.
+const chooseFile = (file: string) =>
+    app!.evaluate(({ dialog }, filePath) => {
+        dialog.showSaveDialog = () => Promise.resolve({ canceled: false, filePath });
+        dialog.showOpenDialog = () => Promise.resolve({ canceled: false, filePaths: [filePath] });
+        dialog.showMessageBox = (...args: unknown[]) => {
+            Object.assign(globalThis, { shownMessage: args.at(-1) });
+            return Promise.resolve({ response: 0, checkboxChecked: false });
+        };
+    }, file);
 
 async function bustFirstSeatedPlayer(page: Page) {
     await buttonsFor(page, 'Bust').first().click();
@@ -79,12 +98,19 @@ test('a tournament can be created, played, resumed after a crash and saved', asy
     await page.getByLabel('Number of tables').fill('2');
     await page.getByLabel('Max players / table').fill('5'); // full tables, so one bust moves nobody
     // Typed, not filled in: a comma used to get lost on an English system.
+    await page.getByRole('switch', { name: 'Rebuys' }).click();
+    await page.getByText('Enter what a rebuy or an add-on costs').waitFor();
     await page.getByLabel('Entry fee').click();
     await page.keyboard.type('7,50');
     await page.getByLabel('Prize: 1st').fill('1,000'); // one, or a thousand?
     await page.getByText('Enter amounts like 20 or 7.50.').waitFor();
     expect(await button(page, 'Create tournament').isDisabled()).toBe(true);
     await page.getByLabel('Prize: 1st').fill('75');
+    // It suggested the starting chips, and the entry fee as soon as that was there.
+    const rebuys = page.getByRole('group', { name: 'Rebuys' });
+    expect(await rebuys.getByLabel('Price').inputValue()).toBe('7.5');
+    expect(await rebuys.getByLabel('Chips').inputValue()).toBe('10000');
+    await rebuys.getByLabel('Until the end of level').fill('1');
     await button(page, 'Create tournament').click();
 
     // The clock cannot start while anyone needs a seat, and the button says so.
@@ -108,6 +134,32 @@ test('a tournament can be created, played, resumed after a crash and saved', asy
     await bustFirstSeatedPlayer(page);
     await expect.poll(async () => (await state(page)).playersRemaining).toBe(9);
 
+    // It was a mistake. One click takes it back, seat included, and the clock runs on.
+    const beforeUndo = await state(page);
+    await button(page, 'Undo: Bust ' + beforeUndo.bustedPlayers[0].name).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Undo' }).click();
+    await expect.poll(async () => (await state(page)).playersRemaining).toBe(10);
+    const afterUndo = await state(page);
+    expect(afterUndo.isPaused).toBe(false);
+    expect(afterUndo.elapsedTime).toBeGreaterThanOrEqual(beforeUndo.elapsedTime);
+    expect(afterUndo.unassignedPlayers).toEqual([]);
+    await page.getByRole('dialog').waitFor({ state: 'detached' });
+    await bustFirstSeatedPlayer(page);
+    await expect.poll(async () => (await state(page)).playersRemaining).toBe(9);
+
+    // Someone sits in the wrong place: move them to the free seat, by dragging and by choosing.
+    const freeSeat = page.getByRole('listitem').filter({ hasText: 'Empty' });
+    const [dragged] = (await state(page)).tables[1].seats;
+    const seatOf = async (id: number) =>
+        seating(await state(page)).flatMap((seats, t) => (seats.includes(id) ? [[t + 1, seats.indexOf(id) + 1]] : []));
+    await page.getByRole('listitem').filter({ hasText: dragged.player!.name }).dragTo(freeSeat);
+    await expect.poll(() => seatOf(dragged.player!.id)).toEqual([[1, 1]]);
+    await button(page, `More: ${dragged.player!.name}`).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Table 2, seat 1' }).click();
+    await expect.poll(() => seatOf(dragged.player!.id)).toEqual([[2, 1]]);
+    await page.getByRole('dialog').waitFor({ state: 'detached' });
+    expect((await state(page)).isPaused).toBe(false);
+
     // They come back and get a seat without dragging. The operator chose that seat, so no
     // message about it covers the screen.
     await buttonsFor(page, 'Unbust').click();
@@ -124,10 +176,10 @@ test('a tournament can be created, played, resumed after a crash and saved', asy
     await buttonsFor(page, 'Unbust').click();
     await page.getByRole('dialog').getByRole('button', { name: 'Unbust' }).click();
     await expect.poll(async () => (await state(page)).unassignedPlayers.length).toBe(1);
-    await buttonsFor(page.locator('[draggable=true]'), 'Bust').click();
+    await expectFocusIsKept(page);
+    await buttonsFor(page.getByRole('listitem').filter({ hasText: 'Seat…' }), 'Bust').click();
     await page.getByRole('dialog').getByRole('button', { name: 'Bust' }).click();
     await expect.poll(async () => (await state(page)).playersRemaining).toBe(9);
-    const beforeCrash = await state(page);
 
     // Someone who is playing cannot be deleted from the roster.
     await page.getByRole('link', { name: 'Players' }).click();
@@ -135,6 +187,60 @@ test('a tournament can be created, played, resumed after a crash and saved', asy
     await page.getByRole('dialog').getByRole('checkbox').check();
     await page.getByRole('dialog').getByRole('button', { name: 'Confirm delete' }).click();
     await page.getByText('This player is in a running tournament (Smoke Night).', { exact: false }).waitFor();
+
+    // Someone arrives late who has never been here before. They get a seat, and the clock runs on.
+    await page.keyboard.press('Escape');
+    await page.getByRole('link', { name: 'Control panel' }).click();
+    await button(page, 'Add players').click();
+    await page.getByRole('dialog').getByText('Everyone on your roster is in this tournament.').waitFor();
+    await page.getByLabel('Someone new').fill('Late Lena');
+    await button(page, 'Add 1 player').click();
+    await expect.poll(async () => (await state(page)).totalEntries).toBe(11);
+    await page.getByRole('dialog').waitFor({ state: 'detached' });
+    // They lose everything and buy in again right away: they keep their place.
+    await buttonsFor(page, 'Bust').last().click();
+    // A worn mouse clicks twice within milliseconds. That is one rebuy.
+    await page
+        .getByRole('dialog')
+        .getByRole('button', { name: 'Rebuy' })
+        .evaluate((rebuy: HTMLElement) => {
+            rebuy.click();
+            rebuy.click();
+        });
+    await expect.poll(async () => (await state(page)).purchases.length).toBe(1);
+    expect(await state(page)).toMatchObject({ playersRemaining: 10, totalChips: 120000 });
+    await page.getByRole('dialog').waitFor({ state: 'detached' });
+    await page.getByRole('listitem').getByText('1 rebuy', { exact: true }).waitFor();
+    await page.getByRole('status').getByText('Rebuy recorded', { exact: false }).waitFor({ state: 'attached' });
+    expect((await state(page)).purchases).toHaveLength(1);
+    // One that was recorded by mistake can be removed later, and that can be undone.
+    await buttonsFor(page, 'More').last().click();
+    await button(page, 'Remove: Rebuy').click();
+    await expect.poll(async () => (await state(page)).purchases).toEqual([]);
+    await page.getByRole('dialog').waitFor({ state: 'detached' });
+    await page.getByRole('button', { name: /^Undo: Remove what / }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Undo' }).click();
+    await expect.poll(async () => (await state(page)).purchases.length).toBe(1);
+    await page.getByRole('dialog').waitFor({ state: 'detached' });
+    // More is paid, and the prizes change with it.
+    await button(page, 'Prizes').click();
+    await page.getByText('€90', { exact: true }).waitFor();
+    await button(page, 'Change prizes').click();
+    await page.getByLabel('Prize: 1st').fill('82.50');
+    await button(page, 'Save').click();
+    await expect.poll(async () => (await state(page)).prizes).toEqual([{ place: 1, amount: 82.5 }]);
+    await button(page, 'Undo: Change prizes').click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Undo' }).click();
+    await expect.poll(async () => (await state(page)).prizes).toEqual([{ place: 1, amount: 75 }]);
+    await page.getByRole('dialog').waitFor({ state: 'detached' });
+    await button(page, 'Players').click();
+    await button(page, 'Seat…: Late Lena').click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Table 1, seat 1' }).click();
+    await expect.poll(async () => (await state(page)).unassignedPlayers).toEqual([]);
+    expect((await state(page)).playersRemaining).toBe(10);
+    await bustFirstSeatedPlayer(page);
+    await expect.poll(async () => (await state(page)).playersRemaining).toBe(9);
+    const beforeCrash = await state(page);
 
     // The app dies without warning. Nothing already done may be lost. Ask the app for
     // its process id: on Windows, app.process() is the shell Playwright starts it from.
@@ -166,11 +272,13 @@ test('a tournament can be created, played, resumed after a crash and saved', asy
     await page.getByRole('cell', { name: '€75', exact: true }).waitFor();
 
     const [saved] = await page.evaluate(() => window.api.getArchivedTournaments());
-    expect(saved).toMatchObject({ name: 'Smoke Night', player_count: 10, prize_pool: 75, entry_fee: 7.5 });
+    expect(saved).toMatchObject({ name: 'Smoke Night', player_count: 11, prize_pool: 75, entry_fee: 7.5 });
     const results = await page.evaluate((id) => window.api.getTournamentResults(id), saved.id);
-    expect(results!.results.map((r) => r.place)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    expect(results!.results.map((r) => r.place)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
     expect(results!.results[0].prize).toBe(75);
-    expect(results!.results[9].player_id).toBe(beforeCrash.bustedPlayers[0].id);
+    expect(results!.results.reduce((sum, r) => sum + r.extra_paid, 0)).toBe(7.5);
+    await page.getByRole('row').getByText('1 rebuy', { exact: true }).waitFor();
+    expect(results!.results[10].player_id).toBe(beforeCrash.bustedPlayers[0].id);
 
     expect(problems).toEqual([]);
 });
@@ -257,10 +365,23 @@ test('failures are shown, and a broken window recovers', async () => {
     await button(page, 'Save results & archive').click();
     await page.getByText('The tournament could not be archived.', { exact: false }).waitFor();
     expect((await state(page)).isActive).toBe(true);
+    await button(page, 'Cancel').click();
 
+    // Someone comes late. The database does not know yet, but they cannot be deleted.
+    const lateId = await page.evaluate(async () => {
+        const id = await window.api.addPlayer({ name: 'Late Lena', nickname: '', email: '' });
+        await window.api.enterPlayers([id]);
+        return id;
+    });
+    const tryToDelete = () => page.evaluate((id) => window.api.deletePlayer(id), lateId);
+    expect(await tryToDelete()).toEqual({ deleted: false, runningTournaments: ['Bad Luck'] });
     db.exec('DROP TRIGGER broken');
     db.close();
-    await button(page, 'Cancel').click();
+    expect(await tryToDelete()).toEqual({ deleted: false, runningTournaments: ['Bad Luck'] });
+    await button(page, 'Undo: Add Late Lena').click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Undo' }).click();
+    await page.getByRole('dialog').waitFor({ state: 'detached' });
+    expect(await tryToDelete()).toMatchObject({ deleted: true });
     await button(page, 'Play').click();
     await warning.waitFor({ state: 'detached' });
 
@@ -348,6 +469,195 @@ test('the roster works with the keyboard alone, and says when it cannot be loade
     await page.getByRole('link', { name: 'New Face' }).waitFor();
 });
 
+test('the app speaks the language of the system until another one is chosen', async () => {
+    let page = await launch(root, 'fr');
+    const menu = () => app!.evaluate(({ Menu }) => Menu.getApplicationMenu()?.items[0].label);
+    if (process.platform !== 'darwin') expect(await menu()).toBe('Fichier');
+
+    // Also in the very first texts it shows.
+    await page.addInitScript(() => {
+        const seen: string[] = [];
+        Object.assign(window, { seen });
+        const look = () => {
+            const text = document.querySelector('nav')?.innerText;
+            if (text && !seen.includes(text)) seen.push(text);
+        };
+        new MutationObserver(look).observe(document, { childList: true, subtree: true, characterData: true });
+    });
+    await page.reload();
+    await button(page, 'Nouveau tournoi').waitFor();
+    const seen = await page.evaluate(() => (window as unknown as { seen: string[] }).seen);
+    expect(seen).toHaveLength(1);
+    expect(seen[0]).toContain('Paramètres');
+
+    // Nothing is stored before the operator chooses.
+    const storedLanguage = () => {
+        const db = new Database(path.join(dataDir, 'poker_manager.db'), { readonly: true });
+        try {
+            return db.prepare("SELECT value FROM Settings WHERE key = 'language'").pluck().get();
+        } finally {
+            db.close();
+        }
+    };
+    await page.getByRole('link', { name: 'Paramètres' }).click();
+    expect(await button(page, 'Français').getAttribute('aria-pressed')).toBe('true');
+    await button(page, 'Prune').click(); // another setting
+    await expect.poll(() => button(page, 'Prune').getAttribute('aria-pressed')).toBe('true');
+    await page.getByRole('heading', { name: 'Paramètres' }).waitFor();
+    expect(storedLanguage()).toBeUndefined();
+    const backup = path.join(dataDir, 'test.dmibak');
+    await chooseFile(backup);
+    await page.evaluate(() => window.api.exportData());
+
+    await button(page, 'English').click();
+    await page.getByRole('heading', { name: 'Settings' }).waitFor();
+    if (process.platform !== 'darwin') expect(await menu()).toBe('File');
+    expect(storedLanguage()).toBe('en');
+    await quitApp(app!);
+    app = await launchApp(dataDir, { systemLocale: 'fr' });
+    page = await app.firstWindow();
+    await button(page, 'New tournament').waitFor({ timeout: 10_000 });
+
+    // Nothing was chosen in that backup, so the system decides again.
+    await chooseFile(backup);
+    await Promise.all([page.waitForEvent('load'), page.evaluate(() => window.api.importData())]);
+    await button(page, 'Nouveau tournoi').waitFor({ timeout: 10_000 });
+    if (process.platform !== 'darwin') expect(await menu()).toBe('Fichier');
+    expect(problems).toEqual([]);
+});
+
+test('the control panel opens where it was, also after a crash', async () => {
+    const inWindow = (action: 'read' | 'move' | 'maximize') =>
+        app!.evaluate(({ BrowserWindow, screen }, action) => {
+            const window = BrowserWindow.getAllWindows()[0];
+            const { workArea } = screen.getPrimaryDisplay();
+            if (action === 'move') {
+                const [width, height] = window.getMinimumSize();
+                window.setBounds({ x: workArea.x + 30, y: workArea.y + 20, width: width + 10, height: height + 5 });
+            }
+            if (action === 'maximize') window.maximize();
+            return { ...window.getNormalBounds(), isMaximized: window.isMaximized() };
+        }, action);
+    const stored = () => {
+        const db = new Database(path.join(dataDir, 'poker_manager.db'), { readonly: true });
+        try {
+            const row = db.prepare("SELECT value FROM Settings WHERE key = 'controlPanelPlace'").pluck().get();
+            return JSON.parse((row as string | undefined) ?? 'null') as unknown;
+        } finally {
+            db.close();
+        }
+    };
+    const crash = async () => {
+        const exited = new Promise((resolve) => app!.process().once('exit', resolve));
+        process.kill(await app!.evaluate(() => process.pid), 'SIGKILL');
+        await exited;
+    };
+    const start = async () => {
+        app = await launchApp(dataDir);
+        await button(await app.firstWindow(), 'New tournament').waitFor({ timeout: 10_000 });
+    };
+
+    await start();
+    await inWindow('move');
+    const moved = await inWindow('read');
+    await expect.poll(stored).toEqual(moved);
+    await crash();
+    await start();
+    await expect.poll(() => inWindow('read')).toEqual(moved);
+
+    // Quitting right after a change is not too early to remember it.
+    await inWindow('maximize');
+    await expect.poll(async () => (await inWindow('read')).isMaximized).toBe(true);
+    const exited = new Promise((resolve) => app!.process().once('exit', resolve));
+    await app!.evaluate(({ app }) => app.quit());
+    await exited;
+    expect(stored()).toEqual({ ...moved, isMaximized: true });
+    await start();
+    await expect.poll(() => inWindow('read')).toEqual({ ...moved, isMaximized: true });
+});
+
+test('the sounds can be made quieter and muted, and stay so', async () => {
+    let page = await launch();
+    // The sounds are not in the page, so remember each one that plays.
+    const listen = () =>
+        page.evaluate(() => {
+            const played: HTMLMediaElement[] = [];
+            Object.assign(window, { played });
+            const play = HTMLMediaElement.prototype.play;
+            HTMLMediaElement.prototype.play = function () {
+                played.push(this);
+                return play.call(this);
+            };
+        });
+    const played = () =>
+        page.evaluate(() =>
+            (window as unknown as { played: HTMLMediaElement[] }).played.map(({ volume, muted }) => ({
+                volume,
+                muted,
+            })),
+        );
+    await listen();
+    await page.getByRole('link', { name: 'Settings' }).click();
+    await button(page, 'Play a sound').click();
+    await expect.poll(played).toEqual([{ volume: 1, muted: false }]);
+    await page.getByRole('slider').focus();
+    for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowLeft');
+    await page.getByText('Volume (80%)').waitFor();
+    await expect.poll(played).toEqual([{ volume: 0.8, muted: false }]); // at once
+    // It never gets silent this way.
+    await page.keyboard.press('Home');
+    await page.getByText('Volume (5%)').waitFor();
+    for (let i = 0; i < 9; i++) await page.keyboard.press('ArrowRight');
+    await page.getByText('Volume (50%)').waitFor();
+    // Moved faster than it can be saved, it must not jump back to where it was.
+    const seen = await page.evaluate(async () => {
+        const slider = document.querySelector<HTMLInputElement>('input[type=range]')!;
+        const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+        const seen: string[] = [];
+        for (let volume = 55; volume <= 95; volume += 5) {
+            setValue.call(slider, String(volume));
+            slider.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+        const end = performance.now() + 300;
+        while (performance.now() < end) {
+            await new Promise((resolve) => setTimeout(resolve));
+            seen.push(slider.value);
+        }
+        return [...new Set(seen)];
+    });
+    expect(seen).toEqual(['95']);
+    for (let i = 0; i < 9; i++) await page.keyboard.press('ArrowLeft');
+    await page.getByText('Volume (50%)').waitFor();
+
+    await page.getByRole('link', { name: 'Control panel' }).click();
+    await button(page, 'New tournament').click();
+    await page.getByPlaceholder('e.g. Friday Night Poker').fill('Quiet Night');
+    await button(page, 'Create tournament').click();
+    await button(page, 'Randomize').click();
+    await button(page, 'OK').click();
+    const mute = button(page, 'Mute sounds');
+    expect(await mute.getAttribute('aria-pressed')).toBe('false');
+    await mute.click();
+    await expect.poll(() => mute.getAttribute('aria-pressed')).toBe('true');
+    await expect.poll(played).toEqual([{ volume: 0.5, muted: true }]);
+    await bustFirstSeatedPlayer(page);
+    await expect.poll(played).toEqual([
+        { volume: 0.5, muted: true },
+        { volume: 0.5, muted: true },
+    ]);
+
+    // Still muted the next time, and as loud as before afterwards.
+    await quitApp(app!);
+    page = await launch();
+    await listen();
+    expect(await button(page, 'Mute sounds').getAttribute('aria-pressed')).toBe('true');
+    await button(page, 'Mute sounds').click();
+    await expect.poll(() => button(page, 'Mute sounds').getAttribute('aria-pressed')).toBe('false');
+    await bustFirstSeatedPlayer(page);
+    await expect.poll(played).toEqual([{ volume: 0.5, muted: false }]);
+    expect(problems).toEqual([]);
+});
+
 test('menus, dialogs and errors follow the language, and a backup can be restored', async () => {
     const page = await launch();
     const menu = () => app!.evaluate(({ Menu }) => Menu.getApplicationMenu()?.items.map((item) => item.label) ?? []);
@@ -357,21 +667,11 @@ test('menus, dialogs and errors follow the language, and a backup can be restore
     await page.getByRole('heading', { name: 'Paramètres' }).waitFor();
     if (process.platform !== 'darwin') expect(await menu()).toEqual(['Fichier', 'Édition', 'Fenêtre']);
 
-    // Answer the system's dialogs, which a test cannot click.
     const backup = path.join(dataDir, 'test.dmibak');
     const notABackup = path.join(dataDir, 'notes.txt');
     fs.writeFileSync(notABackup, 'hello');
-    const choose = (file: string) =>
-        app!.evaluate(({ dialog }, filePath) => {
-            dialog.showSaveDialog = () => Promise.resolve({ canceled: false, filePath });
-            dialog.showOpenDialog = () => Promise.resolve({ canceled: false, filePaths: [filePath] });
-            dialog.showMessageBox = (...args: unknown[]) => {
-                Object.assign(globalThis, { shownMessage: args.at(-1) });
-                return Promise.resolve({ response: 0, checkboxChecked: false });
-            };
-        }, file);
     const importFile = async (file: string) => {
-        await choose(file);
+        await chooseFile(file);
         await button(page, 'Importer une sauvegarde…').click();
         await page.getByRole('dialog').getByRole('checkbox').check();
         await button(page, 'Importer et remplacer').click();
@@ -381,13 +681,11 @@ test('menus, dialogs and errors follow the language, and a backup can be restore
     await page.getByText("Ce fichier n'est pas une sauvegarde Deal me in.", { exact: false }).waitFor();
 
     // A player with a photo, a backup, and then a photo folder that cannot be written to.
-    const photo = path.join(dataDir, 'photo.png');
-    fs.writeFileSync(photo, 'not really an image');
-    await page.evaluate(
-        (photoPath) => window.api.addPlayer({ name: 'With Photo', nickname: '', email: '', photoPath }),
-        photo,
-    );
-    await choose(backup);
+    await page.evaluate(() => {
+        const photo = new TextEncoder().encode('RIFF....WEBP, but not really an image');
+        return window.api.addPlayer({ name: 'With Photo', nickname: '', email: '', photo });
+    });
+    await chooseFile(backup);
     await button(page, 'Exporter toutes les données').click();
     await page.getByText('Sauvegarde enregistrée dans', { exact: false }).waitFor();
     const added = (await page.evaluate(() => window.api.getPlayers())).find((p) => p.name === 'With Photo')!;
@@ -402,14 +700,111 @@ test('menus, dialogs and errors follow the language, and a backup can be restore
     expect((await page.evaluate(() => window.api.getPlayers())).map((p) => p.name)).toContain('With Photo');
 
     // What the main process explains reaches the screen.
-    await page.getByRole('link', { name: 'Joueurs' }).click();
-    await page.getByLabel('Nom', { exact: false }).first().fill('Sans dossier');
+    await page.getByRole('link', { name: 'Projecteur' }).click();
     const tooLarge = path.join(dataDir, 'large.png');
     fs.writeFileSync(tooLarge, '');
     fs.truncateSync(tooLarge, 51 * 1024 * 1024);
-    await page.locator('input[type=file]').setInputFiles(tooLarge);
-    await button(page, 'Ajouter le joueur').click();
+    await page.locator('input[type=file]').first().setInputFiles(tooLarge);
     await page.getByText('Le fichier choisi dépasse 50 Mo.').waitFor();
+});
+
+test('a photo is stored small and the right way up, and can be removed', async () => {
+    const page = await launch();
+    await page.getByRole('link', { name: 'Players' }).click();
+    const files = () => fs.readdirSync(path.join(dataDir, 'photos')).map((name) => path.join(dataDir, 'photos', name));
+    const pick = (name: string, buffer: Buffer) =>
+        page.locator('input[type=file]').setInputFiles({ name, mimeType: '', buffer });
+    // A picture with a red left half; the right half is blue, or transparent in a PNG.
+    const draw = async (type: string, width: number, height: number) =>
+        Buffer.from(
+            await page.evaluate(
+                async ({ type, width, height }) => {
+                    const canvas = new OffscreenCanvas(width, height);
+                    const context = canvas.getContext('2d')!;
+                    context.fillStyle = 'red';
+                    context.fillRect(0, 0, width / 2, height);
+                    context.fillStyle = 'blue';
+                    if (type === 'image/jpeg') context.fillRect(width / 2, 0, width / 2, height);
+                    return [...new Uint8Array(await (await canvas.convertToBlob({ type })).arrayBuffer())];
+                },
+                { type, width, height },
+            ),
+        );
+    // The size of a stored photo, and the colours near its top left and bottom right corner.
+    const look = (file: string) =>
+        page.evaluate(async (file) => {
+            const image = new Image();
+            image.src = `data:image/webp;base64,${file}`;
+            await image.decode();
+            const { naturalWidth: width, naturalHeight: height } = image;
+            const context = new OffscreenCanvas(width, height).getContext('2d')!;
+            context.drawImage(image, 0, 0);
+            const colour = (x: number, y: number) =>
+                [...context.getImageData(x, y, 1, 1).data].map((value) => Math.round(value / 255)).join('');
+            return { width, height, first: colour(9, 9), last: colour(width - 9, height - 9) };
+        }, fs.readFileSync(file).toString('base64'));
+
+    // A phone held upright stores the picture lying, and that it has to be turned to the right.
+    const jpeg = await draw('image/jpeg', 2000, 1000);
+    const turned = Buffer.from('ffe1002245786966000049492a0008000000010012010300010000000600000000000000', 'hex');
+    await page.getByLabel('Name', { exact: false }).first().fill('Upright');
+    await pick('phone.jpg', Buffer.concat([jpeg.subarray(0, 2), turned, jpeg.subarray(2)]));
+    await button(page, 'Discard this photo').waitFor();
+
+    // What cannot be read is said at once, and the photo chosen before stays.
+    await pick('IMG_0001.HEIC', Buffer.from('....ftypheic'));
+    await page.getByText('This file cannot be used as a photo.', { exact: false }).waitFor();
+    await button(page, 'Add player').click();
+    await page.getByRole('link', { name: 'Upright' }).waitFor();
+    const [stored] = files();
+    expect(await look(stored)).toEqual({ width: 200, height: 400, first: '1001', last: '0011' });
+    expect(fs.statSync(stored).size).toBeLessThan(50_000);
+
+    // The tournament has its own copy of the player.
+    await page.evaluate(async () => {
+        const player = (await window.api.getPlayers()).find((p) => p.name === 'Upright')!;
+        await window.api.createTournament({
+            name: 'Photo Night',
+            structureId: (await window.api.getStructures())[0].id,
+            playerIds: [player.id],
+            tableCount: 1,
+            maxPlayersPerTable: 9,
+            autoBalance: false,
+            autoMerge: false,
+            shuffleFinalTable: false,
+            entryFee: 0,
+            lastEntryLevel: null,
+            rebuy: null,
+            addOn: null,
+            prizes: [],
+        });
+    });
+    const photoInTournament = async () => (await state(page)).unassignedPlayers[0].photo_path;
+
+    // Replaced: only the new one is left, with its transparent half.
+    await page.getByRole('link', { name: 'Upright' }).click();
+    await pick('logo.png', await draw('image/png', 100, 50));
+    await button(page, 'Discard this photo').waitFor();
+    await button(page, 'Save').click();
+    await page.getByText('Saved', { exact: false }).waitFor();
+    expect(files()).toHaveLength(1);
+    expect(await look(files()[0])).toMatchObject({ width: 100, height: 50, first: '1001', last: '0000' });
+    expect(await photoInTournament()).toBe(files()[0]);
+
+    // Removed, but only when the form is saved.
+    await button(page, 'Remove the photo').click();
+    await button(page, 'Keep the photo').click();
+    await button(page, 'Save').click();
+    await page.getByText('Saved', { exact: false }).waitFor();
+    expect(files()).toHaveLength(1);
+    await button(page, 'Remove the photo').click();
+    await page.getByText('The photo will be removed when you save.').waitFor();
+    expect(files()).toHaveLength(1);
+    await button(page, 'Save').click();
+    await page.getByText('Saved', { exact: false }).waitFor();
+    expect(files()).toEqual([]);
+    expect(await photoInTournament()).toBeUndefined();
+    await expect.poll(() => button(page, 'Remove the photo').count()).toBe(0);
 });
 
 test('a form shows errors in view, and Escape does not throw away what was entered', async () => {
@@ -455,6 +850,59 @@ test('a form shows errors in view, and Escape does not throw away what was enter
     await expect.poll(async () => (await state(page)).isPaused).toBe(false);
 });
 
+test('a page gets no permission, cannot show other pages, and still plays sounds', async () => {
+    const page = await launch();
+    const states = await page.evaluate(async () => {
+        await Notification.requestPermission();
+        const names: PermissionName[] = ['notifications', 'geolocation', 'camera', 'microphone', 'midi'];
+        return Promise.all(names.map(async (name) => (await navigator.permissions.query({ name })).state));
+    });
+    expect(new Set(states)).toEqual(new Set(['denied']));
+    // Asks without looking at the state first.
+    const location = page.evaluate(
+        () => new Promise((resolve) => navigator.geolocation.getCurrentPosition(resolve, (e) => resolve(e.code))),
+    );
+    expect(await location).toBe(1); // PERMISSION_DENIED
+
+    await page.evaluate(() => {
+        const { play } = HTMLMediaElement.prototype;
+        HTMLMediaElement.prototype.play = function () {
+            const playing = play.call(this);
+            Object.assign(window, { playing });
+            return playing;
+        };
+    });
+    await app!.evaluate(({ BrowserWindow }) =>
+        BrowserWindow.getAllWindows()[0].webContents.send('onSoundCue', 'eliminate'),
+    );
+    await page.waitForFunction(() => 'playing' in window);
+    await page.evaluate(() => (window as unknown as { playing: Promise<void> }).playing); // rejects if it cannot play
+    expect(problems).toEqual([]);
+
+    await page.evaluate(() => {
+        const frame = document.createElement('iframe');
+        frame.src = window.location.pathname;
+        document.body.append(frame);
+    });
+    await expect.poll(() => problems.join()).toContain("frame-src 'none'");
+});
+
+// Only packaging changes the fuses.
+test.runIf(!!process.env.SMOKE_APP)('the packaged app cannot be used as Node', async () => {
+    await launch(); // a second copy of the app with the same data quits by itself
+    const { status, stdout } = spawnSync(
+        process.env.SMOKE_APP!,
+        ['-e', 'console.log("I am Node")', 'app', ...systemArgs()],
+        {
+            env: { ...process.env, DEAL_ME_IN_DATA_DIR: dataDir, ELECTRON_RUN_AS_NODE: '1' },
+            encoding: 'utf8',
+            timeout: 30_000,
+        },
+    );
+    expect(status).toBe(0);
+    expect(stdout).not.toContain('I am Node');
+});
+
 test('a structure that cannot be read does not block the editor window', async () => {
     const page = await launch();
     const db = new Database(path.join(dataDir, 'poker_manager.db'));
@@ -492,6 +940,9 @@ test('long amounts fit on the projector', async () => {
                 autoMerge: true,
                 shuffleFinalTable: true,
                 entryFee: 0,
+                lastEntryLevel: null,
+                rebuy: null,
+                addOn: null,
                 prizes: Array.from({ length: 12 }, (_, i) => ({ place: i + 1, amount: firstPrize / (i + 1) })),
             });
         }, firstPrize);
@@ -503,6 +954,8 @@ test('long amounts fit on the projector', async () => {
     // The width limits how large the first prizes can be, the height the second.
     for (const firstPrize of [1234567.5, 90]) {
         await create(firstPrize);
+        // The first time, the window may still be loading.
+        await expect.poll(() => projector.getByText(/CHF$/).count()).toBe(12);
         for (const [width, height] of [
             [1280, 720],
             [1024, 768],
@@ -626,6 +1079,104 @@ test('the structure editor never loses or overwrites work', async () => {
     await closed;
     expect(await names()).toEqual(['Standard Turbo', 'Deep Stack', 'Brand New 2']);
     expect(problems).toEqual([]);
+});
+
+test('a damaged database is replaced by a copy, and kept', async () => {
+    let page = await launch();
+    await page.evaluate(() => window.api.addPlayer({ name: 'Still Here', nickname: '', email: '' }));
+    await page.evaluate(async () =>
+        window.api.createTournament({
+            name: 'Friday Night',
+            structureId: 1,
+            playerIds: (await window.api.getPlayers()).map((p) => p.id),
+            tableCount: 2,
+            maxPlayersPerTable: 9,
+            autoBalance: true,
+            autoMerge: true,
+            shuffleFinalTable: true,
+            entryFee: 0,
+            lastEntryLevel: null,
+            rebuy: null,
+            addOn: null,
+            prizes: [],
+        }),
+    );
+    await quitApp(app!);
+    const file = path.join(dataDir, 'poker_manager.db');
+    const copy = path.join(dataDir, 'backups', 'before-update-from-v1-2026-05-01T18-30-00-000Z.db');
+    fs.mkdirSync(path.dirname(copy));
+    const db = new Database(file);
+    db.prepare('VACUUM INTO ?').run(copy);
+    db.close();
+    const damaged = 'x'.repeat(50_000);
+    fs.writeFileSync(file, damaged);
+
+    // The question comes before the first window.
+    const start = async () => {
+        app = await launchApp(dataDir, {
+            prepare: `globalThis.shown = [];
+            electron.dialog.showMessageBox = (options) =>
+                new Promise((resolve) => shown.push({ ...options, answer: (response) => resolve({ response }) }));`,
+        });
+    };
+    interface Shown extends Electron.MessageBoxOptions {
+        answer: (button: number) => void;
+    }
+    const shown = (i: number) =>
+        app!.evaluate((_, i) => {
+            const box = (globalThis as unknown as { shown: Shown[] }).shown[i];
+            return box && { detail: box.detail, buttons: box.buttons };
+        }, i);
+    const answer = (i: number, button: number) =>
+        app!.evaluate(
+            (_, [i, button]) => (globalThis as unknown as { shown: Shown[] }).shown[i].answer(button),
+            [i, button],
+        );
+
+    // Until it is answered, starting the app again must not open a window without data.
+    await start();
+    await expect.poll(async () => (await shown(0))?.buttons).toHaveLength(4);
+    await app!.evaluate(({ app }) => app.emit('second-instance'));
+    expect(await app!.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)).toBe(0);
+    const exited = new Promise((resolve) => app!.process().once('exit', resolve));
+    await answer(0, 3).catch(() => {}); // Quit: the app can be gone before it replies
+    await exited;
+    expect(fs.readFileSync(file, 'utf-8')).toBe(damaged);
+
+    await start();
+    await expect.poll(() => shown(0)).toBeTruthy();
+    await answer(0, 0);
+    await expect.poll(() => shown(1)).toBeTruthy();
+    const kept = fs.readdirSync(dataDir).find((name) => name.includes('-damaged-'))!;
+    expect((await shown(1)).detail).toContain(kept);
+    expect(fs.readFileSync(path.join(dataDir, kept), 'utf-8')).toBe(damaged);
+    await answer(1, 0);
+    page = await app!.firstWindow();
+    await page.getByText('Friday Night').first().waitFor();
+    expect((await page.evaluate(() => window.api.getPlayers())).map((p) => p.name)).toContain('Still Here');
+    expect(await state(page)).toMatchObject({ name: 'Friday Night', isPaused: true, playersRemaining: 11 });
+
+    // This time only a page in an old tournament is damaged. Everything else can be kept.
+    await quitApp(app!);
+    const night = new Database(file);
+    night
+        .prepare("INSERT INTO Tournaments (name, status, state) VALUES ('Long Ago', 'archived', ?)")
+        .run(JSON.stringify({ filler: 'x'.repeat(200_000) }));
+    night.pragma('wal_checkpoint(TRUNCATE)');
+    night.close();
+    const bytes = fs.readFileSync(file);
+    const middle = Math.floor((bytes.indexOf('x'.repeat(1000)) + bytes.lastIndexOf('x'.repeat(1000))) / 2);
+    bytes.fill(0xff, middle - (middle % 4096), middle - (middle % 4096) + 4096);
+    fs.writeFileSync(file, bytes);
+    await start();
+    await expect.poll(async () => (await shown(0))?.buttons?.[0]).toBe('Keep what can be read');
+    await answer(0, 0);
+    await expect.poll(() => shown(1)).toBeTruthy();
+    await answer(1, 0);
+    page = await app!.firstWindow();
+    await page.getByText('Friday Night').first().waitFor();
+    expect(await state(page)).toMatchObject({ name: 'Friday Night', isPaused: true, playersRemaining: 11 });
+    expect((await page.evaluate(() => window.api.getArchivedTournaments())).map((t) => t.name)).toEqual(['Long Ago']);
 });
 
 // Folders like this one are written differently in Node and Chromium addresses. The

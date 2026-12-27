@@ -134,7 +134,7 @@ export function getPlayerProfile(id: number): PlayerProfileData | null {
 
     const history = db
         .prepare<[number], PlayerHistoryRow>(
-            `SELECT r.tournament_id, t.name, t.start_date, r.place, r.playtime_sec, r.prize, r.entry_fee, t.currency
+            `SELECT r.tournament_id, t.name, t.start_date, r.place, r.playtime_sec, r.prize, r.entry_fee, r.extra_paid, t.currency
              FROM TournamentResults r
              JOIN Tournaments t ON t.id = r.tournament_id
              WHERE r.player_id = ?
@@ -146,7 +146,7 @@ export function getPlayerProfile(id: number): PlayerProfileData | null {
     // up per currency.
     const earnings_by_currency = db
         .prepare<[number], { currency: string; total: number }>(
-            `SELECT t.currency, COALESCE(SUM(r.prize - r.entry_fee), 0) AS total
+            `SELECT t.currency, COALESCE(SUM(r.prize - r.entry_fee - r.extra_paid), 0) AS total
              FROM TournamentResults r
              JOIN Tournaments t ON t.id = r.tournament_id
              WHERE r.player_id = ?

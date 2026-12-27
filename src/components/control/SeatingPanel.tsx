@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
-import type { Player, Seat, TournamentState } from '../../../shared/types';
+import type { Offer, Player, PurchaseKind, Seat, TournamentState } from '../../../shared/types';
 import { useAction } from '../../hooks/useAction';
+import { useFocusRescue } from '../../hooks/useFocusRescue';
 import { useSettings } from '../../i18n/useSettings';
 import Avatar from '../../ui/Avatar';
 import Button from '../../ui/Button';
@@ -8,19 +9,23 @@ import ConfirmationModal from '../../ui/ConfirmationModal';
 import ErrorBanner from '../../ui/ErrorBanner';
 import SectionTitle from '../../ui/SectionTitle';
 import { bustedPlaces, placeLabel } from '../../utils/place';
+import PlayerDialog from './PlayerDialog';
 import SeatPicker from './SeatPicker';
 
 // What can be used is raised.
-const ROW = 'flex min-h-11 items-center gap-2.5 rounded bg-surface py-1 pr-1 text-ink-muted shadow-raised';
+const ROW = 'flex min-h-11 items-center gap-2.5 rounded bg-surface py-1 pl-3 pr-1 text-ink-muted shadow-raised';
 
 // The dialog that is open, with the player it is about.
-type Dialog = { kind: 'bust' | 'unbust' | 'seat'; player: Player };
+type Dialog = { kind: 'bust' | 'unbust' | 'seat' | 'more'; player: Player };
 
 const SeatingPanel: React.FC<{ state: TournamentState; search: string }> = ({ state, search }) => {
-    const { t, tn } = useSettings();
+    const { t, tn, formatMoney, formatNumber } = useSettings();
     const { error, run, clearError } = useAction();
     const [dialog, setDialog] = useState<Dialog | null>(null);
     const panel = useRef<HTMLDivElement>(null);
+    const rescueFocus = useFocusRescue(panel);
+    const isBusy = useRef(false);
+    const [recorded, setRecorded] = useState('');
     const [draggedId, setDraggedId] = useState<number | null>(null);
 
     const term = search.trim().toLowerCase();
@@ -47,15 +52,60 @@ const SeatingPanel: React.FC<{ state: TournamentState; search: string }> = ({ st
     };
     // On failure the dialog stays open and shows the error.
     const confirm = async (action: () => Promise<unknown>) => {
-        if (!(await run(action))) return;
+        // A worn mouse can click twice within a few milliseconds, and a second rebuy counts.
+        if (isBusy.current) return;
+        isBusy.current = true;
+        const isDone = await run(action);
+        isBusy.current = false;
+        if (!isDone) return;
         setDialog(null);
-        // The button that opened the dialog is often gone.
-        requestAnimationFrame(() => {
-            if (document.activeElement === document.body) panel.current?.focus({ preventScroll: true });
+        rescueFocus(); // the button that opened the dialog is often gone
+    };
+    const buy = async (player: Player, kind: PurchaseKind) => {
+        await confirm(async () => {
+            await window.api.buy(player.id, kind);
+            const { price } = state[kind]!;
+            setRecorded(
+                t(kind === 'rebuy' ? 'offers.rebuyRecorded' : 'offers.addOnRecorded', {
+                    name: player.name,
+                    price: formatMoney(price, state.currency),
+                }),
+            );
         });
     };
+    // What a player bought, below their name.
+    const purchasesOf = ({ id }: Player) => {
+        const count = (kind: PurchaseKind) =>
+            state.purchases.filter((purchase) => purchase.playerId === id && purchase.kind === kind).length;
+        const [rebuys, addOns] = [count('rebuy'), count('addOn')];
+        return [
+            rebuys > 0 && tn(rebuys, 'offers.rebuyCount', 'offers.rebuysCount'),
+            addOns > 0 && tn(addOns, 'offers.addOnCount', 'offers.addOnsCount'),
+        ]
+            .filter(Boolean)
+            .join(', ');
+    };
 
-    const actionButton = (kind: Dialog['kind'], player: Player) => {
+    const describeRebuy = ({ price, chips }: Offer) => ({
+        price: formatMoney(price, state.currency),
+        chips: formatNumber(chips),
+    });
+    const open = (kind: Dialog['kind'], player: Player) => {
+        clearError();
+        setDialog({ kind, player });
+    };
+    const draggable = (player: Player) => ({
+        draggable: true,
+        onDragStart: (e: React.DragEvent) => {
+            e.dataTransfer.effectAllowed = 'move';
+            e.dataTransfer.setData('text/plain', player.name);
+            setDraggedId(player.id);
+        },
+        onDragEnd: () => setDraggedId(null),
+        className: `${ROW} cursor-grab active:cursor-grabbing ${draggedId === player.id ? 'opacity-40' : ''}`,
+    });
+
+    const actionButton = (kind: 'bust' | 'unbust' | 'seat', player: Player) => {
         const label = t(kind === 'seat' ? 'manage.seat' : kind === 'bust' ? 'manage.bust' : 'manage.unbust');
         return (
             <Button
@@ -63,10 +113,7 @@ const SeatingPanel: React.FC<{ state: TournamentState; search: string }> = ({ st
                 variant={kind === 'bust' ? 'quietDanger' : 'quietAccent'}
                 className="shrink-0"
                 aria-label={`${label}: ${player.name}`}
-                onClick={() => {
-                    clearError();
-                    setDialog({ kind, player });
-                }}
+                onClick={() => open(kind, player)}
             >
                 {label}
             </Button>
@@ -76,6 +123,10 @@ const SeatingPanel: React.FC<{ state: TournamentState; search: string }> = ({ st
     return (
         <div ref={panel} tabIndex={-1} className="[outline-style:none]">
             {!dialog && <ErrorBanner message={error} onDismiss={clearError} />}
+            {/* Everyone else sees it below the name of the player. */}
+            <p role="status" className="sr-only">
+                {recorded}
+            </p>
             {/* The night cannot go on while anyone waits, so this shows during a search as well. */}
             {state.unassignedPlayers.length > 0 && (
                 <section className="mb-6 rounded-lg bg-accent-100 p-4 ring-1 ring-inset ring-accent-200">
@@ -103,18 +154,8 @@ const SeatingPanel: React.FC<{ state: TournamentState; search: string }> = ({ st
                     {waiting.length > 0 && (
                         <ul className="mt-4 grid grid-cols-[repeat(auto-fill,minmax(17rem,1fr))] gap-x-4 gap-y-1.5">
                             {waiting.map((player) => (
-                                <li
-                                    key={player.id}
-                                    draggable
-                                    onDragStart={(e) => {
-                                        e.dataTransfer.effectAllowed = 'move';
-                                        e.dataTransfer.setData('text/plain', player.name);
-                                        setDraggedId(player.id);
-                                    }}
-                                    onDragEnd={() => setDraggedId(null)}
-                                    className={`${ROW} cursor-grab pl-2 active:cursor-grabbing ${draggedId === player.id ? 'opacity-40' : ''}`}
-                                >
-                                    <PlayerName player={player} />
+                                <li key={player.id} {...draggable(player)}>
+                                    <PlayerName player={player} note={purchasesOf(player)} />
                                     <span className="flex shrink-0">
                                         {state.tables.length > 0 && actionButton('seat', player)}
                                         {actionButton('bust', player)}
@@ -147,7 +188,14 @@ const SeatingPanel: React.FC<{ state: TournamentState; search: string }> = ({ st
                                     setDraggedId(null);
                                     void run(() => window.api.seatPlayer(draggedId, table.tableNumber, seatNumber));
                                 }}
-                                renderAction={(player) => actionButton('bust', player)}
+                                draggable={draggable}
+                                purchasesOf={purchasesOf}
+                                renderActions={(player) => (
+                                    <span className="flex shrink-0">
+                                        <MoreButton player={player} onClick={() => open('more', player)} />
+                                        {actionButton('bust', player)}
+                                    </span>
+                                )}
                             />
                         ))}
                     </div>
@@ -169,8 +217,21 @@ const SeatingPanel: React.FC<{ state: TournamentState; search: string }> = ({ st
                                     <span className="min-w-9 shrink-0 text-xs text-ink-muted tabular">
                                         {placeLabel(place, t)}
                                     </span>
-                                    <span className="mr-auto truncate font-medium" title={player.name}>
-                                        {player.name}
+                                    <span className="mr-auto min-w-0">
+                                        <span className="block truncate font-medium" title={player.name}>
+                                            {player.name}
+                                        </span>
+                                        {/* A button of its own would take the room of the name. */}
+                                        {purchasesOf(player) && (
+                                            <button
+                                                type="button"
+                                                className="-my-1 block max-w-full truncate py-1 text-xs text-ink-muted underline underline-offset-2 hover:text-ink"
+                                                aria-label={`${purchasesOf(player)}: ${player.name}`}
+                                                onClick={() => open('more', player)}
+                                            >
+                                                {purchasesOf(player)}
+                                            </button>
+                                        )}
                                     </span>
                                     {actionButton('unbust', player)}
                                 </li>
@@ -192,7 +253,14 @@ const SeatingPanel: React.FC<{ state: TournamentState; search: string }> = ({ st
                     onConfirm={() => confirm(() => window.api.bustPlayer(dialog.player.id))}
                     error={error}
                     title={t('manage.bustTitle')}
-                    message={t('manage.bustMessage', { name: dialog.player.name })}
+                    // Whoever buys in again right away keeps their seat, and was never out.
+                    message={
+                        state.rebuy?.isOpen
+                            ? t('offers.bustMessage', { name: dialog.player.name, ...describeRebuy(state.rebuy) })
+                            : t('manage.bustMessage', { name: dialog.player.name })
+                    }
+                    alternativeText={state.rebuy?.isOpen ? t('offers.rebuy') : undefined}
+                    onAlternative={() => buy(dialog.player, 'rebuy')}
                     confirmButtonText={t('manage.bustConfirm')}
                     isDestructive
                 />
@@ -203,8 +271,32 @@ const SeatingPanel: React.FC<{ state: TournamentState; search: string }> = ({ st
                     onConfirm={() => confirm(() => window.api.unbustPlayer(dialog.player.id))}
                     error={error}
                     title={t('manage.unbustTitle')}
-                    message={t('manage.unbustMessage', { name: dialog.player.name })}
+                    message={
+                        state.rebuy
+                            ? t('offers.unbustMessage', { name: dialog.player.name, ...describeRebuy(state.rebuy) })
+                            : t('manage.unbustMessage', { name: dialog.player.name })
+                    }
+                    note={
+                        state.rebuy && !state.rebuy.isOpen
+                            ? t('offers.rebuysClosed', { n: state.rebuy.lastLevel ?? 0 })
+                            : undefined
+                    }
+                    alternativeText={state.rebuy ? t('offers.rebuy') : undefined}
+                    onAlternative={() => buy(dialog.player, 'rebuy')}
                     confirmButtonText={t('manage.unbust')}
+                />
+            )}
+            {dialog?.kind === 'more' && (
+                <PlayerDialog
+                    player={dialog.player}
+                    state={state}
+                    error={error}
+                    onClose={closeDialog}
+                    onMove={(tableNumber, seatNumber) =>
+                        confirm(() => window.api.seatPlayer(dialog.player.id, tableNumber, seatNumber))
+                    }
+                    onBuy={(kind) => buy(dialog.player, kind)}
+                    onRemove={(kind) => confirm(() => window.api.removePurchase(dialog.player.id, kind))}
                 />
             )}
             {dialog?.kind === 'seat' && (
@@ -229,7 +321,9 @@ interface TableSeatsProps {
     seats: Seat[]; // the ones to show
     isDragging: boolean; // someone is being dragged: show where they can be dropped
     onDrop: (seatNumber: number) => void;
-    renderAction: (player: Player) => React.ReactNode;
+    draggable: (player: Player) => React.HTMLAttributes<HTMLLIElement>;
+    purchasesOf: (player: Player) => string;
+    renderActions: (player: Player) => React.ReactNode;
 }
 
 const TableSeats: React.FC<TableSeatsProps> = ({
@@ -239,7 +333,9 @@ const TableSeats: React.FC<TableSeatsProps> = ({
     seats,
     isDragging,
     onDrop,
-    renderAction,
+    draggable,
+    purchasesOf,
+    renderActions,
 }) => {
     const { t } = useSettings();
     const [seatUnderMouse, setSeatUnderMouse] = useState<number | null>(null);
@@ -258,10 +354,10 @@ const TableSeats: React.FC<TableSeatsProps> = ({
             <ul aria-label={title} className="space-y-1.5">
                 {seats.map(({ seatNumber, player }) =>
                     player ? (
-                        <li key={seatNumber} className={`${ROW} pl-3`}>
+                        <li key={seatNumber} {...draggable(player)}>
                             <SeatNumber n={seatNumber} />
-                            <PlayerName player={player} />
-                            {renderAction(player)}
+                            <PlayerName player={player} note={purchasesOf(player)} />
+                            {renderActions(player)}
                         </li>
                     ) : (
                         <li
@@ -292,12 +388,35 @@ const TableSeats: React.FC<TableSeatsProps> = ({
 
 const SeatNumber: React.FC<{ n: number }> = ({ n }) => <span className="w-5 shrink-0 text-xs tabular">{n}</span>;
 
-const PlayerName: React.FC<{ player: Player }> = ({ player }) => (
+// The icon is drawn here: the character ⋯ looks different on every system.
+const MoreButton: React.FC<{ player: Player; onClick: () => void }> = ({ player, onClick }) => {
+    const { t } = useSettings();
+    return (
+        <Button
+            size="sm"
+            variant="quiet"
+            aria-label={`${t('manage.more')}: ${player.name}`}
+            title={t('manage.more')}
+            onClick={onClick}
+        >
+            <svg aria-hidden viewBox="0 0 16 16" fill="currentColor" className="h-4 w-4">
+                <circle cx="3" cy="8" r="1.5" />
+                <circle cx="8" cy="8" r="1.5" />
+                <circle cx="13" cy="8" r="1.5" />
+            </svg>
+        </Button>
+    );
+};
+
+const PlayerName: React.FC<{ player: Player; note: string }> = ({ player, note }) => (
     <>
         {/* A photo under the mouse would be dragged instead of the player. */}
         <Avatar name={player.name} photoPath={player.photo_path} className="pointer-events-none h-7 w-7 text-[11px]" />
-        <span className="mr-auto truncate text-sm font-semibold text-ink" title={player.name}>
-            {player.name}
+        <span className="mr-auto min-w-0">
+            <span className="block truncate text-sm font-semibold text-ink" title={player.name}>
+                {player.name}
+            </span>
+            {note && <span className="block truncate text-xs leading-4">{note}</span>}
         </span>
     </>
 );

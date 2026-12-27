@@ -1,11 +1,12 @@
 import { app, dialog, powerMonitor } from 'electron';
 import path from 'node:path';
-import { closeDB, initDB } from './db';
+import { closeDB } from './db';
 import { registerHandlers } from './ipc';
 import { registerMediaScheme, serveMedia } from './media';
-import { setTextLanguage, text } from './texts';
+import { openOrRecoverDatabase } from './recovery';
+import { chooseLanguage, setTextLanguage, text } from './texts';
 import { tournamentManager } from './tournament';
-import { applyLanguage, askEditorBeforeQuitting, showControlPanel } from './windows';
+import { applyLanguage, askEditorBeforeQuitting, refusePermissions, showControlPanel } from './windows';
 
 // Development gets its own data folder, so `npm run dev` can never open, migrate
 // or overwrite the installed app's database. DEAL_ME_IN_DATA_DIR picks any other
@@ -24,13 +25,6 @@ registerMediaScheme();
 const mayStart = app.requestSingleInstanceLock();
 if (!mayStart) app.quit();
 
-// Someone launched the app again: show them the copy that is already running.
-app.on('second-instance', showControlPanel);
-
-// macOS: the dock icon was clicked. The projector alone would leave the operator with no
-// way back to the controls.
-app.on('activate', showControlPanel);
-
 // On macOS, apps stay open without windows until the user quits.
 app.on('window-all-closed', () => {
     if (process.platform !== 'darwin') app.quit();
@@ -43,22 +37,31 @@ app.on('before-quit', (event) => {
 app.on('will-quit', closeDB);
 
 app.whenReady()
-    .then(() => {
+    .then(async () => {
         // app.quit() above is asynchronous: never touch the database from a second copy.
         if (!mayStart) return;
 
-        setTextLanguage(app.getLocale()); // in case the database, with the settings, does not open
-        initDB();
+        // In case the database, with the settings, does not open.
+        setTextLanguage(chooseLanguage(undefined, app.getLocale()));
+        if (!(await openOrRecoverDatabase())) return app.quit();
         applyLanguage();
         serveMedia();
         registerHandlers();
+        refusePermissions();
         showControlPanel();
+        // These two not earlier: a window needs the database, and the operator may still be
+        // deciding what to do about a damaged one.
+        // Someone launched the app again: show them the copy that is already running.
+        app.on('second-instance', showControlPanel);
+        // macOS: the dock icon was clicked. The projector alone would leave the operator with
+        // no way back to the controls.
+        app.on('activate', showControlPanel);
         powerMonitor.on('suspend', () => tournamentManager.pauseForSleep());
         tournamentManager.load();
     })
     .catch((e) => {
-        // For example a damaged or locked database. Without this the app would just not
-        // appear.
+        // For example a locked database, or one from a newer version. Without this the app
+        // would just not appear.
         console.error('Startup failed:', e);
         dialog.showErrorBox(text('startup.failed'), e instanceof Error ? e.message : String(e));
         app.quit();

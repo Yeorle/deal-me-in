@@ -3,9 +3,12 @@ import type {
     BackupOperationResult,
     CreateTournamentConfig,
     NewStructure,
+    Offers,
     PlayerForm,
     PlayerProfileData,
     PlayerRecord,
+    Prize,
+    PurchaseKind,
     RunningTournament,
     SeatMove,
     SettingKey,
@@ -25,7 +28,7 @@ import type {
 export interface ApiRequests {
     // Players
     getPlayers(): PlayerRecord[];
-    addPlayer(form: PlayerForm): void;
+    addPlayer(form: PlayerForm): number; // the new id
     updatePlayer(id: number, form: PlayerForm): void;
     // Refused while the player is in a running tournament; returns the names of those.
     deletePlayer(id: number): { deleted: boolean; runningTournaments: string[] };
@@ -46,10 +49,18 @@ export interface ApiRequests {
     setTimeLeft(seconds: number): void;
     nextLevel(): void;
     previousLevel(): void;
+    enterPlayers(playerIds: number[]): void; // from the roster, while it runs
     randomizeSeating(): void;
+    // On a free seat, whether they wait for one or sit somewhere else.
     seatPlayer(playerId: number, tableNumber: number, seatNumber: number): void;
     bustPlayer(playerId: number): void;
     unbustPlayer(playerId: number): void;
+    undo(actionId: number): void; // TournamentState.undo.id; does nothing if it is not the last one
+    setPrizes(prizes: Prize[]): void;
+    setOffers(offers: Offers): void;
+    // Someone who is out comes back with a rebuy and waits for a seat.
+    buy(playerId: number, kind: PurchaseKind): void;
+    removePurchase(playerId: number, kind: PurchaseKind): void; // the last one, recorded by mistake
     getStandings(): StandingRow[];
     // Both lists best place first. Returns the id of the archived tournament.
     finalizeTournament(survivorIds: number[], eliminatedIds: number[]): number | null;
@@ -117,10 +128,16 @@ export const REQUESTS: Record<keyof ApiRequests, true> = {
     setTimeLeft: true,
     nextLevel: true,
     previousLevel: true,
+    enterPlayers: true,
     randomizeSeating: true,
     seatPlayer: true,
     bustPlayer: true,
     unbustPlayer: true,
+    undo: true,
+    setPrizes: true,
+    setOffers: true,
+    buy: true,
+    removePurchase: true,
     getStandings: true,
     finalizeTournament: true,
     stopTournament: true,

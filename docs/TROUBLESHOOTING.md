@@ -43,24 +43,30 @@ keep the file somewhere else.
 
 It shows a message with the reason and the location of the database.
 
-**The database is damaged** (for example "file is not a database"):
+**The database is damaged.** The app says so when it starts, and asks what to do. Nothing is
+deleted: the damaged file stays in the data folder, as `poker_manager-damaged-….db`.
 
-1. Close the app.
-2. In the data folder, move `poker_manager.db` and the files `poker_manager.db-wal` and
-   `poker_manager.db-shm`, if there are any, to another folder. Do not delete them.
-3. Start the app. It begins with demo data.
-4. Choose **Settings → Import backup…** and pick your latest backup.
+- **Keep what can be read** goes on with everything the app can still read. The message says what
+  is missing, which is often nothing you need. The button is only there when enough is left.
+- **Go back to …** uses a copy from the `backups` folder. The message lists the newest ones, with
+  what is in them. Players and tournaments added after that date are missing.
+- **Another backup…** lets you choose any file: a backup of your own (`.dmibak`) or one of the
+  copies in the `backups` folder. If it cannot be used, you can try another one.
+- **Start without data** begins with an empty app. You can still import a backup later.
 
-No backup of your own? Look in the `backups` folder, at the dates. It can contain
-`pre-import-….dmibak` files, which you import in the same way. Take one from before the problem:
-importing a file adds a new one, with the demo data. A `before-update-….db` file is a whole
-database from before an update: put it back as described below.
+If damage turns up while the app runs, for example when you export your data, close the app and
+start it again.
+
+If the app cannot move the damaged file, another program is using it. Close that program, or
+restart the computer. You can also do it by hand: close the app, move `poker_manager.db` and the
+files ending in `-wal` and `-shm` to another folder, start the app, and import your backup in
+**Settings**.
 
 **The data was saved by a newer version:** install that version or a later one. Or go back
 to the copy from before the update, which loses everything since then:
 
 1. Close the app.
-2. Move the three `poker_manager.db` files to another folder, as above.
+2. Move `poker_manager.db` and the files ending in `-wal` and `-shm` to another folder.
 3. Copy the right `before-update-….db` from the `backups` folder to the data folder, and
    rename it to `poker_manager.db`.
 

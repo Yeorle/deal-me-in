@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import {
     addPrize,
+    toPrizeRows,
+    toPrizes,
     countSeats,
     countTables,
     findProblem as findTournamentProblem,
@@ -8,6 +10,7 @@ import {
     toConfig,
     type TournamentForm,
 } from '../src/components/creator/tournamentForm';
+import { followSuggestion } from '../src/components/creator/offersForm';
 import {
     addBreak,
     addLevel,
@@ -64,6 +67,9 @@ describe('the form for a new tournament', () => {
             autoMerge: true,
             shuffleFinalTable: true,
             entryFee: 0,
+            lastEntryLevel: null,
+            rebuy: null,
+            addOn: null,
             prizes: [],
         });
     });
@@ -86,6 +92,12 @@ describe('the form for a new tournament', () => {
         ['creator.pleaseSelectPlayers', { playerIds: [] }],
         ['creator.notEnoughSeats', { tableCount: 1 }],
         ['creator.invalidAmount', { entryFee: NaN }],
+        ['creator.invalidLevel', { lastEntryLevel: 0 }],
+        ['creator.invalidLevel', { rebuy: { price: 10, chips: 100, lastLevel: 1.5 } }],
+        ['creator.invalidChips', { rebuy: { price: 10, chips: null, lastLevel: null } }],
+        ['creator.priceMissing', { rebuy: { price: null, chips: 100, lastLevel: null } }],
+        ['creator.invalidChips', { addOn: { price: 10, chips: 0, lastLevel: null } }],
+        ['creator.invalidAmount', { addOn: { price: NaN, chips: 100, lastLevel: null } }],
         ['creator.invalidAmount', { prizes: [{ key: 0, amount: NaN }] }],
     ])('explains %s', (problem, patch) => expect(findTournamentProblem(form(patch))).toBe(problem));
 
@@ -99,6 +111,30 @@ describe('the form for a new tournament', () => {
             { place: 1, amount: 500 },
             { place: 3, amount: 200.5 },
         ]);
+    });
+
+    it('shows the prizes of a tournament as they were entered', () => {
+        const prizes = [
+            { place: 1, amount: 500 },
+            { place: 3, amount: 200.5 },
+        ];
+        expect(toPrizeRows(prizes).map((row) => row.amount)).toEqual([500, null, 200.5]);
+        expect(toPrizes(toPrizeRows(prizes))).toEqual(prizes);
+        expect(toPrizeRows([])).toEqual([{ key: 0, amount: null }]);
+    });
+
+    it('lets a rebuy follow the entry fee and the chips until they are changed', () => {
+        const suggestion = (price: number | null, chips: number) => ({ price, chips, lastLevel: null });
+        const offers = { lastEntryLevel: null, rebuy: suggestion(null, 100), addOn: suggestion(5, 100) };
+        const after = followSuggestion(offers, suggestion(null, 100), suggestion(20, 250));
+        expect(after.rebuy).toEqual(suggestion(20, 250));
+        expect(after.addOn).toEqual(suggestion(5, 250));
+    });
+
+    it('takes over rebuys and add-ons, also free ones', () => {
+        const rebuy = { price: 20, chips: 5000, lastLevel: 4 };
+        const config = toConfig(form({ rebuy, addOn: { price: 0, chips: 2000, lastLevel: null } }));
+        expect(config).toMatchObject({ rebuy, addOn: { price: 0, chips: 2000, lastLevel: null } });
     });
 
     it('gives every new prize row a key of its own', () => {

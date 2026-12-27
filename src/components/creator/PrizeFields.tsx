@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useRef } from 'react';
+import { useFocusRescue } from '../../hooks/useFocusRescue';
 import { useSettings } from '../../i18n/useSettings';
 import Button from '../../ui/Button';
 import MoneyInput from '../../ui/MoneyInput';
@@ -8,10 +9,13 @@ import { addPrize, type PrizeRow } from './tournamentForm';
 interface PrizeFieldsProps {
     prizes: PrizeRow[];
     onChange: (prizes: PrizeRow[]) => void;
+    currency?: string; // of a tournament; otherwise the one in the settings
 }
 
-const PrizeFields: React.FC<PrizeFieldsProps> = ({ prizes, onChange }) => {
+const PrizeFields: React.FC<PrizeFieldsProps> = ({ prizes, onChange, currency }) => {
     const { t } = useSettings();
+    const addButton = useRef<HTMLButtonElement>(null);
+    const rescueFocus = useFocusRescue(addButton);
     return (
         <div>
             <h4 className="mb-1.5 text-xs font-medium text-ink-muted">{t('creator.prizeDistribution')}</h4>
@@ -24,6 +28,7 @@ const PrizeFields: React.FC<PrizeFieldsProps> = ({ prizes, onChange }) => {
                             <div className="flex-1">
                                 <MoneyInput
                                     label={`${t('finalize.colPrize')}: ${place}`}
+                                    currency={currency}
                                     value={prize.amount}
                                     onChange={(amount) =>
                                         onChange(prizes.map((p) => (p === prize ? { ...p, amount } : p)))
@@ -36,7 +41,10 @@ const PrizeFields: React.FC<PrizeFieldsProps> = ({ prizes, onChange }) => {
                                     variant="quiet"
                                     className="-mr-3"
                                     aria-label={`${t('creator.remove')}: ${place}`}
-                                    onClick={() => onChange(prizes.filter((p) => p !== prize))}
+                                    onClick={() => {
+                                        onChange(prizes.filter((p) => p !== prize));
+                                        rescueFocus();
+                                    }}
                                 >
                                     {t('creator.remove')}
                                 </Button>
@@ -45,7 +53,7 @@ const PrizeFields: React.FC<PrizeFieldsProps> = ({ prizes, onChange }) => {
                     );
                 })}
             </div>
-            <Button size="sm" className="mt-3" onClick={() => onChange(addPrize(prizes))}>
+            <Button ref={addButton} size="sm" className="mt-3" onClick={() => onChange(addPrize(prizes))}>
                 {t('creator.addPrizePosition')}
             </Button>
         </div>

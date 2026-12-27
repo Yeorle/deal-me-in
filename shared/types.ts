@@ -10,13 +10,14 @@ export interface PlayerRecord {
     photo_path: string | null;
 }
 
-// What the roster forms send. `photoPath` is a file the operator just picked; without it
-// the current photo stays.
+// What the roster forms send.
 export interface PlayerForm {
     name: string;
     nickname: string;
     email: string;
-    photoPath?: string;
+    // A new photo, small and as WebP (src/utils/photo.ts). Null removes the current one, and
+    // without it nothing changes.
+    photo?: Uint8Array | null;
 }
 
 // A player in a tournament: only what is needed to show them. Tournament states outlive
@@ -69,6 +70,30 @@ export interface Prize {
     amount: number;
 }
 
+// What players can buy during a tournament, besides their entry.
+export interface Offer {
+    price: number;
+    chips: number;
+    lastLevel: number | null; // until its end; null: always
+}
+
+export type PurchaseKind = 'rebuy' | 'addOn';
+
+export interface Purchase {
+    playerId: number;
+    kind: PurchaseKind;
+    // At the time it was bought.
+    price: number;
+    chips: number;
+}
+
+// Until when players can enter, and what they can buy. Null: not offered.
+export interface Offers {
+    rebuy: Offer | null;
+    addOn: Offer | null; // one for each player
+    lastEntryLevel: number | null; // late registration ends with it; null: no limit
+}
+
 export interface StandingRow {
     place: number;
     playerId: number;
@@ -76,6 +101,7 @@ export interface StandingRow {
     photoPath?: string | null;
     playtimeSec: number;
     prize: number;
+    paid: number; // the entry fee, rebuys and add-ons
     isSurvivor: boolean; // still playing when finalized: the operator orders these
 }
 
@@ -98,6 +124,9 @@ export interface TournamentResultRow {
     playtime_sec: number;
     prize: number;
     entry_fee: number;
+    rebuys: number;
+    add_ons: number;
+    extra_paid: number; // for the rebuys and add-ons
     name: string | null;
     nickname: string | null;
     photo_path: string | null;
@@ -125,6 +154,7 @@ export interface PlayerHistoryRow {
     playtime_sec: number;
     prize: number;
     entry_fee: number;
+    extra_paid: number; // for rebuys and add-ons
     // Snapshot taken at tournament creation — never re-label history with the
     // current settings currency.
     currency: string;
@@ -145,7 +175,7 @@ export interface PlayerProfileData {
 
 export type SeatLocation = { kind: 'unassigned' } | { kind: 'seat'; tableNumber: number; seatNumber: number };
 
-export type SeatMoveReason = 'random' | 'manual' | 'merge' | 'balance' | 'final-table';
+export type SeatMoveReason = 'random' | 'manual' | 'merge' | 'balance' | 'final-table' | 'undo';
 
 export interface SeatMove {
     playerName: string;
@@ -172,6 +202,12 @@ export interface ProjectorTheme {
     textOutlineWidth: number; // px stroke width
 }
 
+// The volume is never 0, so there is one way to be silent, and it does not lose the volume.
+export interface SoundSettings {
+    volume: number; // percent, from MIN_VOLUME to 100
+    isMuted: boolean;
+}
+
 // Result of the backup export/import IPC calls. `canceled` means the user
 // dismissed the native dialog (not an error). `path` is the written archive
 // (export); `backupPath` is the automatic pre-import safety copy (import).
@@ -184,14 +220,32 @@ export interface BackupOperationResult {
 }
 
 // The settings the operator can change.
-export type SettingKey = 'language' | 'accentColor' | 'currency' | 'projectorTheme';
+export type SettingKey = 'language' | 'accentColor' | 'currency' | 'projectorTheme' | 'sound';
 
 export interface AppSettings {
     language: Language;
     accentColor: AccentName;
     currency: CurrencyCode;
     projector: ProjectorTheme;
+    sound: SoundSettings;
 }
+
+// What the operator can take back.
+export type UndoAction =
+    | 'enter'
+    | 'bust'
+    | 'unbust'
+    | 'seat'
+    | 'move'
+    | 'draw'
+    | 'nextLevel'
+    | 'previousLevel'
+    | 'setTime'
+    | 'prizes'
+    | 'rebuy'
+    | 'addOn'
+    | 'removePurchase'
+    | 'offers';
 
 export interface TournamentState {
     id?: number;
@@ -200,6 +254,8 @@ export interface TournamentState {
     isPaused: boolean;
     playersRemaining: number;
     totalEntries: number;
+    // Late registration ends with this level, or never if it is null. Only a reminder.
+    lateEntry: { lastLevel: number | null; isOpen: boolean };
     currentLevel?: Level;
     nextLevel?: Level;
     levels: Level[];
@@ -216,18 +272,26 @@ export interface TournamentState {
     elapsedTime: number; // seconds the clock has been running
     prizes: Prize[];
     entryFee?: number;
+    totalPaid: number; // by all players together
+    totalChips: number; // of everyone still in
+    // What can be bought, and whether it is still time for it. Null: not offered.
+    rebuy: (Offer & { isOpen: boolean }) | null;
+    addOn: (Offer & { isOpen: boolean }) | null;
+    purchases: Purchase[];
     // Currency snapshot taken at tournament creation — format money with it,
     // not the current settings currency.
     currency?: string;
     // The last attempt to save failed: changes since then would be lost if the
     // app closed now.
     saveFailed: boolean;
+    // The last thing the operator did, if it can be undone: window.api.undo(id).
+    undo?: { id: number; action: UndoAction; playerNames: string[] };
 }
 
 export type SoundCue = 'level-warning' | 'level-start' | 'break-start' | 'eliminate';
 
 // What the operator enters to create a tournament.
-export interface CreateTournamentConfig {
+export interface CreateTournamentConfig extends Offers {
     structureId: number;
     playerIds: number[];
     tableCount: number;

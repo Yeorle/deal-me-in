@@ -32,6 +32,8 @@ const Avatar: React.FC<AvatarProps> = ({ name, photoPath, url, className = 'h-8 
             src={photo && photo !== missing ? photo : DEFAULT_AVATAR}
             onError={() => setMissing(photo)}
             alt=""
+            // Photos from before 1.3 are as large as they came: only read those in view.
+            loading="lazy"
             className={`object-cover ${shape}`}
         />
     );

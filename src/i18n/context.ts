@@ -1,5 +1,5 @@
 import { createContext } from 'react';
-import { AccentName, AppSettings, CurrencyCode, Language, ProjectorTheme } from '../../shared/types';
+import { AccentName, AppSettings, CurrencyCode, Language, ProjectorTheme, SoundSettings } from '../../shared/types';
 import { TranslationKey } from './translations';
 
 export interface SettingsContextValue extends AppSettings {
@@ -13,8 +13,9 @@ export interface SettingsContextValue extends AppSettings {
     setLanguage: (language: Language) => Promise<void>;
     setAccentColor: (accent: AccentName) => Promise<void>;
     setCurrency: (currency: CurrencyCode) => Promise<void>;
-    // Changes part of the design. It shows at once and is undone if it cannot be saved.
+    // These change a part. It counts at once and is undone if it cannot be saved.
     updateProjectorTheme: (patch: Partial<ProjectorTheme>) => Promise<void>;
+    updateSound: (patch: Partial<SoundSettings>) => Promise<void>;
 }
 
 export const SettingsContext = createContext<SettingsContextValue | null>(null);

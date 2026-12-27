@@ -50,7 +50,7 @@ const Modal: React.FC<ModalProps> = ({ title, subtitle, onEscape, error = null, 
             ref={ref}
             aria-labelledby={titleId}
             tabIndex={-1}
-            {...{ closedby: onEscape ? 'closerequest' : 'none' }}
+            closedby={onEscape ? 'closerequest' : 'none'}
             onCancel={handleCancel}
             onClose={handleNativeClose}
             className={`m-auto w-[calc(100%-2rem)] ${WIDTHS[size]} overflow-hidden rounded-xl bg-surface p-0 text-left text-ink shadow-panel outline-none backdrop:bg-ink/50`}

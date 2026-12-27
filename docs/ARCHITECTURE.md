@@ -33,7 +33,7 @@ This document describes how the system is put together. Why it is built this way
 | Concern | Choice |
 | --- | --- |
 | Desktop shell | Electron 45 (macOS 13 or later) |
-| UI | React 18 + React Router 7 (`HashRouter`) |
+| UI | React 19 + React Router 7 (`HashRouter`) |
 | Language | TypeScript (`electron/`, `src/` and their common types in `shared/`) |
 | Build / dev | Vite 8 + `vite-plugin-electron` (`npm run dev` is the only dev command) |
 | Persistence | SQLite via `better-sqlite3` (synchronous, WAL mode) |
@@ -51,8 +51,10 @@ electron/            Main process (Node context)
   tournament/        The live tournament: rules (clock, seating, standings), snapshot, manager
   db/                SQLite: connection, migrations, and the queries by topic
   backup.ts          Full-data backup export/import (.dmibak zip, path rewriting)
+  recovery.ts        What to do at startup when the database is damaged
+  rescue.ts          Reads what can still be read of a damaged database
   media.ts           Player photo and projector image files, media:// protocol
-  display.ts         Which screen the projector opens on
+  display.ts         On which screen the projector opens, and where the control panel
   texts.ts           Menus, dialogs and errors in both languages
 src/                 Renderer (React SPA, no Node access)
   App.tsx            HashRouter routes + sidebar shell
@@ -106,6 +108,7 @@ Key consequences:
 - **Every mutation broadcasts and persists.** The manager writes the state to SQLite and then pushes the snapshot to every registered window. `addWindow()` also sends one snapshot right away, but a new page is not listening yet, so the fetch on mount is what makes a new window render.
 - **Windows must be registered.** `tournamentManager.addWindow(win)` subscribes a window to broadcasts and auto-unsubscribes on `closed`. The main and projector windows are registered; the structure editor is intentionally not (it only edits DB rows and never shows live state).
 - **`HashRouter` is mandatory** because production loads the bundle via `file://`, where path-based routing cannot work.
+- **Pages get no permission** such as the camera, notifications or the location: `refusePermissions()` in `windows.ts` answers no to all of them. A page that ever needs one has to be allowed there.
 
 ## Main process
 
@@ -121,6 +124,9 @@ all the side effects:
 | `clock.ts` | real time into tournament time: levels, late ticks, sleep |
 | `seating.ts` | draws, merging, balancing, the final table |
 | `standings.ts` | eliminations, places and prizes |
+| `rebuys.ts` | rebuys and add-ons |
+| `money.ts` | sums: what was paid, and the chips on the tables |
+| `undo.ts` | copies of the tournament from before each action |
 | `snapshot.ts` | writing and reading the `state` column |
 | `manager.ts` | `TournamentManager`: applies one action, saves once, tells the windows once |
 
@@ -154,14 +160,28 @@ It applies, in this order:
 2. **Auto-merge** (if `autoMerge`): if the field fits into N−1 tables, remove the last table and distribute its players into empty seats elsewhere, then recursively re-check.
 3. **Auto-balance** (if `autoBalance`): while `max − min ≥ 2` players across tables, move one player at a time, drawn at random, from the fullest to the emptiest table.
 
+Moving a player by hand (`seatPlayer()` with someone who has a seat) tidies nothing: evening out the
+tables could send them straight back. The next elimination does.
+
 People waiting for a seat count as playing, so a merge never takes away seats they need.
 `unbustPlayer()` opens a new table when the room is full, which closes again by itself if it
 turns out not to be needed. Nobody else moves until the player sits down.
 
 Every function returns the `SeatMove[]` that happened (`'random' | 'manual' | 'merge' |
-'balance' | 'final-table'`). The manager sends them with `onSeatMoves`, and `SeatMovePopup`
+'balance' | 'final-table' | 'undo'`). The manager sends them with `onSeatMoves`, and `SeatMovePopup`
 in the control panel shows them. If players had to move because of a merge, a balance or the
 final table, the clock pauses.
+
+**Undo.** Every action of the operator goes through `act()` in the manager. It copies the
+`Tournament` first and, if the action changed something, keeps the copy in `UndoHistory`. If the
+action fails halfway, the copy takes its place. `undo(id)` goes back by one:
+
+- The actions on players bring back the whole copy except the clock, which kept running. `movesBetween()` finds out who has to sit somewhere else, and pauses the clock if anyone does.
+- The actions on the clock bring back only the clock, moved on by the time played since (`undoJump()`).
+
+So a new action that changes the tournament must go through `act()`. A change that is made
+outside of it, such as a new name from the roster, has to be made in all the copies as well, or
+the next undo would silently take it back. The history lives in memory only.
 
 **Standings and finalize.** See [Tournament lifecycle](#tournament-lifecycle).
 
@@ -177,6 +197,25 @@ missing migrations run in one transaction, so an update either succeeds complete
 changes nothing. The first one, `baseline`, accepts databases from before versions were
 counted, in any earlier shape. Changes to the `state` JSON *content* are not migrated here;
 `readSnapshot()` handles them with defaults (see the `/edit-tournament-state` skill).
+
+**Damage.** `main.ts` does not call `initDB()` itself but `openOrRecoverDatabase()` in
+`recovery.ts`. It first looks for damage (`findDamage()` in `damage.ts`) with SQLite's
+`quick_check`, on a connection that only reads: closing any other one writes the `-wal` file into
+the database. If there is damage, or opening fails because of it, the operator chooses in a dialog
+of the system: what can still be read, a copy from `backups/`, another file, an empty database, or
+quitting. A locked file, missing rights, a full disk or data from a newer version are not damage:
+they end the start with a message, as does any other error.
+
+- **What can be read** comes from `rescue.ts`: whole tables if possible, otherwise row by row, and
+  tournaments column by column, since the columns after a long `state` share its pages. It passes
+  the same checks as a backup, so exporting, importing and deleting work afterwards. Everything
+  that is missing is listed, before and after.
+- **A replacement** is always a new file, `poker_manager-new.db`, checked and brought up to date.
+  Only then is the damaged file copied to `poker_manager-damaged-….db`, its `-wal` and `-shm` moved
+  there, and the new file renamed over it. In this order there is a database at every moment, and
+  the old `-wal` never lies next to the new one. Whatever fails changes nothing.
+- An empty file is a first start that was cut short (`isNewDatabase()`), unless a `-wal` or a folder
+  with images or copies shows that there was data.
 
 All query functions are thin, synchronous prepared statements. Multi-statement writes
 (`finalizeTournament`, `replaceAllData`) run inside `db.transaction()`.
@@ -208,12 +247,12 @@ standalone.
 | `/structure` | `StructureList` | Structure cards; opens the editor window |
 | `/structure-editor` | `StructureEditor` | Separate window; edits one structure, asks before it discards changes |
 | `/projector` | `ProjectorView` | Separate fullscreen window; room display themed by the projector settings |
-| `/settings` | `Settings` | Language / accent color / currency / backup |
+| `/settings` | `Settings` | Language / accent color / currency / sounds / backup |
 | `/projector-designer` | `ProjectorDesigner` | Theme editor for the projector (background, text color, logo, shadow/outline) with live preview |
 
 Where things are:
 
-- **`src/components/control/`**: the control panel. `LiveTournament` shows the loaded tournament: `ClockPanel` and the tabs (`SeatingPanel`, `LevelsTable`, `PrizesTable`). `TournamentActions` are the buttons beside its name, and `OtherTournaments` switches to another one. `FinalizeStandingsModal` ends a tournament, and `SeatMovePopup` says who has to move.
+- **`src/components/control/`**: the control panel. `LiveTournament` shows the loaded tournament: `ClockPanel` and the tabs (`SeatingPanel`, `LevelsTable`, `PrizesPanel`). `TournamentActions` are the buttons beside its name, and `OtherTournaments` switches to another one. `FinalizeStandingsModal` ends a tournament, and `SeatMovePopup` says who has to move.
 - **`src/components/projector/`**: the projector (`LiveDisplay`, or `IdleDisplay` when nothing runs) and its designer, whose preview is the same `LiveDisplay` in a smaller `ProjectorScreen`. `theme.ts` turns the design into CSS and derives the colours of the panels from it; all sizes come from `size.ts` and are measured on `ProjectorScreen`, not on the window.
 - **`src/components/creator/`** and **`src/components/structure/`**: the form for a new tournament, and the structures. What the forms accept is decided in `tournamentForm.ts` and `structureForm.ts`, which know nothing of React and are covered by `tests/forms.test.ts`.
 - **`src/components/`**: the other pages.
@@ -235,16 +274,18 @@ Tournaments        id · name · start_date · end_date · status('running'|'arc
                    state(JSON) · entry_fee · currency · structure_id · structure_name
 TournamentResults  id · tournament_id(FK, CASCADE) · player_id(FK, no cascade) ·
                    place · playtime_sec · prize · entry_fee ·
+                   rebuys · add_ons · extra_paid ·
                    UNIQUE(tournament_id, player_id)
-Settings           key · value        (language, accentColor, currency, projectorTheme;
-                   and the app's own: activeTournamentId, projectorDisplayId)
+Settings           key · value        (language, accentColor, currency, projectorTheme, sound;
+                   and the app's own: activeTournamentId, projectorDisplayId,
+                   controlPanelPlace)
 ```
 
 Design rules that everything else depends on:
 
 - **Snapshots over joins for money/labels.** `Tournaments` copies `entry_fee`, `currency`, and `structure_name` at creation time, and `TournamentResults` copies `entry_fee` per row — so history stays correct when settings or structures change or get deleted later.
 - **`TournamentResults` is the canonical reporting source.** History and profile pages query it (via `getTournamentResults` / `getPlayerProfile` with their aggregate SQL); nothing re-derives results from the `state` JSON.
-- **Earnings are never stored.** `earnings = prize − entry_fee` is computed on read: per row in the renderer, totals per currency in `getPlayerProfile()`.
+- **Earnings are never stored.** `earnings = prize − entry_fee − extra_paid` is computed on read: per row in the renderer, totals per currency in `getPlayerProfile()`.
 - **Soft delete.** `deletePlayer()` sets `is_deleted = 1`, blanks `name` (legacy `NOT NULL`), nulls the PII columns, deletes the photo file, and scrubs the player from every tournament's `state` JSON snapshot. `getPlayers()` filters deleted rows and `getPlayerProfile()` returns `null` for them; result joins keep them, rendered as `???` (`common.deletedPlayer`). The handler refuses it while the player is in a running tournament: without them, everyone below would move up a place, prizes included.
 - **State snapshots are PII-sanitized.** `toPlayer()` keeps only `id`/`name`/`nickname`/`photo_path` of each player — never `email`.
 - **Units gotcha.** `Structures.data` stores level `duration` in **minutes**; the `createTournament` handler multiplies by 60 once, and everything downstream (engine, timer, state JSON) is in **seconds**.
@@ -284,7 +325,9 @@ TournamentCreator ──createTournament──►   initialize()
 
 Details worth knowing:
 
-- **Places and playtime.** `bustPlayer()` records the elapsed time and an elimination number for the player; both are kept after an un-bust until the player is seated again, so an un-bust by mistake is undone exactly by busting them again. `rankPlayers()` lists survivors first, then eliminated players from last out to first out, and assigns places and prizes in that order. Survivors get the full `elapsedTime` as playtime.
+- **Places and playtime.** `bustPlayer()` records the elapsed time and an elimination number for the player; both are kept after an un-bust until the player is seated again, so an un-bust by mistake is undone exactly by busting them again. `rankPlayers()` lists survivors first, then eliminated players from last out to first out, and assigns places and prizes in that order. Survivors played until now.
+- **Late registration.** `enterPlayers()` adds people from the roster, who wait for a seat like someone who was brought back. `enteredAt` holds the elapsed time when they came, which `rankPlayers()` takes off their playtime.
+- **Rebuys and add-ons.** `buy()` adds a line to `purchases` with the price and the chips of that moment, so changing the offer later (`setOffers()`) does not change what was paid. All sums in `money.ts` come from that list. `removePurchase()` corrects one that was recorded by mistake long ago, when undoing would take back too much. Someone who still plays keeps their seat; someone who is out comes back, and unlike an un-bust their old elimination is forgotten at once. The results store the two counts and `extra_paid`.
 - **`finalize(survivorIds, eliminatedIds)`** takes the order the operator confirmed for both groups. Unknown ids are ignored and players left out keep their order after the others, so nobody is dropped from the results.
 - **`reset()` vs `finalize()`** both archive the tournament and unload it; only `finalize()` stores results.
 - **Multiple running tournaments.** Creating a tournament while another runs first saves the old one; both stay `status='running'`. The ControlPanel lists the others and `switchTournament(id)` re-hydrates the singleton from any running row (always paused after a switch). On app startup, `load()` resumes the running tournament that was last in use, paused.
@@ -295,19 +338,30 @@ Settings live in the SQLite `Settings` key/value table, not in localStorage — 
 windows share them. `SettingsProvider` fetches on mount, subscribes to the
 `onSettingsUpdate` (sent to every window after each change), checks the
 raw values with `parseSettings()`, and exposes `{ language, accentColor, currency,
-projector, t(), tn(), formatMoney(), formatNumber(), formatDuration(), set*, updateProjectorTheme() }` via `useSettings()`.
+projector, sound, t(), tn(), formatMoney(), formatNumber(), formatDuration(), set*, updateProjectorTheme(), updateSound() }` via `useSettings()`.
 
-- **Texts of the main process** (menus, dialogs, errors) are in `electron/texts.ts`, since the two processes share no code outside `shared/`. `applyLanguage()` follows the setting; before the database is open, the language of the system counts.
+- **Texts of the main process** (menus, dialogs, errors) are in `electron/texts.ts`, since the two processes share no code outside `shared/`. `applyLanguage()` sets the language for them.
+- **Language**: until the operator chooses one, nothing is stored and the language of the system counts, also after the import of a backup without one. `chooseLanguage()` in the main process decides, and `getPageSettings()` gives the pages the result, so menus and pages cannot differ. The pages show nothing until they have the settings.
 - **i18n**: `translations.ts` holds flat `en`/`fr` dictionaries; `TranslationKey` is derived from the `en` object so `t()` is fully typed. `{placeholders}` are interpolated by `translate()`.
 - **Accent theming**: `applyAccent()` writes the palette of the accent colour (`src/i18n/accents.ts`) onto CSS custom properties, which the Tailwind tokens refer to. That includes the page (`surface-sunken`), what is empty (`surface-well`) and the calm clock (`panel`). `tests/utils.test.ts` checks that every text can be read on them. `moss`, from before 1.2, is read as `pine`.
 - **Currency**: the *app* currency setting applies to new tournaments. Anything about an existing tournament, live or archived, must use its own snapshot: `formatMoney(amount, tournament.currency)`.
 - **Projector theme**: stored as a JSON blob under the `projectorTheme` key, hardened by `parseProjectorTheme` (hex-color and range validation) so a corrupt value can never break the projector window.
+- **Sound**: a JSON blob under the `sound` key, `{ volume, isMuted }`. The volume is never 0, so muting is the only way to be silent and keeps the volume for later. A damaged value counts as full volume.
 
 ## Media and assets
 
-Player photos and projector images are **not** stored in SQLite. The main process
-copies the source file into `userData/photos/` or `userData/projector/` with a
-`<timestamp>-<rand><ext>` name and stores the absolute path. Renderers load them via
+Player photos and projector images are **not** stored in SQLite. They are files in
+`userData/photos/` and `userData/projector/` with a `<timestamp>-<rand><ext>` name, and the
+database has the absolute path.
+
+- **Projector images** are copied as they are, because they fill a large screen.
+- **Player photos** are made small in the page, when they are picked (`shrinkPhoto()` in
+  `src/utils/photo.ts`): at most 400 px, as WebP. Chromium reads every format it can show there
+  and turns photos the way the phone was held. The page sends the bytes, and `storePhoto()`
+  only takes a small WebP file and chooses its name. Photos from before 1.3 stay as large as
+  they came; `Avatar` reads them only when they are in view.
+
+Renderers load them via
 the custom **`media://` protocol** (`media://local/<encodeURIComponent(path)>` →
 `net.fetch(file-url)`), because in dev the renderer origin is `http://` and Chromium
 blocks `file://` images from non-file origins. The handler refuses paths outside
@@ -318,7 +372,8 @@ with `webUtils.getPathForFile` in the preload (the old `File.path` is empty unde
 sandbox).
 
 Sound cues are bundled mp3s in `src/assets/sounds/`, played only in the primary window
-(see the timer engine section).
+(see the timer engine section). `src/utils/sounds.ts` plays them with the volume of the settings,
+and changes that at once for one that is playing.
 
 ## Backups
 
@@ -363,6 +418,7 @@ Backups from older versions of the app always import; a newer format version is 
 - `npm run dev` — Vite dev server + Electron with HMR for both processes.
 - `npm run build` — type-check → `vite build` (renderer to `dist/`, main/preload to `dist-electron/` via `vite-plugin-electron`) → `electron-builder` (config in `electron-builder.json5`; artifacts under `release/<version>/`, git-ignored). Releases are built on GitHub: see [RELEASING.md](./RELEASING.md).
 - The packaged page gets a strict content security policy, added by `injectCsp` in `vite.config.ts`. Development runs without it, because hot reload needs inline scripts.
+- `electronFuses` in `electron-builder.json5` switches off what the packaged app does not need, such as running as Node. Two stay on for a reason: the debugger, which the smoke test uses, and the privileges of `file://`, without which the pages stay empty. Changing the fuses breaks the signature that Electron has on macOS, so the app must be signed afterwards. electron-builder does that, but in a pull request only with `CSC_FOR_PULL_REQUEST`.
 - `npm run icons` — draws `public/logo.png` (windows, favicon, projector) and the icons in `build/` from `build/logo.svg`, the only one to edit. electron-builder takes `icon.icns` for macOS, where the tile has a margin, and `icon.png` for Windows and Linux.
 - `npm run lint` — ESLint over the repo with `--max-warnings 0`.
 - **`better-sqlite3` is a native module**: it is declared `external` in the main-process build options (`rolldownOptions` in `vite.config.ts`; if that setting stops working, the build still succeeds but the app cannot start, which only the smoke test notices) and loaded from `node_modules` at runtime. Since version 13 it ships ready-made Node-API binaries that work in both Node and Electron, so nothing is compiled on install or when packaging (`npmRebuild` is off), and the tests can use real SQLite. Do not try to bundle it.
@@ -376,8 +432,10 @@ Backups from older versions of the app always import; a newer format version is 
 | `tests/tournament.random.test.ts` | random tournaments, checked against the rules that must always hold |
 | `tests/db.test.ts` | the database and a full backup round trip, with real SQLite in a temporary folder |
 | `tests/backup.test.ts` | reading, checking and rewriting backups |
+| `tests/recovery.test.ts` | finding damage in real files, and every way back to work |
 | `tests/ipc.test.ts`, `tests/texts.test.ts` | the handlers, and the texts of the main process |
 | `tests/forms.test.ts`, `tests/utils.test.ts` | the rules of the forms, the state of the clock, amounts, translations, colours |
+| `tests/sounds.test.ts` | the volume of the sounds, and how it is stored |
 | `tests/projector.test.ts` | the colours and sizes on the projector, and the stored design |
 | `tests/docs.test.ts` | links and file names in the documentation |
 | `tests/website.test.ts` | the website links to every file of a release, and has all its own files |

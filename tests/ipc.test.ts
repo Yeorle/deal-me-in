@@ -46,6 +46,9 @@ describe('creating a tournament', () => {
         autoMerge: true,
         shuffleFinalTable: true,
         entryFee: 12.5,
+        lastEntryLevel: 4,
+        rebuy: { price: 12.5, chips: 5000, lastLevel: 4 },
+        addOn: null,
         prizes: [
             { place: 1, amount: 20 },
             { place: 3, amount: 5 },
@@ -64,8 +67,22 @@ describe('creating a tournament', () => {
         ['half a seat', { maxPlayersPerTable: 8.5 }],
         ['a huge table', { maxPlayersPerTable: 1e9 }],
         ['a negative fee', { entryFee: -1 }],
+        ['a level that does not exist', { lastEntryLevel: 0 }],
+        ['half a level', { lastEntryLevel: 1.5 }],
+        ['a rebuy that pays the player', { rebuy: { price: -5, chips: 100, lastLevel: null } }],
+        ['an add-on without chips', { addOn: { price: 5, chips: 0, lastLevel: null } }],
+        ['a rebuy until level 0', { rebuy: { price: 5, chips: 100, lastLevel: 0 } }],
         ['a fee that is not a number', { entryFee: NaN }],
         ['a prize for place 0', { prizes: [{ place: 0, amount: 10 }] }],
+        [
+            'two prizes for one place',
+            {
+                prizes: [
+                    { place: 1, amount: 10 },
+                    { place: 1, amount: 5 },
+                ],
+            },
+        ],
         ['a negative prize', { prizes: [{ place: 1, amount: -10 }] }],
     ])('refuses %s', (_what, change) => {
         expect(() => checkConfig({ ...config, ...change })).toThrow();

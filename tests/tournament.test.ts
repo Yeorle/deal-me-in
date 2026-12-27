@@ -66,6 +66,9 @@ function initialize(
             startingChips,
             prizes,
             entryFee: meta.entryFee,
+            lastEntryLevel: 1,
+            rebuy: { price: 20, chips: 5000, lastLevel: 1 },
+            addOn: { price: 10, chips: 3000, lastLevel: null },
             currency: meta.currency,
             tableCount,
         },
@@ -208,6 +211,52 @@ describe('seating', () => {
                 .find((t) => t.tableNumber === empty.tableNumber)!
                 .seats.find((s) => s.seatNumber === empty.seatNumber)!.player!.id,
         ).toBe(1);
+    });
+});
+
+describe('moving a player who has a seat', () => {
+    const seatsOf = (manager: TournamentManager) =>
+        manager.getState().tables.map((table) => table.seats.map((seat) => seat.player?.id ?? null));
+
+    it('moves them to a free seat and leaves everyone else where they are', () => {
+        const manager = setup({ players: 6, playersPerTable: 5 }); // three at each table
+        const window = fakeWindow();
+        manager.addWindow(window);
+        manager.startTimer();
+        const [first, second] = seatsOf(manager);
+        manager.seatPlayer(first[0]!, 2, 5);
+        // Uneven by two, but the operator wants it so.
+        expect(seatsOf(manager)).toEqual([
+            [null, ...first.slice(1)],
+            [...second.slice(0, 4), first[0]],
+        ]);
+        expect(manager.getState()).toMatchObject({ isPaused: false, undo: { action: 'move' }, playersRemaining: 6 });
+        expect(window.webContents.send).toHaveBeenLastCalledWith('onSeatMoves', [
+            {
+                playerName: `Player ${first[0]}`,
+                from: { kind: 'seat', tableNumber: 1, seatNumber: 1 },
+                to: { kind: 'seat', tableNumber: 2, seatNumber: 5 },
+                reason: 'manual',
+            },
+        ]);
+        manager.pauseTimer();
+
+        manager.undo(manager.getState().undo!.id);
+        expect(seatsOf(manager)).toEqual([first, second]);
+    });
+
+    it('refuses a seat that is taken, their own, or not there, and someone who is out', () => {
+        const manager = setup({ players: 7, playersPerTable: 5, autoMerge: false, autoBalance: false });
+        const [first, second] = seatsOf(manager);
+        const [out, ...others] = first.filter((id) => id !== null);
+        manager.bustPlayer(out);
+        const before = manager.getState();
+        manager.seatPlayer(others[0], 2, second.findIndex((id) => id !== null) + 1);
+        manager.seatPlayer(others[0], 1, first.indexOf(others[0]) + 1);
+        manager.seatPlayer(others[0], 9, 1);
+        manager.seatPlayer(others[0], 1, 9);
+        manager.seatPlayer(out, 1, 1);
+        expect(manager.getState()).toEqual(before);
     });
 });
 
@@ -804,6 +853,14 @@ describe('updatePlayerInfo (roster edit while running)', () => {
         const seated1 = state.tables.flatMap((t) => t.seats).find((s) => s.player?.id === 1)?.player;
         expect(seated1?.name).toBe('Renamed');
         expect(seated1?.photo_path).toBe('/new/path.png');
+
+        manager.updatePlayerInfo(1, { photo_path: null });
+        const without = manager
+            .getState()
+            .tables.flatMap((t) => t.seats)
+            .find((s) => s.player?.id === 1)?.player;
+        expect(without?.name).toBe('Renamed');
+        expect(without?.photo_path).toBeUndefined();
 
         manager.updatePlayerInfo(2, { name: 'Busted Renamed' });
         expect(manager.getState().bustedPlayers.find((p) => p.id === 2)?.name).toBe('Busted Renamed');
@@ -1807,5 +1864,417 @@ describe('rules the operator relies on', () => {
         vi.advanceTimersByTime(5_000);
         expect(manager.getState().isPaused).toBe(true);
         expect(logged).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe('rebuys and add-ons', () => {
+    const REBUY = { price: 20, chips: 5000, lastLevel: 1 };
+    const paid = (manager: TournamentManager, id: number) =>
+        manager.getStandings().find((r) => r.playerId === id)!.paid;
+
+    it('leaves a player who buys in again in their seat', () => {
+        const manager = setup({ players: 6 });
+        manager.startTimer();
+        const before = manager.getState();
+        manager.buy(1, 'rebuy');
+        const after = manager.getState();
+        expect(after.tables).toEqual(before.tables);
+        expect(after).toMatchObject({ isPaused: false, playersRemaining: 6, totalEntries: 6 });
+        expect(after).toMatchObject({ totalPaid: 320, totalChips: 65000 });
+        expect(paid(manager, 1)).toBe(70);
+        expect(paid(manager, 2)).toBe(50);
+        manager.pauseTimer();
+    });
+
+    it('brings back a player who is out, whose next elimination is a new one', () => {
+        const manager = setup({ players: 6 });
+        manager.bustPlayer(1);
+        manager.bustPlayer(2);
+        manager.buy(1, 'rebuy');
+        expect(manager.getState().unassignedPlayers.map((p) => p.id)).toEqual([1]);
+        // Out again before they sat down: not the correction of a mistake.
+        manager.bustPlayer(1);
+        expect(manager.getState().bustedPlayers.map((p) => p.id)).toEqual([2, 1]);
+        expect(paid(manager, 1)).toBe(70);
+    });
+
+    it('counts someone who still waits after an un-bust as back in play', () => {
+        const manager = setup({ players: 6 });
+        for (const id of [1, 2, 3]) manager.bustPlayer(id);
+        manager.unbustPlayer(1);
+        manager.buy(1, 'rebuy');
+        manager.bustPlayer(1); // before they got a seat
+        expect(manager.getState().bustedPlayers.map((p) => p.id)).toEqual([2, 3, 1]);
+    });
+
+    it('can take back one that was recorded by mistake, long after', () => {
+        const manager = setup({ players: 6 });
+        manager.buy(1, 'rebuy');
+        manager.setOffers({ rebuy: { price: 30, chips: 8000, lastLevel: null }, addOn: null, lastEntryLevel: null });
+        manager.buy(1, 'rebuy');
+        manager.buy(2, 'rebuy');
+        manager.bustPlayer(1);
+        manager.removePurchase(1, 'rebuy');
+        expect(paid(manager, 1)).toBe(70); // the last one is gone
+        expect(paid(manager, 2)).toBe(80);
+        expect(manager.getState().bustedPlayers.map((p) => p.id)).toEqual([1]);
+        const { undo } = manager.getState();
+        manager.removePurchase(1, 'addOn');
+        manager.removePurchase(3, 'rebuy');
+        expect(manager.getState().undo).toEqual(undo);
+    });
+
+    it('sells one add-on to each player who is still in', () => {
+        const manager = setup({ players: 6 });
+        manager.bustPlayer(1);
+        manager.buy(1, 'addOn');
+        manager.buy(2, 'addOn');
+        manager.buy(2, 'addOn');
+        manager.buy(99, 'addOn');
+        manager.buy(99, 'rebuy');
+        expect(manager.getState().purchases).toEqual([{ playerId: 2, kind: 'addOn', price: 10, chips: 3000 }]);
+    });
+
+    it('sells nothing that is not offered', () => {
+        const manager = setup({ players: 6 });
+        manager.setOffers({ rebuy: null, addOn: null, lastEntryLevel: null });
+        const before = manager.getState();
+        manager.buy(1, 'rebuy');
+        manager.buy(1, 'addOn');
+        expect(manager.getState()).toEqual(before);
+    });
+
+    it('keeps what was paid when the price changes', () => {
+        const manager = setup({ players: 6 });
+        manager.buy(1, 'rebuy');
+        manager.setOffers({ rebuy: { price: 30, chips: 8000, lastLevel: null }, addOn: null, lastEntryLevel: 3 });
+        manager.buy(1, 'rebuy');
+        expect(paid(manager, 1)).toBe(100);
+        expect(manager.getState().totalChips).toBe(73000);
+        expect(manager.getState().lateEntry.lastLevel).toBe(3);
+    });
+
+    it('says when the time for it is over, and still allows it', () => {
+        const manager = setup({ players: 6 });
+        expect(manager.getState()).toMatchObject({ rebuy: { ...REBUY, isOpen: true }, addOn: { isOpen: true } });
+        manager.goToNextLevel();
+        expect(manager.getState()).toMatchObject({ rebuy: { isOpen: false }, addOn: { isOpen: true } });
+        manager.buy(1, 'rebuy');
+        expect(paid(manager, 1)).toBe(70);
+    });
+
+    it('is undone with everything it brought', () => {
+        const manager = setup({ players: 6 });
+        manager.bustPlayer(1);
+        const { tables, bustedPlayers, totalPaid, totalChips } = manager.getState();
+        manager.buy(1, 'rebuy');
+        expect(manager.getState().undo).toMatchObject({ action: 'rebuy', playerNames: ['Player 1'] });
+        manager.undo(manager.getState().undo!.id);
+        expect(manager.getState()).toMatchObject({ tables, bustedPlayers, totalPaid, totalChips, purchases: [] });
+    });
+
+    it('comes through a restart into the results', () => {
+        const manager = setup({ players: 3, prizes: [{ place: 1, amount: 200 }] });
+        manager.buy(1, 'rebuy');
+        manager.buy(1, 'rebuy');
+        manager.buy(1, 'addOn');
+        const state = JSON.stringify(vi.mocked(updateTournamentState).mock.calls.at(-1)![1]);
+        vi.mocked(getRunningTournament).mockReturnValueOnce(savedRow({ state }));
+        const restarted = newManager();
+        restarted.load();
+        const { purchases, totalPaid, totalChips, rebuy, addOn } = manager.getState();
+        expect(restarted.getState()).toMatchObject({ purchases, totalPaid, totalChips, rebuy, addOn });
+        restarted.finalize([1, 2, 3]);
+        const [, results] = vi.mocked(finalizeTournament).mock.calls.at(-1)!;
+        expect(results[0]).toMatchObject({ player_id: 1, entry_fee: 50, rebuys: 2, add_ons: 1, extra_paid: 50 });
+        expect(results[1]).toMatchObject({ player_id: 2, entry_fee: 50, rebuys: 0, add_ons: 0, extra_paid: 0 });
+    });
+
+    it('reads a damaged state without inventing money', () => {
+        const good = { playerId: 1, kind: 'rebuy', price: 20, chips: 5000 };
+        const bad = [null, { ...good, price: '20' }, { ...good, kind: 'gift' }, { ...good, chips: -1 }, { price: 5 }];
+        const prizes = [1, 1e12, 2.5].map((place) => ({ place, amount: 10 }));
+        const state = { prizes, purchases: [good, ...bad], rebuy: { price: 5 }, addOn: 'yes', lastEntryLevel: -3 };
+        vi.mocked(getRunningTournament).mockReturnValueOnce(savedRow({ state: JSON.stringify(state) }));
+        const manager = newManager();
+        manager.load();
+        expect(manager.getState()).toMatchObject({
+            prizes: [{ place: 1, amount: 10 }],
+            purchases: [good],
+            rebuy: null,
+            addOn: null,
+            lateEntry: { lastLevel: null },
+        });
+    });
+});
+
+describe('changing the prizes', () => {
+    it('counts for the standings, survives a restart, and can be undone', () => {
+        const manager = setup({ players: 3, prizes: [{ place: 1, amount: 150 }] });
+        expect(manager.getState().totalPaid).toBe(150);
+        manager.enterPlayers([{ id: 20, name: 'Late' }]);
+        expect(manager.getState().totalPaid).toBe(200);
+        manager.setPrizes([
+            { place: 3, amount: 50 },
+            { place: 1, amount: 150 },
+        ]);
+        expect(manager.getStandings().map((r) => r.prize)).toEqual([150, 0, 50, 0]);
+        expect(manager.getState().prizes.map((p) => p.place)).toEqual([1, 3]);
+
+        const state = JSON.stringify(vi.mocked(updateTournamentState).mock.calls.at(-1)![1]);
+        vi.mocked(getRunningTournament).mockReturnValueOnce(savedRow({ state }));
+        const restarted = newManager();
+        restarted.load();
+        expect(restarted.getState().prizes).toEqual(manager.getState().prizes);
+
+        manager.undo(manager.getState().undo!.id);
+        expect(manager.getState().prizes).toEqual([{ place: 1, amount: 150 }]);
+        expect(manager.getState().totalEntries).toBe(4);
+    });
+});
+
+describe('late registration', () => {
+    const late = (id: number): Player => ({ id, name: `Late ${id}`, email: 'late@example.com' }) as Player;
+
+    beforeEach(() => {
+        vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'], now: 1_700_000_000_000 });
+    });
+    afterEach(() => {
+        vi.useRealTimers();
+    });
+
+    it('adds a player who waits for a seat, while the clock runs on', () => {
+        const manager = setup({ players: 8 });
+        manager.startTimer();
+        vi.advanceTimersByTime(100_000);
+        manager.enterPlayers([late(20)]);
+        const state = manager.getState();
+        expect(state).toMatchObject({ isPaused: false, totalEntries: 9, playersRemaining: 9 });
+        expect(state.unassignedPlayers).toEqual([{ id: 20, name: 'Late 20' }]); // no email address
+        expect(state.undo).toMatchObject({ action: 'enter', playerNames: ['Late 20'] });
+    });
+
+    it('counts their playing time from when they came, also after a restart', () => {
+        let manager = setup({ players: 8 });
+        manager.startTimer();
+        vi.advanceTimersByTime(100_000);
+        manager.enterPlayers([late(20), late(21)]);
+        manager.randomizeSeating();
+        manager.startTimer(); // in case someone had to move
+        vi.advanceTimersByTime(50_000);
+        manager.pauseTimer();
+        const state = JSON.stringify(vi.mocked(updateTournamentState).mock.calls.at(-1)![1]);
+        vi.mocked(getRunningTournament).mockReturnValueOnce(savedRow({ state }));
+        manager = newManager();
+        manager.load();
+        manager.bustPlayer(20);
+        manager.bustPlayer(1);
+        const playtime = Object.fromEntries(manager.getStandings().map((r) => [r.playerId, r.playtimeSec]));
+        expect(playtime).toMatchObject({ 20: 50, 1: 150, 21: 50, 2: 150 });
+    });
+
+    it('opens a table when the room is full', () => {
+        const manager = setup({ players: 9, playersPerTable: 9 });
+        manager.enterPlayers([late(20)]);
+        expect(manager.getState().tables).toHaveLength(2);
+        manager.randomizeSeating();
+        expect(tableCounts(manager)).toEqual([5, 5]);
+    });
+
+    it('works before the first draw', () => {
+        const manager = setup({ players: 9 });
+        manager.undo(manager.getState().undo!.id); // the draw
+        manager.enterPlayers([late(20)]);
+        expect(manager.getState().tables).toEqual([]);
+        manager.randomizeSeating();
+        expect(seatedCount(manager)).toBe(10);
+    });
+
+    it('never enters anyone twice, whether they play, wait or are out', () => {
+        const manager = setup({ players: 9 });
+        manager.bustPlayer(1);
+        manager.bustPlayer(2);
+        manager.unbustPlayer(2);
+        const before = manager.getState();
+        manager.enterPlayers([late(1), late(2), late(3)]);
+        expect(manager.getState()).toEqual(before);
+        manager.enterPlayers([late(3), late(20)]);
+        expect(manager.getState().totalEntries).toBe(10);
+    });
+
+    it('says when it is over, and goes on to accept players', () => {
+        const manager = newManager();
+        initialize(
+            manager,
+            fakeWindow(),
+            [
+                { smallBlind: 100, bigBlind: 200, duration: 900 },
+                { smallBlind: 0, bigBlind: 0, duration: 600, isBreak: true },
+                { smallBlind: 200, bigBlind: 400, duration: 900 },
+            ],
+            makePlayers(5),
+            9,
+            'Until the end of level 1',
+            true,
+            true,
+            true,
+            10000,
+            [],
+            { entryFee: 0, currency: 'EUR', structureId: 1, structureName: 'S' },
+        );
+        expect(manager.getState().lateEntry).toEqual({ lastLevel: 1, isOpen: true });
+        manager.goToNextLevel();
+        expect(manager.getState().lateEntry.isOpen).toBe(true); // the break after it
+        manager.goToNextLevel();
+        expect(manager.getState().lateEntry.isOpen).toBe(false);
+        manager.enterPlayers([late(20)]);
+        expect(manager.getState().totalEntries).toBe(6);
+        manager.goToPreviousLevel();
+        expect(manager.getState().lateEntry.isOpen).toBe(true);
+    });
+});
+
+describe('undo', () => {
+    const undoLast = (manager: TournamentManager) => manager.undo(manager.getState().undo!.id);
+    const seating = (manager: TournamentManager) => {
+        const { tables, unassignedPlayers, bustedPlayers } = manager.getState();
+        return { tables, unassignedPlayers, bustedPlayers };
+    };
+
+    beforeEach(() => {
+        vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'], now: 1_700_000_000_000 });
+    });
+    afterEach(() => {
+        vi.useRealTimers();
+    });
+
+    it('takes back an elimination with the merge it caused, and says who has to go back', () => {
+        const manager = setup({ players: 10, playersPerTable: 9 });
+        const window = fakeWindow();
+        manager.addWindow(window);
+        const before = seating(manager);
+        manager.startTimer();
+        vi.advanceTimersByTime(60_000);
+        manager.bustPlayer(3); // nine left: one table closes
+        expect(manager.getState().tables).toHaveLength(1);
+        expect(manager.getState().undo).toMatchObject({ action: 'bust', playerNames: ['Player 3'] });
+
+        vi.mocked(window.webContents.send).mockClear();
+        undoLast(manager);
+        expect(seating(manager)).toEqual(before);
+        // The time was played, whoever was eliminated.
+        expect(manager.getState()).toMatchObject({ isPaused: true, elapsedTime: 60, timeLeftInLevel: 840 });
+        const [, moves] = vi.mocked(window.webContents.send).mock.calls.find(([event]) => event === 'onSeatMoves')!;
+        expect((moves as { reason: string }[]).every((m) => m.reason === 'undo')).toBe(true);
+    });
+
+    it('leaves the clock running when nobody has to move', () => {
+        const manager = setup({ players: 8 });
+        manager.startTimer();
+        manager.bustPlayer(3);
+        vi.advanceTimersByTime(30_000);
+        undoLast(manager);
+        expect(manager.getState()).toMatchObject({ isPaused: false, elapsedTime: 30, playersRemaining: 8 });
+        // Eliminated for real later, they get the later time.
+        vi.advanceTimersByTime(30_000);
+        manager.bustPlayer(3);
+        expect(manager.getStandings().at(-1)).toMatchObject({ playerId: 3, playtimeSec: 60 });
+    });
+
+    it('keeps a level that began after the elimination', () => {
+        const manager = setup({ players: 8 });
+        manager.startTimer();
+        vi.advanceTimersByTime(890_000);
+        manager.bustPlayer(3);
+        vi.advanceTimersByTime(20_000);
+        undoLast(manager);
+        expect(manager.getState()).toMatchObject({ currentLevelIndex: 1, timeLeftInLevel: 890, elapsedTime: 910 });
+    });
+
+    it('takes back a level that was skipped as if it had never happened', () => {
+        const manager = setup();
+        manager.startTimer();
+        vi.advanceTimersByTime(300_000);
+        manager.goToNextLevel();
+        vi.advanceTimersByTime(20_000);
+        manager.bustPlayer(1);
+        undoLast(manager); // the elimination: the level stays
+        expect(manager.getState()).toMatchObject({ currentLevelIndex: 1, timeLeftInLevel: 880 });
+        undoLast(manager);
+        expect(manager.getState()).toMatchObject({ currentLevelIndex: 0, timeLeftInLevel: 580, elapsedTime: 320 });
+        // The clock goes on from there.
+        manager.startTimer();
+        vi.advanceTimersByTime(10_000);
+        expect(manager.getState()).toMatchObject({ currentLevelIndex: 0, timeLeftInLevel: 570, elapsedTime: 330 });
+    });
+
+    it('goes on to the next level when the one it goes back to would have ended', () => {
+        const manager = setup();
+        manager.startTimer();
+        vi.advanceTimersByTime(100_000);
+        manager.setTimeLeftInLevel(5);
+        manager.setTimeLeftInLevel(900);
+        vi.advanceTimersByTime(20_000);
+        undoLast(manager); // five seconds were left, twenty have been played
+        expect(manager.getState()).toMatchObject({ currentLevelIndex: 1, timeLeftInLevel: 885 });
+    });
+
+    it('does nothing for an action that is not the last one anymore', () => {
+        const manager = setup();
+        manager.bustPlayer(1);
+        const { id } = manager.getState().undo!;
+        manager.bustPlayer(2);
+        const before = manager.getState();
+        manager.undo(id);
+        expect(manager.getState()).toEqual(before);
+        // A double click.
+        manager.undo(before.undo!.id);
+        manager.undo(before.undo!.id);
+        expect(manager.getState().bustedPlayers.map((p) => p.id)).toEqual([1]);
+    });
+
+    it('does not remember actions that changed nothing', () => {
+        const manager = setup();
+        manager.bustPlayer(1);
+        const { undo } = manager.getState();
+        manager.bustPlayer(1);
+        manager.unbustPlayer(2);
+        manager.seatPlayer(2, 1, 1);
+        manager.randomizeSeating();
+        manager.setTimeLeftInLevel(manager.getState().timeLeftInLevel);
+        expect(manager.getState().undo).toEqual(undo);
+    });
+
+    it('keeps a name and a photo that were changed in the meantime', () => {
+        const manager = setup();
+        manager.bustPlayer(1);
+        manager.updatePlayerInfo(1, { name: 'New Name', photo_path: null });
+        expect(manager.getState().undo!.playerNames).toEqual(['New Name']);
+        undoLast(manager);
+        expect(manager.getStandings().find((r) => r.playerId === 1)).toMatchObject({ name: 'New Name' });
+    });
+
+    it('forgets everything when another tournament is opened', () => {
+        const manager = setup();
+        manager.bustPlayer(1);
+        const { id } = manager.getState().undo!;
+        manager.reset();
+        expect(manager.getState().undo).toBeUndefined();
+        manager.undo(id);
+        expect(manager.getState().isActive).toBe(false);
+    });
+
+    it('changes nothing when an action fails halfway', () => {
+        const manager = setup({ players: 20 }); // three tables, evened out after a bust
+        const before = manager.getState();
+        vi.spyOn(Array.prototype, 'toSorted').mockImplementation(() => {
+            throw new Error('broken');
+        });
+        try {
+            expect(() => manager.bustPlayer(1)).toThrow('broken');
+        } finally {
+            vi.restoreAllMocks();
+        }
+        expect(manager.getState()).toEqual(before);
     });
 });

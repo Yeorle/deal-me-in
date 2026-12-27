@@ -14,6 +14,27 @@ after each change. Windows keep nothing. Sending everything costs about 2 ms a s
 They change one plain object. That makes them easy to test, also with thousands of random
 tournaments, and it makes features such as undo a matter of keeping a copy of that object.
 
+## Rebuys are a list, not a counter
+
+Each one is written down with its price and its chips. With a counter, a price that is corrected in
+the middle of the night would change what everyone paid before. The list also makes the totals
+easy to check.
+
+## Limits by level are reminders
+
+Late registration, rebuys and add-ons end with a level the operator chose, and the app says so. It
+does not refuse anyone after it: the operator may have forgotten to enter a player who sat down in time, or make
+an exception. An app that knows better than the person running the night leads to wrong results,
+because people find a way around it. The break after the last level still counts, since that is
+when people register.
+
+## Undoing an elimination does not turn back the clock
+
+The time was played, whoever was out. So undo brings back the players and leaves the clock alone,
+and only undoing a change of the clock changes the clock. It lands where the clock would be
+without the mistake, not where it was: a level skipped by accident is often noticed late. There
+is no redo, so the app asks first and says what it will take back.
+
 ## The state is stored as JSON, and read with suspicion
 
 A tournament is saved after every action and every second. One column of JSON is simple and fast
@@ -35,12 +56,27 @@ change what happened in the past.
 Their name, email address and photo are removed everywhere. The row stays, so that the places and
 prizes of the others stay right. They appear as `???`.
 
+## Player photos are stored small, but old ones are left alone
+
+A photo of a phone is 4 MB and takes 50 MB of memory to show, for a circle of 72 px. New photos
+are made small. Those stored by older versions are not converted: the app has the only copy of
+some of them, and a mistake would damage it for good. Choosing the photo again makes it small.
+
 ## A backup is JSON in a zip file, not a copy of the database
 
 The database contains full paths to photos, which are wrong on another computer. In JSON they are
 easy to rewrite, columns that are missing in an old backup get a default, and people can look
 inside. An import replaces everything: merging two sets of players and results has no right
 answer in many cases.
+
+## A damaged database is looked for at every start, and never opened
+
+SQLite only notices a damaged page when it reads it, which can be weeks later or in the middle of
+a night. Checking everything takes some milliseconds. Often only the state of an old tournament is
+damaged, which nobody needs, and then an old copy would lose more than the damage did. But opening
+the file as it is does not work either: updates, exports, imports and deletions fail as soon as
+they come across the damage. So the app copies everything it can read to a new database, says what
+is missing, and keeps the damaged file.
 
 ## After an import the windows reload, the app does not restart
 

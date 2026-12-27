@@ -1,8 +1,8 @@
-import type { Level, Player, Prize, Table } from '../../shared/types';
+import type { Level, Offers, Player, Prize, Purchase, Table } from '../../shared/types';
 
 // Everything there is to know about a tournament, as plain data. The modules in this
 // folder contain the rules and change it in place; manager.ts saves and shows it.
-export interface Tournament {
+export interface Tournament extends Offers {
     name: string;
     levels: Level[]; // durations in seconds
     currentLevelIndex: number;
@@ -14,14 +14,17 @@ export interface Tournament {
     unassignedPlayers: Player[]; // waiting for a seat
     bustedPlayers: Player[]; // in the order they went out
 
-    // How each player went out, by player id: the elapsed time, which is their playtime,
-    // and a number that increases with every elimination. Bringing a player back keeps
+    // The elapsed time when a player entered late, by player id. Nobody else is in here.
+    enteredAt: Record<number, number>;
+
+    // How each player went out, by player id: the elapsed time, and a number that increases with every elimination. Bringing a player back keeps
     // both until they are seated again, so that a mistake can be corrected by busting
     // them again: they get their own place and playtime back.
     bustElapsed: Record<number, number>;
     bustNumber: Record<number, number>;
 
     totalEntries: number;
+    purchases: Purchase[]; // rebuys and add-ons, in the order they were bought
     playersPerTable: number;
     tableCount: number; // tables the operator asked for; only the first seating uses it
     autoBalance: boolean;
@@ -49,9 +52,14 @@ export function emptyTournament(): Tournament {
         tables: [],
         unassignedPlayers: [],
         bustedPlayers: [],
+        enteredAt: {},
         bustElapsed: {},
         bustNumber: {},
         totalEntries: 0,
+        lastEntryLevel: null,
+        rebuy: null,
+        addOn: null,
+        purchases: [],
         playersPerTable: DEFAULT_PLAYERS_PER_TABLE,
         tableCount: 0,
         autoBalance: true,
@@ -74,9 +82,12 @@ export type NewTournament = Pick<
     | 'shuffleFinalTable'
     | 'startingChips'
     | 'prizes'
+    | keyof Offers
     | 'entryFee'
     | 'currency'
 > & { players: Player[]; tableCount?: number };
+
+const byPlace = (prizes: Prize[]) => prizes.toSorted((a, b) => a.place - b.place);
 
 export function newTournament({ players, tableCount = 0, ...options }: NewTournament): Tournament {
     return {
@@ -84,11 +95,31 @@ export function newTournament({ players, tableCount = 0, ...options }: NewTourna
         ...options,
         tableCount,
         playersPerTable: validTableSize(options.playersPerTable),
-        prizes: options.prizes.toSorted((a, b) => a.place - b.place),
+        prizes: byPlace(options.prizes),
         timeLeftInLevel: options.levels[0]?.duration ?? 0,
         unassignedPlayers: players.map(toPlayer),
         totalEntries: players.length,
     };
+}
+
+// Late registration: they wait for a seat. Returns those who were not in the tournament yet.
+export function enter(t: Tournament, players: Player[]): Player[] {
+    const newPlayers = players.filter((player) => !everyone(t).some((p) => p.id === player.id)).map(toPlayer);
+    for (const { id } of newPlayers) t.enteredAt[id] = t.elapsedTime;
+    t.unassignedPlayers.push(...newPlayers);
+    t.totalEntries += newPlayers.length;
+    return newPlayers;
+}
+
+export function changePrizes(t: Tournament, prizes: Prize[]) {
+    t.prizes = byPlace(prizes);
+}
+
+// Whether something that ends with a level is still possible. Players count levels without the
+// breaks, and the break after the last level still belongs to it: people register then.
+export function isOpenUntil(t: Tournament, lastLevel: number | null): boolean {
+    const level = t.levels.slice(0, t.currentLevelIndex + 1).filter((l) => !l.isBreak).length;
+    return lastLevel === null || level <= lastLevel;
 }
 
 // Seating divides by this number and builds that many seats, so it must be sane.
@@ -108,3 +139,5 @@ export function survivors(t: Tournament): Player[] {
     const seated = t.tables.flatMap((table) => table.seats.flatMap((seat) => seat.player ?? []));
     return [...seated, ...t.unassignedPlayers];
 }
+
+export const everyone = (t: Tournament): Player[] => [...survivors(t), ...t.bustedPlayers];

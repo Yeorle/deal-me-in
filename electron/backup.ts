@@ -12,6 +12,7 @@ import {
     TournamentResultExportRow,
     SettingExportRow,
 } from './db';
+import { damageIn } from './db/damage';
 import { UserError } from './texts';
 
 // Full-data backup archive (.dmibak — a plain zip):
@@ -29,7 +30,8 @@ import { UserError } from './texts';
 // under vitest with `electron` and `./db` mocked.
 
 export const BACKUP_FORMAT = 'dealmein-backup';
-export const BACKUP_FORMAT_VERSION = 1;
+// 2: results count rebuys and add-ons. Without them, an older app would show wrong earnings.
+export const BACKUP_FORMAT_VERSION = 2;
 
 // Import guards against a zip bomb / pathological archive. Backups hold small
 // JSON plus user photos, so these are far above any legitimate payload while
@@ -322,6 +324,9 @@ export function validateDump(json: unknown): DataDumpRows {
         playtime_sec: numInt(r.playtime_sec, 0),
         prize: num(r.prize, 0),
         entry_fee: num(r.entry_fee, 0),
+        rebuys: numInt(r.rebuys, 0),
+        add_ons: numInt(r.add_ons, 0),
+        extra_paid: num(r.extra_paid, 0),
     }));
     const settings = (d.settings as Raw[]).map((s): SettingExportRow => {
         if (typeof s.key !== 'string' || !s.key) {
@@ -388,8 +393,19 @@ export function sanitizeZipEntryName(entryName: string): { folder: 'photos' | 'p
 // ---------------------------------------------------------------------------
 // IO — main process only.
 
+// Damage that turns up while the app runs also stops an import, which exports first. At the next
+// start the app finds it and saves what it can (rescue.ts).
+function readAllRows(): DataDumpRows {
+    try {
+        return getAllRowsForExport();
+    } catch (e) {
+        if (damageIn(e)) throw new UserError('backup.databaseDamaged', {}, { cause: e });
+        throw e;
+    }
+}
+
 export function exportAllData(targetFilePath: string, userDataDir?: string): void {
-    const rows = getAllRowsForExport();
+    const rows = readAllRows();
     // Explicit root (or the app userData) so export only ever packs files the
     // app manages — never an arbitrary path that happens to sit in the DB.
     const { dump, files } = relativizeDump(rows, userDataDir ?? app.getPath('userData'));
@@ -458,6 +474,8 @@ function readArchive(filePath: string): { zip: AdmZip; dump: DataDumpRows } {
     return { zip, dump };
 }
 
+export const shortList = (files: string[]) => files.slice(0, 5).join(', ') + (files.length > 5 ? ', …' : '');
+
 // The data was replaced, but images could not be written afterwards. The caller must load
 // the imported data as after any other import: going on with the tournament in memory would
 // overwrite it.
@@ -466,10 +484,9 @@ export class MediaExtractionError extends UserError {
         failedEntries: string[],
         readonly safetyBackupPath: string,
     ) {
-        const shown = failedEntries.slice(0, 5).join(', ');
         super('backup.missingImages', {
             n: failedEntries.length,
-            files: failedEntries.length > 5 ? `${shown}, …` : shown,
+            files: shortList(failedEntries),
             path: safetyBackupPath,
         });
     }
@@ -487,47 +504,60 @@ function parseJsonEntry(zip: AdmZip, entryName: string): unknown {
     }
 }
 
-// Full replace. Validates the entire archive before the first write (row
-// shapes AND referential integrity/uniqueness, so the swap below cannot throw
-// on well-formed-but-inconsistent data), then writes a safety backup of the
-// current data, swaps the DB contents in one transaction, and only then
-// extracts media files — a failed import must not clobber existing photos.
+export interface Backup {
+    rows: DataDumpRows; // with paths to the images on this computer
+    writeImages: () => string[]; // returns those that could not be written
+}
+
+// Validates the entire archive before the first write: row shapes AND referential
+// integrity/uniqueness, so replaceAllData() cannot throw on well-formed-but-inconsistent
+// data. Write the images only once the rows are in place: a failed import must not clobber
+// existing photos.
+export function readBackup(filePath: string): Backup {
+    const userDataDir = app.getPath('userData');
+    const { zip, dump } = readArchive(filePath);
+    return {
+        rows: absolutizeDump(dump, userDataDir),
+        writeImages() {
+            // Extract each file independently so one bad entry doesn't abort the rest.
+            const failed: string[] = [];
+            for (const entry of zip.getEntries()) {
+                const safe = sanitizeZipEntryName(entry.entryName);
+                if (!safe) continue;
+                const destDir = path.join(userDataDir, safe.folder);
+                try {
+                    fs.mkdirSync(destDir, { recursive: true });
+                    fs.writeFileSync(path.join(destDir, safe.basename), entry.getData());
+                } catch {
+                    failed.push(`${safe.folder}/${safe.basename}`);
+                }
+            }
+            return failed;
+        },
+    };
+}
+
+// Full replace: writes a safety backup of the current data, swaps the DB contents in one
+// transaction, and only then extracts media files.
 // Every in-memory consumer (tournament singleton, open windows, renderer
 // settings) is stale after this returns — the caller must rehydrate the
 // singleton (tournamentManager.reloadFromDb()) and reload every window.
 export function importAllData(sourceFilePath: string): { safetyBackupPath: string } {
-    const userDataDir = app.getPath('userData');
+    const { rows, writeImages } = readBackup(sourceFilePath);
 
-    const { zip, dump } = readArchive(sourceFilePath);
-
-    const backupsDir = path.join(userDataDir, 'backups');
+    const backupsDir = path.join(app.getPath('userData'), 'backups');
     fs.mkdirSync(backupsDir, { recursive: true });
     const stamp = new Date().toISOString().replace(/[:.]/g, '-');
     const safetyBackupPath = path.join(backupsDir, `pre-import-${stamp}.dmibak`);
     exportAllData(safetyBackupPath);
 
-    replaceAllData(absolutizeDump(dump, userDataDir));
+    replaceAllData(rows);
 
-    // Media extraction comes last: from here on the DB swap has committed, so
-    // only a disk-level failure could leave media missing behind live
-    // references. Extract each file independently so one bad entry doesn't
-    // abort the rest; if any fail, report it — the DB swap has committed, so
-    // the caller must rehydrate rather than resume the old in-memory state.
-    const extractionFailures: string[] = [];
-    for (const entry of zip.getEntries()) {
-        const safe = sanitizeZipEntryName(entry.entryName);
-        if (!safe) continue;
-        const destDir = path.join(userDataDir, safe.folder);
-        try {
-            fs.mkdirSync(destDir, { recursive: true });
-            fs.writeFileSync(path.join(destDir, safe.basename), entry.getData());
-        } catch {
-            extractionFailures.push(`${safe.folder}/${safe.basename}`);
-        }
-    }
-    if (extractionFailures.length > 0) {
-        throw new MediaExtractionError(extractionFailures, safetyBackupPath);
-    }
+    // From here on the DB swap has committed, so only a disk-level failure could leave media
+    // missing behind live references. Report it, and the caller must rehydrate rather than
+    // resume the old in-memory state.
+    const failed = writeImages();
+    if (failed.length > 0) throw new MediaExtractionError(failed, safetyBackupPath);
 
     return { safetyBackupPath };
 }

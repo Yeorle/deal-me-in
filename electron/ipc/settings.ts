@@ -2,7 +2,7 @@ import type { Handlers } from '.';
 import type { SettingKey } from '../../shared/types';
 import { getSettings, setSetting } from '../db';
 import { deleteMedia, importMedia } from '../media';
-import { applyLanguage, broadcast } from '../windows';
+import { applyLanguage, broadcast, getPageSettings } from '../windows';
 
 // The settings the page may change. The database also holds some of the app's own.
 const EDITABLE: Record<SettingKey, true> = {
@@ -10,6 +10,7 @@ const EDITABLE: Record<SettingKey, true> = {
     accentColor: true,
     currency: true,
     projectorTheme: true,
+    sound: true,
 };
 
 // The image files a projector theme refers to.
@@ -23,7 +24,7 @@ function themeImages(themeJson: string | undefined): string[] {
 }
 
 export const settingsHandlers = {
-    getSettings,
+    getSettings: getPageSettings,
 
     setSetting(key, value) {
         if (!(key in EDITABLE) || typeof value !== 'string') throw new Error(`Invalid setting: ${key}`);
@@ -37,7 +38,7 @@ export const settingsHandlers = {
                 if (!stillUsed.includes(image)) deleteMedia(image);
             }
         }
-        broadcast('onSettingsUpdate', getSettings());
+        broadcast('onSettingsUpdate', getPageSettings());
     },
 
     importProjectorImage: (sourcePath) => importMedia(sourcePath, 'projector'),

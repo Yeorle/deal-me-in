@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { chooseProjectorDisplay } from '../electron/display';
+import { chooseControlPanelPlace, chooseProjectorDisplay } from '../electron/display';
 import tailwind from '../tailwind.config';
 import { accentPalettes } from '../src/i18n/accents';
 import { DEFAULT_PROJECTOR_THEME } from '../src/i18n/defaults';
@@ -10,6 +10,7 @@ import { contrastRatio } from '../src/utils/contrast';
 import { currencySymbol, formatDuration, formatMoney } from '../src/utils/format';
 import { initials } from '../src/utils/initials';
 import { blindsToShow, levelNumber, nextBlinds } from '../src/utils/levels';
+import { fitPhoto } from '../src/utils/photo';
 
 describe('levels', () => {
     const level = (smallBlind: number) => ({ smallBlind, bigBlind: smallBlind * 2, duration: 600 });
@@ -24,6 +25,15 @@ describe('levels', () => {
         expect(nextBlinds(levels, 0)?.smallBlind).toBe(200);
         expect(nextBlinds(levels, 1)?.smallBlind).toBe(300);
         expect(nextBlinds(levels, 3)).toBeUndefined();
+    });
+});
+
+describe('fitPhoto', () => {
+    it('makes large photos small, in the same shape, and never enlarges one', () => {
+        expect(fitPhoto(4032, 3024)).toEqual({ width: 400, height: 300 });
+        expect(fitPhoto(3024, 4032)).toEqual({ width: 300, height: 400 });
+        expect(fitPhoto(120, 80)).toEqual({ width: 120, height: 80 });
+        expect(fitPhoto(10_000, 5)).toEqual({ width: 400, height: 1 });
     });
 });
 
@@ -199,5 +209,52 @@ describe('chooseProjectorDisplay', () => {
         expect(chooseProjectorDisplay([laptop, beamer], 2, null)).toBe(laptop);
         expect(chooseProjectorDisplay([laptop], 1, null)).toBe(laptop);
         expect(chooseProjectorDisplay([laptop, beamer], 1, 1)).toBe(laptop); // chosen on purpose
+    });
+});
+
+describe('chooseControlPanelPlace', () => {
+    const laptop = { x: 0, y: 25, width: 1440, height: 875 };
+    const above = { x: 200, y: -1080, width: 1920, height: 1080 };
+    const place = (x: number, y: number, width = 1000, height = 700, isMaximized = false) => ({
+        x,
+        y,
+        width,
+        height,
+        isMaximized,
+    });
+    const choose = (last: object, screens = [laptop, above]) => chooseControlPanelPlace(JSON.stringify(last), screens);
+
+    it('is where it was, also maximized, on another screen or partly outside', () => {
+        for (const last of [
+            place(100, 80),
+            place(100, 80, 1000, 700, true),
+            place(400, -900),
+            place(-400, 80), // a part is outside
+            place(700, -300), // on both screens
+            place(0, 25, 1440, 875),
+        ]) {
+            expect(choose(last)).toEqual(last);
+        }
+    });
+
+    it('is not there when it would be out of reach', () => {
+        expect(choose(place(400, -900), [laptop])).toBeNull(); // that screen is gone
+        expect(choose(place(400, -900, 1000, 700, true), [laptop])).toBeNull();
+        expect(choose(place(1300, 80))).toBeNull(); // only a strip of it is visible
+        expect(choose(place(100, 800), [laptop])).toBeNull();
+        expect(choose(place(100, -100), [laptop])).toBeNull(); // the title bar is outside
+        expect(choose(place(0, 25, 3840, 2100))).toBeNull(); // from a much larger screen
+    });
+
+    it('does not trust what is stored', () => {
+        expect(chooseControlPanelPlace(undefined, [laptop])).toBeNull();
+        const whole = '"x":0,"y":25,"height":600';
+        for (const stored of ['', '{oops', 'null', '7', '{}', `{${whole}}`, `{${whole},"width":"900"}`]) {
+            expect(chooseControlPanelPlace(stored, [laptop])).toBeNull();
+        }
+        expect(choose(place(0, 25, 0, 0))).toBeNull();
+        expect(chooseControlPanelPlace(`{${whole},"width":900,"isMaximized":"yes"}`, [laptop])).toEqual(
+            place(0, 25, 900, 600),
+        );
     });
 });

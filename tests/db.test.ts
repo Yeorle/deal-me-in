@@ -19,6 +19,7 @@ import * as db from '../electron/db';
 import { migrate } from '../electron/db/migrations';
 import type { SavedState } from '../electron/db/saved-state';
 import { exportAllData, importAllData } from '../electron/backup';
+import { playerHandlers } from '../electron/ipc/players';
 
 const META = { entryFee: 20, currency: 'EUR', structureId: 1, structureName: 'Standard Turbo' };
 const tempDirs: string[] = [];
@@ -44,13 +45,31 @@ function createTournament(state: object = {}, meta = META): number {
     return db.createTournament('Friday Night', state, meta);
 }
 
+// Makes the open database look as an earlier version of the app left it, and closes it.
+function goBackToVersion(version: 0 | 1) {
+    for (const column of ['rebuys', 'add_ons', 'extra_paid']) {
+        db.getDB().exec(`ALTER TABLE TournamentResults DROP COLUMN ${column}`);
+    }
+    db.getDB().pragma(`user_version = ${version}`);
+    db.closeDB();
+}
+
 function photoPath(name: string) {
     fs.mkdirSync(path.join(env.userData, 'photos'), { recursive: true });
     return path.join(env.userData, 'photos', name);
 }
 
 function result(playerId: number, place: number, prize = 0, entryFee = 20) {
-    return { player_id: playerId, place, playtime_sec: 600, prize, entry_fee: entryFee };
+    return {
+        player_id: playerId,
+        place,
+        playtime_sec: 600,
+        prize,
+        entry_fee: entryFee,
+        rebuys: 0,
+        add_ons: 0,
+        extra_paid: 0,
+    };
 }
 
 beforeEach(() => {
@@ -140,7 +159,7 @@ describe('schema versions', () => {
     };
 
     it('marks a new database as up to date, without a backup', () => {
-        expect(version()).toBe(1);
+        expect(version()).toBe(2);
         expect(backups()).toEqual([]);
     });
 
@@ -149,7 +168,7 @@ describe('schema versions', () => {
         db.initDB();
         db.closeDB();
         db.initDB();
-        expect(version()).toBe(1);
+        expect(version()).toBe(2);
         const [copy, ...more] = backups();
         expect(more).toEqual([]);
         expect(version(copy)).toBe(0);
@@ -158,6 +177,20 @@ describe('schema versions', () => {
             { name: 'Alice', email: 'alice@example.com' },
         ]);
         old.close();
+    });
+
+    it('adds the rebuys to the results of version 1.2', () => {
+        const [alice] = players();
+        const id = createTournament();
+        db.finalizeTournament(id, [result(alice.id, 1, 50)]);
+        goBackToVersion(1);
+        db.initDB();
+        expect(version()).toBe(2);
+        expect(db.getTournamentResults(id)!.results).toMatchObject([
+            { place: 1, prize: 50, entry_fee: 20, rebuys: 0, add_ons: 0, extra_paid: 0 },
+        ]);
+        expect(db.getPlayerProfile(alice.id)!.earnings_by_currency).toEqual([{ currency: 'EUR', total: 30 }]);
+        expect(backups()).toHaveLength(1);
     });
 
     it('opens a database with damaged tournament states', () => {
@@ -174,8 +207,7 @@ describe('schema versions', () => {
                 .prepare("INSERT INTO Tournaments (name, status, state) VALUES ('Damaged', 'running', ?)")
                 .run(state);
         }
-        db.getDB().pragma('user_version = 0');
-        db.closeDB();
+        goBackToVersion(0);
         db.initDB();
         const [alice] = players();
         expect(db.updatePlayer(alice.id, { name: 'Alicia' })).toBe(true);
@@ -190,7 +222,7 @@ describe('schema versions', () => {
         expect(version()).toBe(0);
         fs.rmSync(path.join(env.userData, 'backups'));
         db.initDB();
-        expect(version()).toBe(1);
+        expect(version()).toBe(2);
     });
 
     it('refuses a database from a newer version of the app instead of damaging it', () => {
@@ -254,6 +286,8 @@ describe('deletePlayer', () => {
             ],
             unassignedPlayers: [{ id: waiting.id, name: waiting.name }],
             bustedPlayers: [{ id: busted.id, name: busted.name }],
+            enteredAt: { [busted.id]: 30 },
+            purchases: [{ playerId: busted.id }, { playerId: 999 }],
             bustElapsed: { [busted.id]: 60 },
             playersRemaining: 3,
         });
@@ -265,6 +299,8 @@ describe('deletePlayer', () => {
         db.deletePlayer(busted.id); // was not counted as remaining
         const state = savedState(id);
         expect(state.playersRemaining).toBe(1);
+        expect(state.enteredAt).toEqual({});
+        expect(state.purchases).toEqual([{ playerId: 999 }]);
         expect(state.bustElapsed).toEqual({});
         for (const p of [seated, waiting, busted]) expect(tournament(id).state).not.toContain(p.name);
         expect(tournament(id).state).toContain(other.name);
@@ -292,6 +328,27 @@ describe('deletePlayer', () => {
         db.deletePlayer(id);
         expect(fs.existsSync(photo)).toBe(false);
         expect(db.updatePlayer(id, { name: 'Alice again' })).toBe(false);
+    });
+});
+
+describe('rebuys and add-ons', () => {
+    it('are part of the results and the earnings, and of a backup', () => {
+        const [alice] = players();
+        const id = createTournament();
+        db.finalizeTournament(id, [{ ...result(alice.id, 1, 100), rebuys: 2, add_ons: 1, extra_paid: 45.5 }]);
+        const check = () => {
+            expect(db.getTournamentResults(id)!.results).toMatchObject([{ rebuys: 2, add_ons: 1, extra_paid: 45.5 }]);
+            const { history, earnings_by_currency } = db.getPlayerProfile(alice.id)!;
+            expect(history).toMatchObject([{ prize: 100, entry_fee: 20, extra_paid: 45.5 }]);
+            expect(earnings_by_currency).toEqual([{ currency: 'EUR', total: 34.5 }]);
+        };
+        check();
+
+        const archive = path.join(env.userData, 'night.dmibak');
+        exportAllData(archive);
+        db.finalizeTournament(id, []);
+        importAllData(archive);
+        check();
     });
 });
 
@@ -351,6 +408,57 @@ describe('photo files', () => {
             expect(fs.existsSync(target)).toBe(true);
         }
         expect(refused).toHaveBeenCalledTimes(4);
+    });
+});
+
+describe('a photo from the player form', () => {
+    const webp = (size = 100) => {
+        const bytes = new Uint8Array(size);
+        bytes.set(new TextEncoder().encode('RIFF....WEBP'));
+        return bytes;
+    };
+    const form = (photo?: Uint8Array | null) => ({ name: 'Alice', nickname: '', email: '', photo });
+    const photos = () => {
+        const dir = path.join(env.userData, 'photos');
+        return fs.existsSync(dir) ? fs.readdirSync(dir).map((name) => path.join(dir, name)) : [];
+    };
+    const added = () => players().at(-1)!;
+
+    it('is stored, kept, replaced and removed', () => {
+        playerHandlers.addPlayer(form(webp(100)));
+        const { id, photo_path } = added();
+        expect(photos()).toEqual([photo_path]);
+        expect(photo_path).toMatch(/\.webp$/);
+        expect(new Uint8Array(fs.readFileSync(photo_path!))).toEqual(webp(100));
+
+        playerHandlers.updatePlayer(id, form());
+        expect(added().photo_path).toBe(photo_path);
+        playerHandlers.updatePlayer(id, form(webp(200)));
+        expect(photos()).toEqual([added().photo_path]);
+        expect(photos()).not.toEqual([photo_path]);
+        playerHandlers.updatePlayer(id, form(null));
+        expect(added().photo_path).toBeNull();
+        expect(photos()).toEqual([]);
+    });
+
+    it('leaves no file behind when saving fails', () => {
+        expect(() => playerHandlers.updatePlayer(999, form(webp()))).toThrow('no longer exists');
+        expect(() => playerHandlers.addPlayer({ ...form(webp()), name: null as unknown as string })).toThrow();
+        expect(photos()).toEqual([]);
+    });
+
+    it.each<[string, unknown]>([
+        ['a path', '/etc/passwd'],
+        ['a list of numbers', [...webp()]],
+        ['another kind of file', new TextEncoder().encode('<svg onload="alert(1)"/>')],
+        ['no bytes', new Uint8Array()],
+        ['an empty text', ''],
+        ['a huge image', webp(1024 * 1024 + 1)],
+    ])('is refused when it is %s', (_what, photo) => {
+        const before = players();
+        expect(() => playerHandlers.addPlayer(form(photo as Uint8Array))).toThrow(/photo/);
+        expect(players()).toEqual(before);
+        expect(photos()).toEqual([]);
     });
 });
 
@@ -488,8 +596,7 @@ describe('backup against a real database', () => {
     it('repairs such a reference when an old database is opened', () => {
         const id = createTournament();
         db.getDB().prepare('DELETE FROM Structures WHERE id = 1').run();
-        db.getDB().pragma('user_version = 0');
-        db.closeDB();
+        goBackToVersion(0);
         db.initDB();
         expect(tournament(id).structure_id).toBeNull();
     });

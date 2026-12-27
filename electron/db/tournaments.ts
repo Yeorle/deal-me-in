@@ -116,6 +116,9 @@ export interface TournamentResultInput {
     playtime_sec: number;
     prize: number;
     entry_fee: number;
+    rebuys: number;
+    add_ons: number;
+    extra_paid: number;
 }
 
 // Atomically write final results AND archive the tournament. Doing these as
@@ -125,8 +128,8 @@ export interface TournamentResultInput {
 export function finalizeTournament(tournamentId: number, results: TournamentResultInput[]) {
     const db = getDB();
     const insert = db.prepare(
-        `INSERT INTO TournamentResults (tournament_id, player_id, place, playtime_sec, prize, entry_fee)
-         VALUES (@tournament_id, @player_id, @place, @playtime_sec, @prize, @entry_fee)`,
+        `INSERT INTO TournamentResults (tournament_id, player_id, place, playtime_sec, prize, entry_fee, rebuys, add_ons, extra_paid)
+         VALUES (@tournament_id, @player_id, @place, @playtime_sec, @prize, @entry_fee, @rebuys, @add_ons, @extra_paid)`,
     );
     db.transaction(() => {
         db.prepare('DELETE FROM TournamentResults WHERE tournament_id = ?').run(tournamentId);
@@ -149,6 +152,7 @@ export function getTournamentResults(id: number): TournamentResultsData | null {
     const results = db
         .prepare<[number], TournamentResultRow>(
             `SELECT r.place, r.player_id, r.playtime_sec, r.prize, r.entry_fee,
+                    r.rebuys, r.add_ons, r.extra_paid,
                     p.name, p.nickname, p.photo_path, p.is_deleted
              FROM TournamentResults r
              JOIN Players p ON p.id = r.player_id

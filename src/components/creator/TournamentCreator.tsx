@@ -13,6 +13,8 @@ import MoneyInput from '../../ui/MoneyInput';
 import NumberInput from '../../ui/NumberInput';
 import SectionTitle from '../../ui/SectionTitle';
 import Toggle from '../../ui/Toggle';
+import OffersFields from './OffersFields';
+import { followSuggestion, type OfferForm } from './offersForm';
 import PlayerPicker from './PlayerPicker';
 import PrizeFields from './PrizeFields';
 import Totals from './Totals';
@@ -83,8 +85,16 @@ const CreatorForm: React.FC<CreatorFormProps> = ({ structures, players, currentN
     const [isSaving, setIsSaving] = useState(false);
     const [isChanged, setIsChanged] = useState(false);
 
+    const suggest = ({ entryFee, structureId, lastEntryLevel }: TournamentForm): OfferForm => ({
+        price: entryFee,
+        chips: structures.find((s) => s.id === structureId)?.starting_chips || null,
+        lastLevel: lastEntryLevel,
+    });
     const change = (patch: Partial<TournamentForm>) => {
-        setForm((previous) => ({ ...previous, ...patch }));
+        setForm((previous) => {
+            const next = { ...previous, ...patch };
+            return { ...next, ...followSuggestion(next, suggest(previous), suggest(next)) };
+        });
         setIsChanged(true);
     };
     const problem = findProblem(form);
@@ -254,6 +264,11 @@ const CreatorForm: React.FC<CreatorFormProps> = ({ structures, players, currentN
                         </div>
                         <PrizeFields prizes={form.prizes} onChange={(prizes) => change({ prizes })} />
                     </div>
+                </section>
+
+                <section>
+                    <SectionTitle>{t('offers.title')}</SectionTitle>
+                    <OffersFields form={form} onChange={change} suggestion={suggest(form)} />
                 </section>
             </div>
         </Modal>

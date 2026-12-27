@@ -135,6 +135,22 @@ export class Clock {
         return true;
     }
 
+    // As if the operator had never moved the clock: back to where it was then, and on from
+    // there by the time that was played since.
+    undoJump(t: Tournament, before: Pick<Tournament, 'currentLevelIndex' | 'timeLeftInLevel' | 'elapsedTime'>) {
+        this.sync(t);
+        const played = t.elapsedTime - before.elapsedTime;
+        let levelIndex = before.currentLevelIndex;
+        let timeLeft = before.timeLeftInLevel - played;
+        while (played > 0 && timeLeft <= 0) {
+            const next = t.levels[levelIndex + 1];
+            if (!next) break;
+            levelIndex++;
+            timeLeft += next.duration;
+        }
+        this.jump(t, levelIndex, Math.max(0, timeLeft));
+    }
+
     private jump(t: Tournament, levelIndex: number, timeLeft: number) {
         this.sync(t);
         t.currentLevelIndex = levelIndex;

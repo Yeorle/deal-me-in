@@ -12,6 +12,7 @@ const REASON_KEY: Record<SeatMoveReason, TranslationKey> = {
     merge: 'seatMoves.reasonMerge',
     balance: 'seatMoves.reasonBalance',
     'final-table': 'seatMoves.reasonFinalTable',
+    undo: 'seatMoves.reasonUndo',
 };
 
 // Who has to sit somewhere else, for the operator to announce.
@@ -22,8 +23,8 @@ const SeatMovePopup: React.FC = () => {
     useEffect(
         () =>
             window.api.onSeatMoves((newMoves) => {
-                // The operator just chose that seat, so there is nothing to tell them.
-                if (newMoves.every((move) => move.reason === 'manual')) return;
+                // Nobody has to move: the operator just chose that seat, or undid the draw.
+                if (newMoves.every((move) => move.reason === 'manual' || move.to.kind === 'unassigned')) return;
                 // Moves can arrive before the previous ones have been read.
                 setMoves((previous) => [...previous, ...newMoves]);
             }),

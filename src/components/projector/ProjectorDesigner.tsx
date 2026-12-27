@@ -248,6 +248,12 @@ const EXAMPLE: TournamentState = {
     tables: [],
     unassignedPlayers: [],
     bustedPlayers: [],
+    totalPaid: 0,
+    totalChips: 180_000,
+    rebuy: null,
+    addOn: null,
+    purchases: [],
+    lateEntry: { lastLevel: null, isOpen: true },
     saveFailed: false,
 };
 

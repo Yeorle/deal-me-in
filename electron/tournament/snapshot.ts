@@ -1,4 +1,4 @@
-import type { Level, Player, Prize, Table } from '../../shared/types';
+import type { Level, Offer, Player, Prize, Purchase, Table } from '../../shared/types';
 import type { TournamentRow } from '../db';
 import { emptyTournament, survivors, toPlayer, validTableSize, type Tournament } from './state';
 
@@ -14,6 +14,7 @@ const isObject = (v: unknown): v is Json => !!v && typeof v === 'object' && !Arr
 const objects = (v: unknown): Json[] => (Array.isArray(v) ? v.filter(isObject) : []);
 const number = (v: unknown, fallback: number) => (typeof v === 'number' && Number.isFinite(v) ? v : fallback);
 const boolean = (v: unknown, fallback: boolean) => (typeof v === 'boolean' ? v : fallback);
+const level = (v: unknown) => (Number.isInteger(v) && (v as number) > 0 ? (v as number) : null);
 const string = (v: unknown) => (typeof v === 'string' ? v : undefined);
 
 const readLevel = (v: Json): Level => ({
@@ -36,10 +37,27 @@ const readTable = (v: Json, i: number): Table => ({
     seats: objects(v.seats).map((s, j) => ({ seatNumber: number(s.seatNumber, j + 1), player: readPlayer(s.player) })),
 });
 
+// More would make a list of that many fields.
+const MAX_PLACE = 1000;
+
 const readPrizes = (v: unknown): Prize[] =>
     objects(v)
         .map((p) => ({ place: number(p.place, 0), amount: number(p.amount, 0) }))
-        .filter((p) => p.place > 0);
+        .filter((p) => Number.isInteger(p.place) && p.place > 0 && p.place <= MAX_PLACE);
+
+const isAmount = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0;
+
+const readOffer = (v: unknown): Offer | null =>
+    isObject(v) && isAmount(v.price) && isAmount(v.chips)
+        ? { price: v.price, chips: v.chips, lastLevel: level(v.lastLevel) }
+        : null;
+
+const readPurchases = (v: unknown): Purchase[] =>
+    objects(v).flatMap(({ playerId, kind, price, chips }) =>
+        typeof playerId === 'number' && (kind === 'rebuy' || kind === 'addOn') && isAmount(price) && isAmount(chips)
+            ? { playerId, kind, price, chips }
+            : [],
+    );
 
 function readNumbersById(v: unknown): Record<number, number> {
     const entries = isObject(v) ? Object.entries(v) : [];
@@ -86,9 +104,14 @@ export function readSnapshot(row: TournamentRow): Tournament | null {
         tables: objects(state.tables).map(readTable),
         unassignedPlayers: readPlayers(state.unassignedPlayers),
         bustedPlayers,
+        enteredAt: readNumbersById(state.enteredAt),
         bustElapsed: readNumbersById(state.bustElapsed),
         bustNumber,
         totalEntries: number(state.totalEntries, 0),
+        lastEntryLevel: level(state.lastEntryLevel),
+        rebuy: readOffer(state.rebuy),
+        addOn: readOffer(state.addOn),
+        purchases: readPurchases(state.purchases),
         playersPerTable: validTableSize(state.playersPerTable),
         tableCount: number(state.tableCount, defaults.tableCount),
         autoBalance: boolean(state.autoBalance, defaults.autoBalance),

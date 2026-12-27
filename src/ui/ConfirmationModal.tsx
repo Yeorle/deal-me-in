@@ -7,10 +7,16 @@ interface ConfirmationModalProps {
     onClose: () => void;
     onConfirm: () => void;
     title: string;
+    subtitle?: string;
     message: string;
+    note?: string; // a second, less important paragraph
     // Must be ticked first: for what deletes data.
     checkboxLabel?: string;
     confirmButtonText: string;
+    cancelButtonText?: string;
+    // Something else to do instead, between the two buttons.
+    alternativeText?: string;
+    onAlternative?: () => void;
     isDestructive?: boolean;
     // Why the confirmed action failed. The dialog stays open to try again.
     error?: string | null;
@@ -21,9 +27,14 @@ const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
     onClose,
     onConfirm,
     title,
+    subtitle,
     message,
+    note,
     checkboxLabel,
     confirmButtonText,
+    cancelButtonText,
+    alternativeText,
+    onAlternative,
     isDestructive = false,
     error = null,
 }) => {
@@ -33,13 +44,15 @@ const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
     return (
         <Modal
             title={title}
+            subtitle={subtitle}
             onEscape={onClose}
             error={error}
             footer={
                 <>
                     <Button variant="quiet" onClick={onClose}>
-                        {t('common.cancel')}
+                        {cancelButtonText ?? t('common.cancel')}
                     </Button>
+                    {alternativeText && <Button onClick={onAlternative}>{alternativeText}</Button>}
                     <Button
                         variant={isDestructive ? 'danger' : 'primary'}
                         onClick={onConfirm}
@@ -51,6 +64,7 @@ const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
             }
         >
             <p className="text-sm text-ink-soft">{message}</p>
+            {note && <p className="mt-3 text-xs text-ink-muted">{note}</p>}
             {checkboxLabel && (
                 <label className="mt-5 flex cursor-pointer select-none items-center gap-2 text-sm text-ink-soft">
                     <input
