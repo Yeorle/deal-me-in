@@ -46,13 +46,16 @@ It shows a message with the reason and the location of the database.
 **The database is damaged.** The app says so when it starts, and asks what to do. Nothing is
 deleted: the damaged file stays in the data folder, as `poker_manager-damaged-….db`.
 
+- **Keep what can be read** goes on with everything the app can still read. The message says what
+  is missing, which is often nothing you need. The button is only there when enough is left.
 - **Go back to …** uses a copy from the `backups` folder. The message lists the newest ones, with
   what is in them. Players and tournaments added after that date are missing.
 - **Another backup…** lets you choose any file: a backup of your own (`.dmibak`) or one of the
   copies in the `backups` folder. If it cannot be used, you can try another one.
 - **Start without data** begins with an empty app. You can still import a backup later.
-- **Open it as it is** is only there when the players can still be read. Export your data right
-  away, because the damage can get worse. The app asks again at the next start.
+
+If damage turns up while the app runs, for example when you export your data, close the app and
+start it again.
 
 If the app cannot move the damaged file, another program is using it. Close that program, or
 restart the computer. You can also do it by hand: close the app, move `poker_manager.db` and the

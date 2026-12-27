@@ -1153,6 +1153,28 @@ test('a damaged database is replaced by a copy, and kept', async () => {
     await page.getByText('Friday Night').first().waitFor();
     expect((await page.evaluate(() => window.api.getPlayers())).map((p) => p.name)).toContain('Still Here');
     expect(await state(page)).toMatchObject({ name: 'Friday Night', isPaused: true, playersRemaining: 11 });
+
+    // This time only a page in an old tournament is damaged. Everything else can be kept.
+    await quitApp(app!);
+    const night = new Database(file);
+    night
+        .prepare("INSERT INTO Tournaments (name, status, state) VALUES ('Long Ago', 'archived', ?)")
+        .run(JSON.stringify({ filler: 'x'.repeat(200_000) }));
+    night.pragma('wal_checkpoint(TRUNCATE)');
+    night.close();
+    const bytes = fs.readFileSync(file);
+    const middle = Math.floor((bytes.indexOf('x'.repeat(1000)) + bytes.lastIndexOf('x'.repeat(1000))) / 2);
+    bytes.fill(0xff, middle - (middle % 4096), middle - (middle % 4096) + 4096);
+    fs.writeFileSync(file, bytes);
+    await start();
+    await expect.poll(async () => (await shown(0))?.buttons?.[0]).toBe('Keep what can be read');
+    await answer(0, 0);
+    await expect.poll(() => shown(1)).toBeTruthy();
+    await answer(1, 0);
+    page = await app!.firstWindow();
+    await page.getByText('Friday Night').first().waitFor();
+    expect(await state(page)).toMatchObject({ name: 'Friday Night', isPaused: true, playersRemaining: 11 });
+    expect((await page.evaluate(() => window.api.getArchivedTournaments())).map((t) => t.name)).toEqual(['Long Ago']);
 });
 
 // Folders like this one are written differently in Node and Chromium addresses. The

@@ -10,6 +10,7 @@ import { removeEmails } from './saved-state';
 //
 // See the change-db-schema skill for everything else a new column or table needs.
 const MIGRATIONS: ((db: Database) => void)[] = [baseline, rebuys];
+export const SCHEMA_VERSION = MIGRATIONS.length;
 
 // Brings the database up to date in one transaction: it either succeeds completely or
 // changes nothing. An existing database is copied to `backupDir` first; pass null for
