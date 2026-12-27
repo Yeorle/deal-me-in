@@ -1,7 +1,7 @@
 import Database from 'better-sqlite3';
 import { app } from 'electron';
 import path from 'node:path';
-import fs from 'node:fs';
+import { isNewDatabase } from './damage';
 import { migrate } from './migrations';
 import { seedDemoData } from './seed';
 
@@ -36,13 +36,13 @@ export function initDB() {
     console.log('Initializing database at:', dbPath);
     // An EXISTING but empty database is the result of importing an empty backup and
     // must not be filled with demo rows on the next launch.
-    const isNewDatabase = !fs.existsSync(dbPath);
+    const isNew = isNewDatabase(dbPath);
     try {
-        db = openDatabaseFile(dbPath, isNewDatabase ? null : getBackupsDir());
+        db = openDatabaseFile(dbPath, isNew ? null : getBackupsDir());
     } catch (e) {
         throw new Error(`${e instanceof Error ? e.message : String(e)}\n\nDatabase: ${dbPath}`, { cause: e });
     }
-    if (isNewDatabase) seedDemoData(db);
+    if (isNew) seedDemoData(db);
     console.log('Database initialized.');
 }
 

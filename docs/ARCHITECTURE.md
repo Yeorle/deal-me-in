@@ -52,6 +52,7 @@ electron/            Main process (Node context)
   db/                SQLite: connection, migrations, and the queries by topic
   backup.ts          Full-data backup export/import (.dmibak zip, path rewriting)
   recovery.ts        What to do at startup when the database is damaged
+  rescue.ts          Reads what can still be read of a damaged database
   media.ts           Player photo and projector image files, media:// protocol
   display.ts         On which screen the projector opens, and where the control panel
   texts.ts           Menus, dialogs and errors in both languages
@@ -201,12 +202,20 @@ counted, in any earlier shape. Changes to the `state` JSON *content* are not mig
 `recovery.ts`. It first looks for damage (`findDamage()` in `damage.ts`) with SQLite's
 `quick_check`, on a connection that only reads: closing any other one writes the `-wal` file into
 the database. If there is damage, or opening fails because of it, the operator chooses in a dialog
-of the system: a copy from `backups/`, another file, an empty database, the damaged one as it is if
-the app can still start with it, or quitting. A replacement is made as `poker_manager-new.db`,
-checked and brought up to date. Only then is the damaged file renamed, with its `-wal` and `-shm`,
-and the new one takes its place, so whatever fails before that changes nothing. Photos of a
-backup are written last, as in an import. A locked file, missing rights, a full disk or data from
-a newer version are not damage: they end the start with a message, as does any other error.
+of the system: what can still be read, a copy from `backups/`, another file, an empty database, or
+quitting. A locked file, missing rights, a full disk or data from a newer version are not damage:
+they end the start with a message, as does any other error.
+
+- **What can be read** comes from `rescue.ts`: whole tables if possible, otherwise row by row, and
+  tournaments column by column, since the columns after a long `state` share its pages. It passes
+  the same checks as a backup, so exporting, importing and deleting work afterwards. Everything
+  that is missing is listed, before and after.
+- **A replacement** is always a new file, `poker_manager-new.db`, checked and brought up to date.
+  Only then is the damaged file copied to `poker_manager-damaged-….db`, its `-wal` and `-shm` moved
+  there, and the new file renamed over it. In this order there is a database at every moment, and
+  the old `-wal` never lies next to the new one. Whatever fails changes nothing.
+- An empty file is a first start that was cut short (`isNewDatabase()`), unless a `-wal` or a folder
+  with images or copies shows that there was data.
 
 All query functions are thin, synchronous prepared statements. Multi-statement writes
 (`finalizeTournament`, `replaceAllData`) run inside `db.transaction()`.

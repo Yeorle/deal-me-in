@@ -12,6 +12,7 @@ import {
     TournamentResultExportRow,
     SettingExportRow,
 } from './db';
+import { damageIn } from './db/damage';
 import { UserError } from './texts';
 
 // Full-data backup archive (.dmibak — a plain zip):
@@ -392,8 +393,19 @@ export function sanitizeZipEntryName(entryName: string): { folder: 'photos' | 'p
 // ---------------------------------------------------------------------------
 // IO — main process only.
 
+// Damage that turns up while the app runs also stops an import, which exports first. At the next
+// start the app finds it and saves what it can (rescue.ts).
+function readAllRows(): DataDumpRows {
+    try {
+        return getAllRowsForExport();
+    } catch (e) {
+        if (damageIn(e)) throw new UserError('backup.databaseDamaged', {}, { cause: e });
+        throw e;
+    }
+}
+
 export function exportAllData(targetFilePath: string, userDataDir?: string): void {
-    const rows = getAllRowsForExport();
+    const rows = readAllRows();
     // Explicit root (or the app userData) so export only ever packs files the
     // app manages — never an arbitrary path that happens to sit in the DB.
     const { dump, files } = relativizeDump(rows, userDataDir ?? app.getPath('userData'));
