@@ -11,6 +11,8 @@ The app has these sections, reachable from the left sidebar:
 - **Settings** — language, accent color, currency, and backups.
 - **Projector** — design the look of the full-screen room display.
 
+The window opens where you left it last time, in the same size. If that screen is not connected anymore, it opens in the middle of the main one.
+
 ---
 
 ## 1. Before your first tournament

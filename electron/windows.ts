@@ -2,7 +2,7 @@ import { app, BrowserWindow, Menu, screen, session } from 'electron';
 import path from 'node:path';
 import type { ApiEvents } from '../shared/ipc';
 import { getSettings, setSetting } from './db';
-import { chooseProjectorDisplay } from './display';
+import { chooseControlPanelPlace, chooseProjectorDisplay, type WindowPlace } from './display';
 import { chooseLanguage, setTextLanguage, text } from './texts';
 import { tournamentManager } from './tournament';
 
@@ -16,6 +16,8 @@ const ICON = path.join(ROOT, DEV_SERVER_URL ? 'public' : 'dist', 'logo.png');
 
 // Settings key: id of the display the projector was last shown on.
 const PROJECTOR_DISPLAY_KEY = 'projectorDisplayId';
+// Settings key: where the control panel was, as a WindowPlace.
+const CONTROL_PANEL_PLACE_KEY = 'controlPanelPlace';
 
 // The app has at most one window of each kind.
 let controlPanel: BrowserWindow | null = null;
@@ -102,19 +104,59 @@ export function getControlPanel() {
 export function showControlPanel() {
     if (controlPanel) return bringToFront(controlPanel);
     const { width, height } = screen.getPrimaryDisplay().workAreaSize;
+    const place = chooseControlPanelPlace(
+        getSettings()[CONTROL_PANEL_PLACE_KEY],
+        screen.getAllDisplays().map((display) => display.workArea),
+    );
     const window = createWindow('/', {
         width: Math.min(1280, width),
         height: Math.min(860, height),
         // Smaller than this, the seating and the clock no longer fit side by side.
         minWidth: Math.min(900, width),
         minHeight: Math.min(600, height),
+        ...(place && { x: place.x, y: place.y, width: place.width, height: place.height }),
     });
     controlPanel = window;
+    if (place) {
+        // Again, now that it is on its screen: the size was applied with the scale of the main one.
+        window.setBounds(place);
+        if (place.isMaximized) window.maximize();
+    }
+    rememberPlace(window);
     window.on('closed', () => {
         controlPanel = null;
     });
     tournamentManager.addWindow(window);
     tournamentManager.setPrimaryWindow(window); // plays the sounds
+}
+
+// Stores where the control panel is once it stays there, so it opens there next time.
+function rememberPlace(window: BrowserWindow) {
+    const save = () => {
+        clearTimeout(timer);
+        // In these states Windows does not say whether it was maximized before.
+        if (window.isMinimized() || window.isFullScreen()) return;
+        // On Wayland the position is made up, and has no effect when it is restored.
+        const place: WindowPlace = { ...window.getNormalBounds(), isMaximized: window.isMaximized() };
+        try {
+            const stored = JSON.stringify(place);
+            if (stored !== getSettings()[CONTROL_PANEL_PLACE_KEY]) setSetting(CONTROL_PANEL_PLACE_KEY, stored);
+        } catch (e) {
+            console.error('Failed to remember where the control panel is', e);
+        }
+    };
+    let timer: NodeJS.Timeout | undefined;
+    // While it is dragged this happens all the time.
+    const saveSoon = () => {
+        clearTimeout(timer);
+        timer = setTimeout(save, 500);
+    };
+    window.on('move', saveSoon);
+    window.on('resize', saveSoon);
+    window.on('maximize', saveSoon);
+    window.on('unmaximize', saveSoon);
+    window.on('close', save);
+    window.on('closed', () => clearTimeout(timer));
 }
 
 export function openProjector() {

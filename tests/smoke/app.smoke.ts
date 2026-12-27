@@ -420,6 +420,56 @@ test('the app speaks the language of the system until another one is chosen', as
     expect(problems).toEqual([]);
 });
 
+test('the control panel opens where it was, also after a crash', async () => {
+    const inWindow = (action: 'read' | 'move' | 'maximize') =>
+        app!.evaluate(({ BrowserWindow, screen }, action) => {
+            const window = BrowserWindow.getAllWindows()[0];
+            const { workArea } = screen.getPrimaryDisplay();
+            if (action === 'move') {
+                const [width, height] = window.getMinimumSize();
+                window.setBounds({ x: workArea.x + 30, y: workArea.y + 20, width: width + 10, height: height + 5 });
+            }
+            if (action === 'maximize') window.maximize();
+            return { ...window.getNormalBounds(), isMaximized: window.isMaximized() };
+        }, action);
+    const stored = () => {
+        const db = new Database(path.join(dataDir, 'poker_manager.db'), { readonly: true });
+        try {
+            const row = db.prepare("SELECT value FROM Settings WHERE key = 'controlPanelPlace'").pluck().get();
+            return JSON.parse((row as string | undefined) ?? 'null') as unknown;
+        } finally {
+            db.close();
+        }
+    };
+    const crash = async () => {
+        const exited = new Promise((resolve) => app!.process().once('exit', resolve));
+        process.kill(await app!.evaluate(() => process.pid), 'SIGKILL');
+        await exited;
+    };
+    const start = async () => {
+        app = await launchApp(dataDir);
+        await button(await app.firstWindow(), 'New tournament').waitFor({ timeout: 10_000 });
+    };
+
+    await start();
+    await inWindow('move');
+    const moved = await inWindow('read');
+    await expect.poll(stored).toEqual(moved);
+    await crash();
+    await start();
+    await expect.poll(() => inWindow('read')).toEqual(moved);
+
+    // Quitting right after a change is not too early to remember it.
+    await inWindow('maximize');
+    await expect.poll(async () => (await inWindow('read')).isMaximized).toBe(true);
+    const exited = new Promise((resolve) => app!.process().once('exit', resolve));
+    await app!.evaluate(({ app }) => app.quit());
+    await exited;
+    expect(stored()).toEqual({ ...moved, isMaximized: true });
+    await start();
+    await expect.poll(() => inWindow('read')).toEqual({ ...moved, isMaximized: true });
+});
+
 test('menus, dialogs and errors follow the language, and a backup can be restored', async () => {
     const page = await launch();
     const menu = () => app!.evaluate(({ Menu }) => Menu.getApplicationMenu()?.items.map((item) => item.label) ?? []);

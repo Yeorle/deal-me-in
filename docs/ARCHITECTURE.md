@@ -52,7 +52,7 @@ electron/            Main process (Node context)
   db/                SQLite: connection, migrations, and the queries by topic
   backup.ts          Full-data backup export/import (.dmibak zip, path rewriting)
   media.ts           Player photo and projector image files, media:// protocol
-  display.ts         Which screen the projector opens on
+  display.ts         On which screen the projector opens, and where the control panel
   texts.ts           Menus, dialogs and errors in both languages
 src/                 Renderer (React SPA, no Node access)
   App.tsx            HashRouter routes + sidebar shell
@@ -238,7 +238,8 @@ TournamentResults  id · tournament_id(FK, CASCADE) · player_id(FK, no cascade)
                    place · playtime_sec · prize · entry_fee ·
                    UNIQUE(tournament_id, player_id)
 Settings           key · value        (language, accentColor, currency, projectorTheme;
-                   and the app's own: activeTournamentId, projectorDisplayId)
+                   and the app's own: activeTournamentId, projectorDisplayId,
+                   controlPanelPlace)
 ```
 
 Design rules that everything else depends on:

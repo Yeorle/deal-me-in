@@ -10,7 +10,9 @@ export const root = path.resolve(import.meta.dirname, '..');
 export function systemArgs(): string[] {
     if (process.platform !== 'linux') return [];
     const args = ['--no-sandbox']; // needs a setuid helper that CI does not have
-    if (!process.env.DISPLAY && !process.env.WAYLAND_DISPLAY) args.push('--ozone-platform=headless');
+    if (!process.env.DISPLAY && !process.env.WAYLAND_DISPLAY) {
+        args.push('--ozone-platform=headless', '--screen-info={1440x900}'); // or it has one pixel
+    }
     return args;
 }
 
