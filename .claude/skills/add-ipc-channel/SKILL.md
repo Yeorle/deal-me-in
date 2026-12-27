@@ -16,6 +16,7 @@ description: Use when adding a new request the renderer can make of the main pro
    - Window: `electron/windows.ts`.
 3. **`electron/ipc/<topic>.ts`**: the handler. Usually one line.
 4. **The page**: `window.api.<name>(...)`. Wrap it in `useAction()` or show the error some other way.
+5. **On a phone too?** Only if someone needs it while walking around, and nothing it does is final. Then add it to `PHONE_REQUESTS` (`shared/phone.ts`) and say what its arguments must be in `electron/phone/requests.ts`.
 
 The types are not checked while the app runs. Check arguments that hold money, sizes or paths in the handler (`checkConfig()` is the model). Throw when something cannot be done; do not return as if it had worked. If the operator can do something about it, throw a `UserError` with a text in both languages (`electron/texts.ts`), and the page shows that text.
 

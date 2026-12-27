@@ -17,6 +17,7 @@ This document describes how the system is put together. Why it is built this way
    - [The tournament engine (`tournament/`)](#the-tournament-engine-tournament)
    - [The database layer (`db/`)](#the-database-layer-db)
    - [The bridge between the processes (`shared/ipc.ts`)](#the-bridge-between-the-processes-sharedipcts)
+   - [Phones (`phone/`)](#phones-phone)
 5. [Renderer](#renderer)
 6. [Data model](#data-model)
 7. [Tournament lifecycle](#tournament-lifecycle)
@@ -50,6 +51,7 @@ electron/            Main process (Node context)
   preload.ts         Builds window.api from shared/ipc.ts
   tournament/        The live tournament: rules (clock, seating, standings), snapshot, manager
   db/                SQLite: connection, migrations, and the queries by topic
+  phone/             Serves the page for phones, and the encrypted connection to them
   backup.ts          Full-data backup export/import (.dmibak zip, path rewriting)
   recovery.ts        What to do at startup when the database is damaged
   rescue.ts          Reads what can still be read of a damaged database
@@ -62,11 +64,13 @@ src/                 Renderer (React SPA, no Node access)
   ui/                The parts every page is made of
   hooks/             Loading data, running actions, the live tournament
   i18n/              Settings, translations (en/fr), accent colours
+  phone/             The page for phones: its connection, the clock and the players
   utils/             Formatting and other small helpers
   window.d.ts        Declares window.api
 shared/              Used by both processes (no Node, Electron or browser)
   types.ts           Common types
   ipc.ts             The contract between the processes
+  phone.ts           What a phone may ask for, and how the connection is encrypted
 public/              Static assets served at / (default avatar, logo)
 build/               The logo as SVG, and the icons drawn from it
 docs/                This documentation; archive/ is history
@@ -230,6 +234,41 @@ All query functions are thin, synchronous prepared statements. Multi-statement w
 Everything else follows from it. `preload.ts` builds `window.api` out of the listed names, so nothing else is reachable from the page. `electron/ipc/` has one file of handlers per topic, and `ipc/index.ts` only compiles if every request has one of the right type. Handlers refuse requests that do not come from the app's own page.
 
 Types are not checked while the app runs, so handlers check what matters themselves: money, table sizes, paths and setting names.
+
+### Phones (`phone/`)
+
+`phoneRemote` lets phones in the same network control the running tournament. It is off until the
+operator opens the dialog with the code, and goes off again when they close it and no phone is left.
+
+| File | Contains |
+| --- | --- |
+| `remote.ts` | `PhoneRemote`: the server, the code, the phones and their connections |
+| `channel.ts` | the encryption of one connection; `src/phone/channel.ts` is the other end |
+| `requests.ts` | runs what a phone asks for, after checking it, and leaves out what it must not see |
+| `pages.ts` | the files a phone may load |
+| `addresses.ts` | which address of the computer a phone can probably reach |
+
+**The page** is `phone.html`, built next to `index.html`. `src/phone/connection.ts` puts a `window.api`
+in place that has only `PHONE_REQUESTS` and `PHONE_EVENTS` (`shared/phone.ts`), so hooks and
+components of the app work there as they are. During development it comes from Vite.
+
+**Letting a phone in.** The QR code is `http://<address>:<port>/#<secret>`; browsers never send the part
+after `#`. The phone says which secret it has with a name derived from it, both sides send a random
+number, and from the secret and both numbers each direction gets an AES-256-GCM key. Messages are
+numbered, so nothing can be changed, repeated or left out. The first thing a new phone gets is a
+secret of its own. Once it has stored that, the code is used up and the dialog shows the next one.
+Secrets live in memory only, so after a restart every phone has to scan again.
+
+**What a phone asks for** goes through the same handlers as the pages. It also sends the id of the
+tournament on its screen, and is refused if the computer has opened another one. `nextLevel`,
+`previousLevel` and `buy` say what the operator saw, so two people doing the same thing do it once.
+State and settings are sent without file paths (`stateForPhones()`, `settingsForPhones()`): a new
+field with a path or personal data has to be left out there.
+
+**Losing the connection.** The app sends something at least every two seconds. After six seconds of
+silence, or right after it is unlocked, the phone starts a new connection and shows nothing of the
+tournament until it has one. A request that was on its way is never sent again: the phone asks the
+operator to check.
 
 ## Renderer
 
@@ -433,6 +472,7 @@ Backups from older versions of the app always import; a newer format version is 
 | `tests/db.test.ts` | the database and a full backup round trip, with real SQLite in a temporary folder |
 | `tests/backup.test.ts` | reading, checking and rewriting backups |
 | `tests/recovery.test.ts` | finding damage in real files, and every way back to work |
+| `tests/phone.test.ts` | the connection to phones with real sockets, and everything it must refuse |
 | `tests/ipc.test.ts`, `tests/texts.test.ts` | the handlers, and the texts of the main process |
 | `tests/forms.test.ts`, `tests/utils.test.ts` | the rules of the forms, the state of the clock, amounts, translations, colours |
 | `tests/sounds.test.ts` | the volume of the sounds, and how it is stored |

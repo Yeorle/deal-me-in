@@ -121,6 +121,22 @@ every second, and `tabular-nums` does nothing. A fixed width for each digit leav
 every 1. So the two digits of the seconds share one box that is wide enough for any of them
 (`src/ui/Digits.tsx`): they look natural, and everything before them stays where it is.
 
+## The phone is another window, over plain http
+
+The state lives in the main process, so a phone only has to show it and ask for changes, like the
+windows. A page in the browser of the phone needs no app store and works on every phone. For a page,
+the computer must be a server, and browsers show a full-page warning for https without a real
+certificate, which an address such as 192.168.1.20 cannot have. So it is http, and what matters is
+encrypted by ourselves: the QR code holds a secret, which goes from screen to camera and never over
+the network. What is left is someone who changes the page on its way to the phone. For a poker night
+that is acceptable, with the undo button and a hotspot as the way out.
+
+Plain http also means that browsers withhold some things: their own encryption, so the page brings a
+library, and keeping the screen on, so the phone locks and has to come back quickly.
+
+Phones get a short list of requests, not all of them. Nothing they can do is final: results,
+deletions, settings and backups need the computer.
+
 ## The license does not allow selling the app
 
 It was the MIT License before 1.3.2, which allows everything. The app is a gift to people who host

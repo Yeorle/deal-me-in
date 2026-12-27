@@ -141,6 +141,26 @@ On the **Players** tab:
 - Click **Unbust** to bring a player back. They need a seat (**Randomize**, **Seat…** or drag) before the clock can start.
 - Clicked Unbust by mistake? Just **Bust** the player again before giving them a seat: they get their original place and playing time back.
 
+### Using a phone
+
+You can walk around the tables and control the tournament from your phone. The phone needs no app and no internet, only the same Wi-Fi as the computer.
+
+1. Click the **phone** at the top of the **Control panel**. A code appears.
+2. Scan it with the camera of the phone, and open the link.
+
+The phone has two pages. **Clock** starts and pauses the clock, skips levels and changes the time left; its color says the same as on the computer. **Players** lists the tables: tap a player to bust them, to record a rebuy or an add-on, or to give them another seat. There is no second question on the phone, but **Undo** takes back the last thing anyone did, on the phone or at the computer.
+
+Everything else stays on the computer: new tournaments, late players, prizes, results and settings.
+
+- **Several phones** can be connected. Each needs a code of its own: after one was scanned, the next one appears.
+- **Both at once:** the computer and the phones always show the same. If two people skip the same level or record the same rebuy at the same time, it counts once. A **Seat changes** list that someone has read and closed also closes everywhere else.
+- **When you lock the phone** or leave the room, the connection ends. It comes back by itself. Until then the phone shows nothing of the tournament, because it could be wrong. The tournament goes on, on the computer.
+- **To disconnect a phone,** click the phone on the control panel again. Closing the app disconnects all of them: next time, scan a new code.
+
+Whoever scans the code can control the tournament, so do not show it on the projector. What the phone and the computer say to each other is encrypted, with a key that is in the code. In a bar or a club, the hotspot of your phone is still the better choice: it is only for you, and some guest networks keep devices apart.
+
+The phone cannot open the page? See [troubleshooting](./docs/TROUBLESHOOTING.md#during-a-tournament).
+
 ---
 
 ## 5. The projector display

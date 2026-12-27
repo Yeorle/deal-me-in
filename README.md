@@ -21,6 +21,8 @@ your first tournament.
   you who has to move.
 - **Rebuys, add-ons and late players**, with what everyone paid and won.
 - **Undo** for the mistakes of a long night, seat changes included.
+- **Your phone as a remote:** scan a code and run the clock and the players from anywhere in the
+  room, over your own Wi-Fi. No app to install.
 - **Projector display** for a second screen: time left, blinds, next break, players, average
   stack and prizes. Choose the colours, background and logo.
 - **Prizes and results:** entry fees, payouts per place, final standings, and a history with

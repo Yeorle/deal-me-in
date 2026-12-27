@@ -3,6 +3,13 @@
 What changed for the people who use the app. For every change in the code, see the
 [commits](https://github.com/Yeorle/deal-me-in/commits/main).
 
+## 1.4.0 (unreleased)
+
+### New
+
+- **Control the tournament from your phone.** Click the phone at the top of the control panel and scan the code. The phone needs no app and no internet, only the same Wi-Fi as the computer. Start and pause the clock, skip levels, bust players, record rebuys, give out seats, and undo, while you walk around the tables. The [guide](https://github.com/Yeorle/deal-me-in/blob/main/USER_GUIDE.md#using-a-phone) says how.
+- **Several people can help.** Every phone and the computer show the same, and what two people do at the same moment counts once.
+
 ## 1.3.2 (2026-12-27)
 
 ### New

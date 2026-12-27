@@ -15,6 +15,25 @@ while you are ending a tournament. Press **Play** to go on.
 **Play cannot be pressed.** Someone has no seat yet. They are listed above the tables, on the
 **Players** tab.
 
+**The phone cannot open the page, or it loads forever.**
+
+- The phone and the computer have to be on the same network. Switch off mobile data on the phone
+  if it prefers that.
+- The computer must let the phone in. If Windows asked and you said no, open **Allow an app through
+  Windows Firewall** and tick both boxes for Deal me in. On a Mac, look in **System Settings →
+  Network → Firewall**. On Linux, allow TCP port 4717, for example with `sudo ufw allow 4717/tcp`.
+  If the app says another port in the window with the code, use that one.
+- Guest networks often keep devices apart. Connect the computer to the hotspot of the phone.
+- The computer is in several networks, for example with a VPN: choose the one of the phone below
+  the code.
+- An iPhone says that the connection is not secure: the page comes from your computer, which cannot
+  have a certificate. Continue, or switch off **Settings → Apps → Safari → Not Secure Connection
+  Warning** for the evening.
+
+**The phone asks for a code again.** The app was closed, someone disconnected the phone, or another
+phone was faster with the same code. Click the phone at the top of the control panel and scan the
+new one.
+
 **The app says that changes are not being saved.** Keep it open: the tournament goes on, but
 only in memory. Free up some disk space. The message disappears the next time something is
 saved: every second while the clock runs, otherwise with your next action.
