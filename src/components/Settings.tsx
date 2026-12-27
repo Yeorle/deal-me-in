@@ -1,16 +1,22 @@
-import React from 'react';
+import React, { useId } from 'react';
 import type { AccentName, CurrencyCode, Language } from '../../shared/types';
 import { useAction } from '../hooks/useAction';
 import { accentPalettes } from '../i18n/accents';
+import { MIN_VOLUME } from '../i18n/defaults';
 import { useSettings } from '../i18n/useSettings';
+import Button from '../ui/Button';
 import Card from '../ui/Card';
 import Choice from '../ui/Choice';
 import ErrorBanner from '../ui/ErrorBanner';
 import Page from '../ui/Page';
+import Toggle from '../ui/Toggle';
+import { playSound } from '../utils/sounds';
 import BackupCard from './BackupCard';
 
 const Settings: React.FC = () => {
-    const { t, language, accentColor, currency, setLanguage, setAccentColor, setCurrency } = useSettings();
+    const { t, language, accentColor, currency, sound, setLanguage, setAccentColor, setCurrency, updateSound } =
+        useSettings();
+    const volumeId = useId();
     const { error, run, clearError } = useAction();
 
     const languages: { value: Language; label: string }[] = [
@@ -57,6 +63,40 @@ const Settings: React.FC = () => {
                     value={currency}
                     onChange={(value) => void run(() => setCurrency(value))}
                 />
+            </Card>
+            <Card
+                title={t('settings.sound')}
+                description={t('settings.soundDesc')}
+                control={
+                    <Toggle
+                        label={t('settings.sound')}
+                        checked={!sound.isMuted}
+                        onChange={(isOn) => void run(() => updateSound({ isMuted: !isOn }))}
+                    />
+                }
+            >
+                {!sound.isMuted && (
+                    <div className="flex flex-wrap items-end gap-6">
+                        <div className="min-w-[12rem] flex-1">
+                            <label htmlFor={volumeId} className="mb-1.5 block text-xs text-ink-muted">
+                                {t('settings.soundVolume', { n: sound.volume })}
+                            </label>
+                            <input
+                                id={volumeId}
+                                type="range"
+                                min={MIN_VOLUME}
+                                max={100}
+                                step={5}
+                                value={sound.volume}
+                                onChange={(e) => void run(() => updateSound({ volume: Number(e.target.value) }))}
+                                className="w-full cursor-pointer accent-accent"
+                            />
+                        </div>
+                        <Button onClick={() => void run(() => playSound('level-start'))}>
+                            {t('settings.soundTest')}
+                        </Button>
+                    </div>
+                )}
             </Card>
             <BackupCard />
         </Page>

@@ -172,6 +172,12 @@ export interface ProjectorTheme {
     textOutlineWidth: number; // px stroke width
 }
 
+// The volume is never 0, so there is one way to be silent, and it does not lose the volume.
+export interface SoundSettings {
+    volume: number; // percent, from MIN_VOLUME to 100
+    isMuted: boolean;
+}
+
 // Result of the backup export/import IPC calls. `canceled` means the user
 // dismissed the native dialog (not an error). `path` is the written archive
 // (export); `backupPath` is the automatic pre-import safety copy (import).
@@ -184,13 +190,14 @@ export interface BackupOperationResult {
 }
 
 // The settings the operator can change.
-export type SettingKey = 'language' | 'accentColor' | 'currency' | 'projectorTheme';
+export type SettingKey = 'language' | 'accentColor' | 'currency' | 'projectorTheme' | 'sound';
 
 export interface AppSettings {
     language: Language;
     accentColor: AccentName;
     currency: CurrencyCode;
     projector: ProjectorTheme;
+    sound: SoundSettings;
 }
 
 export interface TournamentState {

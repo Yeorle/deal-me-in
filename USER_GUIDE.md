@@ -8,7 +8,7 @@ The app has these sections, reachable from the left sidebar:
 - **Players** — your roster of players, with a profile page for each.
 - **History** — past tournaments and their results.
 - **Structures** — reusable blind schedules.
-- **Settings** — language, accent color, currency, and backups.
+- **Settings** — language, accent color, currency, sounds, and backups.
 - **Projector** — design the look of the full-screen room display.
 
 The window opens where you left it last time, in the same size. If that screen is not connected anymore, it opens in the middle of the main one.
@@ -82,6 +82,7 @@ The clock is at the top of the **Control panel**, with the time left, the blinds
 - **Drag the slider** under the clock to change the time left in the level.
 - The timer advances levels automatically. After the last level its blinds stay, and the clock keeps counting how long everyone has played until you pause it or end the tournament.
 - If the computer goes to sleep, the clock pauses. Press **Play** when you are back.
+- A sound plays when a level or a break starts, a few seconds before it ends, and when a player is out. The **loudspeaker** at the top mutes the sounds, and another click brings them back as loud as before. Their volume is in the [settings](#9-settings).
 
 The color of the clock says what it is doing, here and on the projector:
 
@@ -170,6 +171,7 @@ Under **Settings** you can change:
 - **Language** — English or Français, also for the menus and messages. Until you choose one, the app uses French on a French system and English on any other.
 - **Accent color** — slate, pine, terracotta, plum or charcoal. It is used for the main buttons and highlights, and tints the whole app a little.
 - **Currency** — how amounts are shown (EUR / USD / GBP / CHF). Decimals only appear when there are any. The currency is recorded with each tournament when it's created, so past results keep the currency they were played in.
+- **Sounds** — switch them on or off, and set their volume. **Play a sound** lets you hear it. On the control panel, the loudspeaker does the same as the switch.
 
 Changes apply immediately to every open window.
 
