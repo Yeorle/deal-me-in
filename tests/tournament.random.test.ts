@@ -124,6 +124,7 @@ interface Setup {
 type Operation =
     | { do: 'enter' | 'bust' | 'unbust'; id: number }
     | { do: 'seat'; id: number; pick: number }
+    | { do: 'prizes'; first: number }
     | { do: 'wait' | 'setTimeLeft'; seconds: number }
     | { do: 'randomize' | 'start' | 'pause' | 'nextLevel' | 'previousLevel' | 'undo' | 'restart' };
 
@@ -170,6 +171,7 @@ function randomOperation(random: () => number, players: number): Operation {
     if (roll < 0.89) return { do: 'nextLevel' };
     if (roll < 0.92) return { do: 'previousLevel' };
     if (roll < 0.94) return { do: 'setTimeLeft', seconds: Math.floor(random() * 300) };
+    if (roll < 0.95) return { do: 'prizes', first: Math.floor(random() * 1000) };
     // Beyond those who are there from the start, but often enough someone who is.
     if (roll < 0.97) return { do: 'enter', id: players - 3 + Math.floor(random() * 10) };
     return { do: 'restart' };
@@ -238,23 +240,20 @@ function play(seed: number, setup: Setup, operations: Operation[]) {
     const created = manager.getState();
     manager.randomizeSeating();
 
-    // The model: everyone who entered, and when each player went out. The exit of an
-    // un-busted player still counts until they are seated again: busting them before
+    // The model: who entered (and when, if late), when each player went out, and the prizes. The
+    // exit of an un-busted player still counts until they are seated again: busting them before
     // that corrects a mistake and must change nothing.
-    let entered = Array.from({ length: setup.players }, (_, i) => i + 1);
-    let enteredAt = new Map<number, number>();
-    let exits = new Map<number, { order: number; playtime: number }>();
-    let out = new Set<number>();
+    let model = {
+        entered: Array.from({ length: setup.players }, (_, i) => i + 1),
+        enteredAt: new Map<number, number>(),
+        exits: new Map<number, { order: number; playtime: number }>(),
+        out: new Set<number>(),
+        prizes: setup.prizes,
+    };
     // What every action that can be undone started from, the last one at the end.
-    let undoable: {
-        state: TournamentState;
-        exits: typeof exits;
-        out: typeof out;
-        entered: number[];
-        enteredAt: Map<number, number>;
-    }[] = [{ state: created, exits: new Map(), out: new Set(), entered, enteredAt }];
-    const bustOrder = () => [...out].sort((a, b) => exits.get(a)!.order - exits.get(b)!.order);
-    const prizeFor = (place: number) => setup.prizes.find((p) => p.place === place)?.amount ?? 0;
+    let undoable = [{ state: created, model: structuredClone(model) }];
+    const bustOrder = () => [...model.out].sort((a, b) => model.exits.get(a)!.order - model.exits.get(b)!.order);
+    const prizeFor = (place: number) => model.prizes.find((p) => p.place === place)?.amount ?? 0;
 
     for (const [step, operation] of operations.entries()) {
         const before = manager.getState();
@@ -262,29 +261,33 @@ function play(seed: number, setup: Setup, operations: Operation[]) {
             'id' in operation &&
             [...seatedIds(before), ...before.unassignedPlayers.map((p) => p.id)].includes(operation.id);
         sent = [];
-        const start = { state: before, exits: new Map(exits), out: new Set(out), entered, enteredAt };
+        const start = { state: before, model: structuredClone(model) };
 
         switch (operation.do) {
             case 'enter': {
                 const { id } = operation;
                 if (id < 1) break;
                 manager.enterPlayers([{ id, name: `P${id}` }]);
-                if (entered.includes(id)) break;
-                entered = [...entered, id].sort((a, b) => a - b);
-                enteredAt = new Map(enteredAt).set(id, before.elapsedTime);
+                if (model.entered.includes(id)) break;
+                model.entered = [...model.entered, id].sort((a, b) => a - b);
+                model.enteredAt = new Map(model.enteredAt).set(id, before.elapsedTime);
                 break;
             }
+            case 'prizes':
+                model.prizes = [{ place: 1, amount: operation.first }];
+                manager.setPrizes(model.prizes);
+                break;
             case 'bust':
                 manager.bustPlayer(operation.id);
                 if (wasPlaying) {
-                    out.add(operation.id);
-                    if (!exits.has(operation.id))
-                        exits.set(operation.id, { order: step, playtime: before.elapsedTime });
+                    model.out.add(operation.id);
+                    if (!model.exits.has(operation.id))
+                        model.exits.set(operation.id, { order: step, playtime: before.elapsedTime });
                 }
                 break;
             case 'unbust':
                 manager.unbustPlayer(operation.id);
-                out.delete(operation.id);
+                model.out.delete(operation.id);
                 break;
             case 'seat': {
                 // Also for someone who already has a seat.
@@ -322,7 +325,7 @@ function play(seed: number, setup: Setup, operations: Operation[]) {
                 if (!last) break;
                 manager.undo(before.undo!.id);
                 undoable.pop();
-                ({ exits, out, entered, enteredAt } = last);
+                ({ model } = last);
                 const now = manager.getState();
                 expect(withoutClock(now), 'everything but the clock after an undo').toEqual(withoutClock(last.state));
                 expect(now.elapsedTime, 'played time after an undo').toBe(before.elapsedTime);
@@ -360,14 +363,14 @@ function play(seed: number, setup: Setup, operations: Operation[]) {
         const seated = seatedIds(after);
         const waiting = after.unassignedPlayers.map((p) => p.id);
         const playing = [...seated, ...waiting];
-        for (const id of seated) exits.delete(id);
+        for (const id of seated) model.exits.delete(id);
 
         // Players: everyone who entered is in exactly one place.
         expect(
             [...playing, ...after.bustedPlayers.map((p) => p.id)].sort((a, b) => a - b),
             'each player in one place',
-        ).toEqual(entered);
-        expect(after.totalEntries, 'entries').toBe(entered.length);
+        ).toEqual(model.entered);
+        expect(after.totalEntries, 'entries').toBe(model.entered.length);
         expect(after.playersRemaining, 'players remaining').toBe(playing.length);
         expect(
             after.bustedPlayers.map((p) => p.id),
@@ -390,10 +393,10 @@ function play(seed: number, setup: Setup, operations: Operation[]) {
             bustedPlaces(after).map(({ player, place }) => [player.id, place]),
             'places on the control panel',
         ).toEqual(standings.filter((r) => !r.isSurvivor).map((r) => [r.playerId, r.place]));
-        const left = standings.map((r) => r.playtimeSec + (enteredAt.get(r.playerId) ?? 0));
+        const left = standings.map((r) => r.playtimeSec + (model.enteredAt.get(r.playerId) ?? 0));
         expect(left, 'nobody outlasts someone who placed higher').toEqual([...left].sort((a, b) => b - a));
         expect(left, 'playtime').toEqual(
-            standings.map((r) => (r.isSurvivor ? after.elapsedTime : exits.get(r.playerId)!.playtime)),
+            standings.map((r) => (r.isSurvivor ? after.elapsedTime : model.exits.get(r.playerId)!.playtime)),
         );
 
         const numbers = after.tables.map((t) => t.tableNumber);

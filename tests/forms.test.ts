@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import {
     addPrize,
+    toPrizeRows,
+    toPrizes,
     countSeats,
     countTables,
     findProblem as findTournamentProblem,
@@ -101,6 +103,16 @@ describe('the form for a new tournament', () => {
             { place: 1, amount: 500 },
             { place: 3, amount: 200.5 },
         ]);
+    });
+
+    it('shows the prizes of a tournament as they were entered', () => {
+        const prizes = [
+            { place: 1, amount: 500 },
+            { place: 3, amount: 200.5 },
+        ];
+        expect(toPrizeRows(prizes).map((row) => row.amount)).toEqual([500, null, 200.5]);
+        expect(toPrizes(toPrizeRows(prizes))).toEqual(prizes);
+        expect(toPrizeRows([])).toEqual([{ key: 0, amount: null }]);
     });
 
     it('gives every new prize row a key of its own', () => {

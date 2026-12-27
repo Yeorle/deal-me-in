@@ -1,4 +1,4 @@
-import type { CreateTournamentConfig } from '../../../shared/types';
+import type { CreateTournamentConfig, Prize } from '../../../shared/types';
 import type { TranslationKey } from '../../i18n/translations';
 
 export interface TournamentForm {
@@ -42,6 +42,20 @@ export const addPrize = (prizes: PrizeRow[]): PrizeRow[] => [
     ...prizes,
     { key: Math.max(-1, ...prizes.map((p) => p.key)) + 1, amount: null },
 ];
+
+// One row for every place up to the last one that wins something, and at least one.
+export function toPrizeRows(prizes: Prize[]): PrizeRow[] {
+    const places = Math.max(1, ...prizes.map((p) => p.place));
+    return Array.from({ length: places }, (_, i) => ({
+        key: i,
+        amount: prizes.find((p) => p.place === i + 1)?.amount ?? null,
+    }));
+}
+
+// Gives each row its place before leaving out the empty ones: with nothing for second place,
+// third place must stay third.
+export const toPrizes = (rows: PrizeRow[]): Prize[] =>
+    rows.map((row, i) => ({ place: i + 1, amount: amountOf(row.amount) })).filter((prize) => prize.amount > 0);
 
 const isWholeBetween = (n: number | null, min: number, max: number): n is number =>
     Number.isInteger(n) && n! >= min && n! <= max;
@@ -90,10 +104,6 @@ export function toConfig(form: TournamentForm): CreateTournamentConfig {
         shuffleFinalTable: form.shuffleFinalTable,
         entryFee: amountOf(form.entryFee),
         lastEntryLevel: form.lastEntryLevel,
-        // Give each row its place before leaving out the empty ones: with nothing for second
-        // place, third place must stay third.
-        prizes: form.prizes
-            .map((p, i) => ({ place: i + 1, amount: amountOf(p.amount) }))
-            .filter((prize) => prize.amount > 0),
+        prizes: toPrizes(form.prizes),
     };
 }

@@ -413,6 +413,10 @@ async function controlPanelParts({ page, t }: Session, shoot: Shoot, playerName:
     await shoot(page, `${prefix}control-tab-structure`);
     await press(page, t('controlPanel.menuPrizes'));
     await shoot(page, `${prefix}control-tab-prizes`);
+    await press(page, t('prizes.change'));
+    await dialogOpen(page);
+    await shoot(page, `${prefix}dialog-prizes`);
+    await closeDialog(page, t('common.cancel'));
     await press(page, t('controlPanel.menuPlayers'));
 
     await press(page, t('manage.bust'));

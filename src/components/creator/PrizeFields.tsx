@@ -8,9 +8,10 @@ import { addPrize, type PrizeRow } from './tournamentForm';
 interface PrizeFieldsProps {
     prizes: PrizeRow[];
     onChange: (prizes: PrizeRow[]) => void;
+    currency?: string; // of a tournament; otherwise the one in the settings
 }
 
-const PrizeFields: React.FC<PrizeFieldsProps> = ({ prizes, onChange }) => {
+const PrizeFields: React.FC<PrizeFieldsProps> = ({ prizes, onChange, currency }) => {
     const { t } = useSettings();
     return (
         <div>
@@ -24,6 +25,7 @@ const PrizeFields: React.FC<PrizeFieldsProps> = ({ prizes, onChange }) => {
                             <div className="flex-1">
                                 <MoneyInput
                                     label={`${t('finalize.colPrize')}: ${place}`}
+                                    currency={currency}
                                     value={prize.amount}
                                     onChange={(amount) =>
                                         onChange(prizes.map((p) => (p === prize ? { ...p, amount } : p)))

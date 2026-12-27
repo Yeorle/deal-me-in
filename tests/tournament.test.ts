@@ -1865,6 +1865,31 @@ describe('rules the operator relies on', () => {
     });
 });
 
+describe('changing the prizes', () => {
+    it('counts for the standings, survives a restart, and can be undone', () => {
+        const manager = setup({ players: 3, prizes: [{ place: 1, amount: 150 }] });
+        expect(manager.getState().totalPaid).toBe(150);
+        manager.enterPlayers([{ id: 20, name: 'Late' }]);
+        expect(manager.getState().totalPaid).toBe(200);
+        manager.setPrizes([
+            { place: 3, amount: 50 },
+            { place: 1, amount: 150 },
+        ]);
+        expect(manager.getStandings().map((r) => r.prize)).toEqual([150, 0, 50, 0]);
+        expect(manager.getState().prizes.map((p) => p.place)).toEqual([1, 3]);
+
+        const state = JSON.stringify(vi.mocked(updateTournamentState).mock.calls.at(-1)![1]);
+        vi.mocked(getRunningTournament).mockReturnValueOnce(savedRow({ state }));
+        const restarted = newManager();
+        restarted.load();
+        expect(restarted.getState().prizes).toEqual(manager.getState().prizes);
+
+        manager.undo(manager.getState().undo!.id);
+        expect(manager.getState().prizes).toEqual([{ place: 1, amount: 150 }]);
+        expect(manager.getState().totalEntries).toBe(4);
+    });
+});
+
 describe('late registration', () => {
     const late = (id: number): Player => ({ id, name: `Late ${id}`, email: 'late@example.com' }) as Player;
 

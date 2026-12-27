@@ -1,5 +1,5 @@
 import type { Handlers } from '.';
-import type { CreateTournamentConfig, Level, Player, PlayerRecord, Structure } from '../../shared/types';
+import type { CreateTournamentConfig, Level, Player, PlayerRecord, Prize, Structure } from '../../shared/types';
 import {
     deleteTournament,
     getArchivedTournaments,
@@ -12,11 +12,19 @@ import {
 import { UserError } from '../texts';
 import { MAX_PLAYERS_PER_TABLE, tournamentManager } from '../tournament';
 
+const isAmount = (n: number) => Number.isFinite(n) && n >= 0;
+
+export function checkPrizes(prizes: Prize[]) {
+    const isValid = (p: Prize) => Number.isInteger(p.place) && p.place > 0 && isAmount(p.amount);
+    if (!Array.isArray(prizes) || !prizes.every(isValid) || new Set(prizes.map((p) => p.place)).size < prizes.length) {
+        throw new Error('Invalid prizes');
+    }
+}
+
 // Wrong numbers here would end up in the results or make the seating loop forever, so
 // refuse them whatever the form allowed.
 export function checkConfig(config: CreateTournamentConfig) {
     const { name, tableCount, maxPlayersPerTable, playerIds, entryFee, prizes, lastEntryLevel } = config;
-    const isAmount = (n: number) => Number.isFinite(n) && n >= 0;
     if (typeof name !== 'string' || !name.trim()) throw new Error('The tournament needs a name');
     if (!Number.isInteger(maxPlayersPerTable) || maxPlayersPerTable < 1 || maxPlayersPerTable > MAX_PLAYERS_PER_TABLE) {
         throw new Error('Invalid table size');
@@ -25,12 +33,7 @@ export function checkConfig(config: CreateTournamentConfig) {
     if (!Array.isArray(playerIds) || playerIds.length === 0) throw new Error('Invalid player list');
     if (!isLastLevel(lastEntryLevel)) throw new Error('Invalid level');
     if (!isAmount(entryFee)) throw new Error('Invalid entry fee');
-    if (
-        !Array.isArray(prizes) ||
-        !prizes.every((p) => Number.isInteger(p.place) && p.place > 0 && isAmount(p.amount))
-    ) {
-        throw new Error('Invalid prizes');
-    }
+    checkPrizes(prizes);
 }
 
 const isLastLevel = (n: number | null) => n === null || (Number.isInteger(n) && n > 0);
@@ -96,6 +99,10 @@ export const tournamentHandlers = {
     bustPlayer: (id) => tournamentManager.bustPlayer(id),
     unbustPlayer: (id) => tournamentManager.unbustPlayer(id),
     undo: (actionId) => tournamentManager.undo(actionId),
+    setPrizes(prizes) {
+        checkPrizes(prizes);
+        tournamentManager.setPrizes(prizes);
+    },
     getStandings: () => tournamentManager.getStandings(),
     finalizeTournament: (survivorIds, eliminatedIds) => tournamentManager.finalize(survivorIds, eliminatedIds),
     stopTournament: () => tournamentManager.reset(),

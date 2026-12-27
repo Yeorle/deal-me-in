@@ -241,7 +241,7 @@ standalone.
 
 Where things are:
 
-- **`src/components/control/`**: the control panel. `LiveTournament` shows the loaded tournament: `ClockPanel` and the tabs (`SeatingPanel`, `LevelsTable`, `PrizesTable`). `TournamentActions` are the buttons beside its name, and `OtherTournaments` switches to another one. `FinalizeStandingsModal` ends a tournament, and `SeatMovePopup` says who has to move.
+- **`src/components/control/`**: the control panel. `LiveTournament` shows the loaded tournament: `ClockPanel` and the tabs (`SeatingPanel`, `LevelsTable`, `PrizesPanel`). `TournamentActions` are the buttons beside its name, and `OtherTournaments` switches to another one. `FinalizeStandingsModal` ends a tournament, and `SeatMovePopup` says who has to move.
 - **`src/components/projector/`**: the projector (`LiveDisplay`, or `IdleDisplay` when nothing runs) and its designer, whose preview is the same `LiveDisplay` in a smaller `ProjectorScreen`. `theme.ts` turns the design into CSS and derives the colours of the panels from it; all sizes come from `size.ts` and are measured on `ProjectorScreen`, not on the window.
 - **`src/components/creator/`** and **`src/components/structure/`**: the form for a new tournament, and the structures. What the forms accept is decided in `tournamentForm.ts` and `structureForm.ts`, which know nothing of React and are covered by `tests/forms.test.ts`.
 - **`src/components/`**: the other pages.

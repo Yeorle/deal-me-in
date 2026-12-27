@@ -187,6 +187,18 @@ test('a tournament can be created, played, resumed after a crash and saved', asy
     await button(page, 'Add 1 player').click();
     await expect.poll(async () => (await state(page)).totalEntries).toBe(11);
     await page.getByRole('dialog').waitFor({ state: 'detached' });
+    // One more entry fee: the prizes change with it.
+    await button(page, 'Prizes').click();
+    await page.getByText('€82.50').waitFor();
+    await button(page, 'Change prizes').click();
+    await page.getByLabel('Prize: 1st').fill('82.50');
+    await button(page, 'Save').click();
+    await expect.poll(async () => (await state(page)).prizes).toEqual([{ place: 1, amount: 82.5 }]);
+    await button(page, 'Undo: Change prizes').click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Undo' }).click();
+    await expect.poll(async () => (await state(page)).prizes).toEqual([{ place: 1, amount: 75 }]);
+    await page.getByRole('dialog').waitFor({ state: 'detached' });
+    await button(page, 'Players').click();
     await button(page, 'Seat…: Late Lena').click();
     await page.getByRole('dialog').getByRole('button', { name: 'Table 1, seat 1' }).click();
     await expect.poll(async () => (await state(page)).unassignedPlayers).toEqual([]);

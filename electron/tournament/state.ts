@@ -84,13 +84,15 @@ export type NewTournament = Pick<
     | 'currency'
 > & { players: Player[]; tableCount?: number };
 
+const byPlace = (prizes: Prize[]) => prizes.toSorted((a, b) => a.place - b.place);
+
 export function newTournament({ players, tableCount = 0, ...options }: NewTournament): Tournament {
     return {
         ...emptyTournament(),
         ...options,
         tableCount,
         playersPerTable: validTableSize(options.playersPerTable),
-        prizes: options.prizes.toSorted((a, b) => a.place - b.place),
+        prizes: byPlace(options.prizes),
         timeLeftInLevel: options.levels[0]?.duration ?? 0,
         unassignedPlayers: players.map(toPlayer),
         totalEntries: players.length,
@@ -105,6 +107,13 @@ export function enter(t: Tournament, players: Player[]): Player[] {
     t.totalEntries += newPlayers.length;
     return newPlayers;
 }
+
+export function changePrizes(t: Tournament, prizes: Prize[]) {
+    t.prizes = byPlace(prizes);
+}
+
+// What all players paid.
+export const totalPaid = (t: Tournament): number => t.totalEntries * t.entryFee;
 
 // Whether something that ends with a level is still possible. Players count levels without the
 // breaks, and the break after the last level still belongs to it: people register then.

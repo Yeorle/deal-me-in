@@ -1,6 +1,6 @@
 import { powerSaveBlocker, type BrowserWindow } from 'electron';
 import type { ApiEvents } from '../../shared/ipc';
-import type { Player, SeatMove, SoundCue, StandingRow, TournamentState, UndoAction } from '../../shared/types';
+import type { Player, Prize, SeatMove, SoundCue, StandingRow, TournamentState, UndoAction } from '../../shared/types';
 import {
     archiveTournament,
     createTournament,
@@ -25,12 +25,14 @@ import {
 import { readSnapshot, toSnapshot } from './snapshot';
 import { bringBack, eliminate, rankPlayers } from './standings';
 import {
+    changePrizes,
     emptyTournament,
     enter,
     everyone,
     isOpenUntil,
     newTournament,
     survivors,
+    totalPaid,
     type NewTournament,
     type Tournament,
 } from './state';
@@ -332,6 +334,13 @@ export class TournamentManager {
         });
     }
 
+    public setPrizes(prizes: Prize[]) {
+        this.act('prizes', [], () => {
+            changePrizes(this.t, prizes);
+            return [];
+        });
+    }
+
     // After an edit in the roster. Undefined leaves a value as it is, null removes it.
     public updatePlayerInfo(
         playerId: number,
@@ -421,6 +430,7 @@ export class TournamentManager {
             startingChips: t.startingChips,
             prizes: t.prizes,
             entryFee: t.entryFee,
+            totalPaid: totalPaid(t),
             currency: t.currency,
         });
     }
