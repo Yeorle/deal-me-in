@@ -4,14 +4,22 @@ import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { UserError } from './texts';
 
-// Player photos and projector images are copied into these folders of userData, and
-// referenced by absolute path in the database.
+// Player photos and projector images are kept in these folders of userData, and referenced
+// by absolute path in the database.
 const MEDIA_FOLDERS = ['photos', 'projector'] as const;
 
 const MAX_IMPORT_BYTES = 50 * 1024 * 1024;
+const MAX_PHOTO_BYTES = 1024 * 1024; // the page sends some 50 kB
 
 const isInMediaFolder = (filePath: string, userData: string) =>
     MEDIA_FOLDERS.some((folder) => filePath.startsWith(path.join(userData, folder) + path.sep));
+
+// A path in a media folder that no file has yet.
+function newMediaPath(folder: (typeof MEDIA_FOLDERS)[number], extension: string): string {
+    const dir = path.join(app.getPath('userData'), folder);
+    fs.mkdirSync(dir, { recursive: true });
+    return path.join(dir, `${Date.now()}-${crypto.randomUUID().slice(0, 8)}${extension}`);
+}
 
 // Copies a file the operator picked and returns the path of the copy.
 export function importMedia(sourcePath: string, folder: (typeof MEDIA_FOLDERS)[number]): string {
@@ -23,10 +31,25 @@ export function importMedia(sourcePath: string, folder: (typeof MEDIA_FOLDERS)[n
     }
     if (!stat.isFile()) throw new UserError('file.unreadable');
     if (stat.size > MAX_IMPORT_BYTES) throw new UserError('file.tooLarge');
-    const dir = path.join(app.getPath('userData'), folder);
-    fs.mkdirSync(dir, { recursive: true });
-    const target = path.join(dir, `${Date.now()}-${crypto.randomUUID().slice(0, 8)}${path.extname(sourcePath)}`);
+    const target = newMediaPath(folder, path.extname(sourcePath));
     fs.copyFileSync(sourcePath, target, fs.constants.COPYFILE_EXCL);
+    return target;
+}
+
+// Stores the photo a page made (src/utils/photo.ts) and returns its path. Anything else than
+// a small WebP image is refused.
+export function storePhoto(photo: Uint8Array): string {
+    if (!(photo instanceof Uint8Array)) throw new Error('A photo must be bytes');
+    if (photo.length > MAX_PHOTO_BYTES) throw new Error('This photo is too large');
+    const ascii = (start: number, end: number) => String.fromCharCode(...photo.subarray(start, end));
+    if (ascii(0, 4) !== 'RIFF' || ascii(8, 12) !== 'WEBP') throw new Error('A photo must be a WebP image');
+    const target = newMediaPath('photos', '.webp');
+    try {
+        fs.writeFileSync(target, photo, { flag: 'wx' });
+    } catch (e) {
+        deleteMedia(target); // the disk can be full half-way
+        throw e;
+    }
     return target;
 }
 

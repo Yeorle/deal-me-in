@@ -575,12 +575,10 @@ test('menus, dialogs and errors follow the language, and a backup can be restore
     await page.getByText("Ce fichier n'est pas une sauvegarde Deal me in.", { exact: false }).waitFor();
 
     // A player with a photo, a backup, and then a photo folder that cannot be written to.
-    const photo = path.join(dataDir, 'photo.png');
-    fs.writeFileSync(photo, 'not really an image');
-    await page.evaluate(
-        (photoPath) => window.api.addPlayer({ name: 'With Photo', nickname: '', email: '', photoPath }),
-        photo,
-    );
+    await page.evaluate(() => {
+        const photo = new TextEncoder().encode('RIFF....WEBP, but not really an image');
+        return window.api.addPlayer({ name: 'With Photo', nickname: '', email: '', photo });
+    });
     await chooseFile(backup);
     await button(page, 'Exporter toutes les données').click();
     await page.getByText('Sauvegarde enregistrée dans', { exact: false }).waitFor();
@@ -596,14 +594,108 @@ test('menus, dialogs and errors follow the language, and a backup can be restore
     expect((await page.evaluate(() => window.api.getPlayers())).map((p) => p.name)).toContain('With Photo');
 
     // What the main process explains reaches the screen.
-    await page.getByRole('link', { name: 'Joueurs' }).click();
-    await page.getByLabel('Nom', { exact: false }).first().fill('Sans dossier');
+    await page.getByRole('link', { name: 'Projecteur' }).click();
     const tooLarge = path.join(dataDir, 'large.png');
     fs.writeFileSync(tooLarge, '');
     fs.truncateSync(tooLarge, 51 * 1024 * 1024);
-    await page.locator('input[type=file]').setInputFiles(tooLarge);
-    await button(page, 'Ajouter le joueur').click();
+    await page.locator('input[type=file]').first().setInputFiles(tooLarge);
     await page.getByText('Le fichier choisi dépasse 50 Mo.').waitFor();
+});
+
+test('a photo is stored small and the right way up, and can be removed', async () => {
+    const page = await launch();
+    await page.getByRole('link', { name: 'Players' }).click();
+    const files = () => fs.readdirSync(path.join(dataDir, 'photos')).map((name) => path.join(dataDir, 'photos', name));
+    const pick = (name: string, buffer: Buffer) =>
+        page.locator('input[type=file]').setInputFiles({ name, mimeType: '', buffer });
+    // A picture with a red left half; the right half is blue, or transparent in a PNG.
+    const draw = async (type: string, width: number, height: number) =>
+        Buffer.from(
+            await page.evaluate(
+                async ({ type, width, height }) => {
+                    const canvas = new OffscreenCanvas(width, height);
+                    const context = canvas.getContext('2d')!;
+                    context.fillStyle = 'red';
+                    context.fillRect(0, 0, width / 2, height);
+                    context.fillStyle = 'blue';
+                    if (type === 'image/jpeg') context.fillRect(width / 2, 0, width / 2, height);
+                    return [...new Uint8Array(await (await canvas.convertToBlob({ type })).arrayBuffer())];
+                },
+                { type, width, height },
+            ),
+        );
+    // The size of a stored photo, and the colours near its top left and bottom right corner.
+    const look = (file: string) =>
+        page.evaluate(async (file) => {
+            const image = new Image();
+            image.src = `data:image/webp;base64,${file}`;
+            await image.decode();
+            const { naturalWidth: width, naturalHeight: height } = image;
+            const context = new OffscreenCanvas(width, height).getContext('2d')!;
+            context.drawImage(image, 0, 0);
+            const colour = (x: number, y: number) =>
+                [...context.getImageData(x, y, 1, 1).data].map((value) => Math.round(value / 255)).join('');
+            return { width, height, first: colour(9, 9), last: colour(width - 9, height - 9) };
+        }, fs.readFileSync(file).toString('base64'));
+
+    // A phone held upright stores the picture lying, and that it has to be turned to the right.
+    const jpeg = await draw('image/jpeg', 2000, 1000);
+    const turned = Buffer.from('ffe1002245786966000049492a0008000000010012010300010000000600000000000000', 'hex');
+    await page.getByLabel('Name', { exact: false }).first().fill('Upright');
+    await pick('phone.jpg', Buffer.concat([jpeg.subarray(0, 2), turned, jpeg.subarray(2)]));
+    await button(page, 'Discard this photo').waitFor();
+
+    // What cannot be read is said at once, and the photo chosen before stays.
+    await pick('IMG_0001.HEIC', Buffer.from('....ftypheic'));
+    await page.getByText('This file cannot be used as a photo.', { exact: false }).waitFor();
+    await button(page, 'Add player').click();
+    await page.getByRole('link', { name: 'Upright' }).waitFor();
+    const [stored] = files();
+    expect(await look(stored)).toEqual({ width: 200, height: 400, first: '1001', last: '0011' });
+    expect(fs.statSync(stored).size).toBeLessThan(50_000);
+
+    // The tournament has its own copy of the player.
+    await page.evaluate(async () => {
+        const player = (await window.api.getPlayers()).find((p) => p.name === 'Upright')!;
+        await window.api.createTournament({
+            name: 'Photo Night',
+            structureId: (await window.api.getStructures())[0].id,
+            playerIds: [player.id],
+            tableCount: 1,
+            maxPlayersPerTable: 9,
+            autoBalance: false,
+            autoMerge: false,
+            shuffleFinalTable: false,
+            entryFee: 0,
+            prizes: [],
+        });
+    });
+    const photoInTournament = async () => (await state(page)).unassignedPlayers[0].photo_path;
+
+    // Replaced: only the new one is left, with its transparent half.
+    await page.getByRole('link', { name: 'Upright' }).click();
+    await pick('logo.png', await draw('image/png', 100, 50));
+    await button(page, 'Discard this photo').waitFor();
+    await button(page, 'Save').click();
+    await page.getByText('Saved', { exact: false }).waitFor();
+    expect(files()).toHaveLength(1);
+    expect(await look(files()[0])).toMatchObject({ width: 100, height: 50, first: '1001', last: '0000' });
+    expect(await photoInTournament()).toBe(files()[0]);
+
+    // Removed, but only when the form is saved.
+    await button(page, 'Remove the photo').click();
+    await button(page, 'Keep the photo').click();
+    await button(page, 'Save').click();
+    await page.getByText('Saved', { exact: false }).waitFor();
+    expect(files()).toHaveLength(1);
+    await button(page, 'Remove the photo').click();
+    await page.getByText('The photo will be removed when you save.').waitFor();
+    expect(files()).toHaveLength(1);
+    await button(page, 'Save').click();
+    await page.getByText('Saved', { exact: false }).waitFor();
+    expect(files()).toEqual([]);
+    expect(await photoInTournament()).toBeUndefined();
+    await expect.poll(() => button(page, 'Remove the photo').count()).toBe(0);
 });
 
 test('a form shows errors in view, and Escape does not throw away what was entered', async () => {

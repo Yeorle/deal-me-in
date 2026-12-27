@@ -151,6 +151,11 @@ const en = {
     'players.addPlayer': 'Add player',
     'players.choosePhoto': 'Choose a photo…',
     'players.clearPhoto': 'Discard this photo',
+    'players.removePhoto': 'Remove the photo',
+    'players.keepPhoto': 'Keep the photo',
+    'players.photoRemovedOnSave': 'The photo will be removed when you save.',
+    'players.photoUnreadable':
+        'This file cannot be used as a photo. Choose a JPEG or PNG picture. HEIC photos from an iPhone have to be converted first.',
     'players.confirmDeletionTitle': 'Delete {name}?',
     'players.noPlayers': 'No players yet.',
     'players.confirmDeletionMessage': 'Are you sure you want to delete this player? This action cannot be undone.',
@@ -532,6 +537,11 @@ const fr: Record<TranslationKey, string> = {
     'players.addPlayer': 'Ajouter le joueur',
     'players.choosePhoto': 'Choisir une photo…',
     'players.clearPhoto': 'Ne pas utiliser cette photo',
+    'players.removePhoto': 'Retirer la photo',
+    'players.keepPhoto': 'Garder la photo',
+    'players.photoRemovedOnSave': "La photo sera retirée à l'enregistrement.",
+    'players.photoUnreadable':
+        "Ce fichier ne peut pas servir de photo. Choisissez une image JPEG ou PNG. Les photos HEIC d'un iPhone doivent d'abord être converties.",
     'players.confirmDeletionTitle': 'Supprimer {name} ?',
     'players.noPlayers': 'Aucun joueur pour le moment.',
     'players.confirmDeletionMessage': 'Êtes-vous sûr de vouloir supprimer ce joueur ? Cette action est irréversible.',

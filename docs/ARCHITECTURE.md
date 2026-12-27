@@ -309,9 +309,18 @@ projector, sound, t(), tn(), formatMoney(), formatNumber(), formatDuration(), se
 
 ## Media and assets
 
-Player photos and projector images are **not** stored in SQLite. The main process
-copies the source file into `userData/photos/` or `userData/projector/` with a
-`<timestamp>-<rand><ext>` name and stores the absolute path. Renderers load them via
+Player photos and projector images are **not** stored in SQLite. They are files in
+`userData/photos/` and `userData/projector/` with a `<timestamp>-<rand><ext>` name, and the
+database has the absolute path.
+
+- **Projector images** are copied as they are, because they fill a large screen.
+- **Player photos** are made small in the page, when they are picked (`shrinkPhoto()` in
+  `src/utils/photo.ts`): at most 400 px, as WebP. Chromium reads every format it can show there
+  and turns photos the way the phone was held. The page sends the bytes, and `storePhoto()`
+  only takes a small WebP file and chooses its name. Photos from before 1.2.1 stay as large as
+  they came; `Avatar` reads them only when they are in view.
+
+Renderers load them via
 the custom **`media://` protocol** (`media://local/<encodeURIComponent(path)>` →
 `net.fetch(file-url)`), because in dev the renderer origin is `http://` and Chromium
 blocks `file://` images from non-file origins. The handler refuses paths outside

@@ -35,6 +35,12 @@ change what happened in the past.
 Their name, email address and photo are removed everywhere. The row stays, so that the places and
 prizes of the others stay right. They appear as `???`.
 
+## Player photos are stored small, but old ones are left alone
+
+A photo of a phone is 4 MB and takes 50 MB of memory to show, for a circle of 72 px. New photos
+are made small. Those stored by older versions are not converted: the app has the only copy of
+some of them, and a mistake would damage it for good. Choosing the photo again makes it small.
+
 ## A backup is JSON in a zip file, not a copy of the database
 
 The database contains full paths to photos, which are wrong on another computer. In JSON they are

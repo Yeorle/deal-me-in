@@ -8,13 +8,14 @@ import {
     getRunningTournamentsWithPlayer,
     updatePlayer,
 } from '../db';
-import { deleteMedia, importMedia } from '../media';
+import { deleteMedia, storePhoto } from '../media';
 import { tournamentManager } from '../tournament';
 
-// Copies the newly picked photo, if any, and removes the copy again if `store` fails or
-// returns false, because nothing refers to it then.
-function withPhoto(form: PlayerForm, store: (photoPath: string | undefined) => boolean): boolean {
-    const photoPath = form.photoPath ? importMedia(form.photoPath, 'photos') : undefined;
+// Writes the new photo, if any, and deletes it again if `store` fails or returns false,
+// because nothing refers to it then. Null, for no photo anymore, and undefined, for no
+// change, are passed on.
+function withPhoto(form: PlayerForm, store: (photoPath: string | null | undefined) => boolean): boolean {
+    const photoPath = form.photo == null ? form.photo : storePhoto(form.photo);
     let stored = false;
     try {
         stored = store(photoPath);

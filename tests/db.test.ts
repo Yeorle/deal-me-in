@@ -19,6 +19,7 @@ import * as db from '../electron/db';
 import { migrate } from '../electron/db/migrations';
 import type { SavedState } from '../electron/db/saved-state';
 import { exportAllData, importAllData } from '../electron/backup';
+import { playerHandlers } from '../electron/ipc/players';
 
 const META = { entryFee: 20, currency: 'EUR', structureId: 1, structureName: 'Standard Turbo' };
 const tempDirs: string[] = [];
@@ -351,6 +352,57 @@ describe('photo files', () => {
             expect(fs.existsSync(target)).toBe(true);
         }
         expect(refused).toHaveBeenCalledTimes(4);
+    });
+});
+
+describe('a photo from the player form', () => {
+    const webp = (size = 100) => {
+        const bytes = new Uint8Array(size);
+        bytes.set(new TextEncoder().encode('RIFF....WEBP'));
+        return bytes;
+    };
+    const form = (photo?: Uint8Array | null) => ({ name: 'Alice', nickname: '', email: '', photo });
+    const photos = () => {
+        const dir = path.join(env.userData, 'photos');
+        return fs.existsSync(dir) ? fs.readdirSync(dir).map((name) => path.join(dir, name)) : [];
+    };
+    const added = () => players().at(-1)!;
+
+    it('is stored, kept, replaced and removed', () => {
+        playerHandlers.addPlayer(form(webp(100)));
+        const { id, photo_path } = added();
+        expect(photos()).toEqual([photo_path]);
+        expect(photo_path).toMatch(/\.webp$/);
+        expect(new Uint8Array(fs.readFileSync(photo_path!))).toEqual(webp(100));
+
+        playerHandlers.updatePlayer(id, form());
+        expect(added().photo_path).toBe(photo_path);
+        playerHandlers.updatePlayer(id, form(webp(200)));
+        expect(photos()).toEqual([added().photo_path]);
+        expect(photos()).not.toEqual([photo_path]);
+        playerHandlers.updatePlayer(id, form(null));
+        expect(added().photo_path).toBeNull();
+        expect(photos()).toEqual([]);
+    });
+
+    it('leaves no file behind when saving fails', () => {
+        expect(() => playerHandlers.updatePlayer(999, form(webp()))).toThrow('no longer exists');
+        expect(() => playerHandlers.addPlayer({ ...form(webp()), name: null as unknown as string })).toThrow();
+        expect(photos()).toEqual([]);
+    });
+
+    it.each<[string, unknown]>([
+        ['a path', '/etc/passwd'],
+        ['a list of numbers', [...webp()]],
+        ['another kind of file', new TextEncoder().encode('<svg onload="alert(1)"/>')],
+        ['no bytes', new Uint8Array()],
+        ['an empty text', ''],
+        ['a huge image', webp(1024 * 1024 + 1)],
+    ])('is refused when it is %s', (_what, photo) => {
+        const before = players();
+        expect(() => playerHandlers.addPlayer(form(photo as Uint8Array))).toThrow(/photo/);
+        expect(players()).toEqual(before);
+        expect(photos()).toEqual([]);
     });
 });
 

@@ -19,7 +19,7 @@ The window opens where you left it last time, in the same size. If that screen i
 
 ### Add your players
 
-Go to **Players**. Fill in a name (required), and optionally a nickname, email, and photo, then click **Add player**. Players appear in the table below. Those without a photo are shown with their initials.
+Go to **Players**. Fill in a name (required), and optionally a nickname, email, and photo, then click **Add player**. Players appear in the table below. Those without a photo are shown with their initials. The app keeps a small copy of the photo; your file is not changed. JPEG, PNG and WebP pictures work; HEIC photos from an iPhone have to be converted first.
 
 - **Click a player's row** to open their **profile**, where you can change their info and photo, and review their stats and play history (see [section 8](#8-player-profiles)).
 - Use **Delete** on a row to remove a player. Their personal info is cleared and they leave the roster, but their results in past tournaments are kept (they appear as `???` there). A player in a running tournament cannot be deleted until it has ended.
@@ -159,7 +159,7 @@ Use **Delete** on a row to permanently remove a tournament and its results. This
 Click any player in the **Players** list to open their profile:
 
 - **Statistics** at the top — wins, cashes (finishes with a prize), best finish, tournaments played, total playtime, and total earnings.
-- **Player info** — edit name, nickname, email, and photo, then **Save**.
+- **Player info** — edit name, nickname, email, and photo, then **Save**. **Remove the photo** takes the photo away; until you save, **Keep the photo** brings it back.
 - **Play history** — every tournament they entered, with date, place, playtime, and earnings. Click a row to open that tournament's results.
 
 ---
