@@ -53,27 +53,27 @@ const Views: React.FC<ViewsProps> = ({ view, run, onClose }) => {
                 ]}
                 value={view}
                 onChange={(next) => run(() => window.api.setProjectorView(next))}
-            />
-            <Button
-                size="icon"
-                variant="quiet"
-                className="-ml-1 -mr-2"
-                aria-label={t('controlPanel.closeProjector')}
-                title={t('controlPanel.closeProjector')}
-                onClick={onClose}
             >
-                <svg
-                    aria-hidden
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    className="mx-auto h-5 w-5"
+                <button
+                    type="button"
+                    aria-label={t('controlPanel.closeProjector')}
+                    title={t('controlPanel.closeProjector')}
+                    onClick={onClose}
+                    className="flex min-h-10 w-7 items-center justify-center rounded text-ink-muted transition-colors hover:text-ink min-[1260px]:w-9"
                 >
-                    <path d="M6 6l12 12M18 6L6 18" />
-                </svg>
-            </Button>
+                    <svg
+                        aria-hidden
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        className="h-5 w-5"
+                    >
+                        <path d="M6 6l12 12M18 6L6 18" />
+                    </svg>
+                </button>
+            </Choice>
         </>
     );
 };

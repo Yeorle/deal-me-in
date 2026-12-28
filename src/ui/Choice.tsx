@@ -3,11 +3,12 @@ interface ChoiceProps<T extends string> {
     options: { value: T; label: string; color?: string }[];
     value: T;
     onChange: (value: T) => void;
+    children?: React.ReactNode; // a button that belongs to it, after the options
     isNarrow?: boolean; // in a small window, where every pixel counts
 }
 
 // One of a few options, all visible: tabs, a language, a colour.
-function Choice<T extends string>({ label, options, value, onChange, isNarrow }: ChoiceProps<T>) {
+function Choice<T extends string>({ label, options, value, onChange, children, isNarrow }: ChoiceProps<T>) {
     return (
         <div
             role="group"
@@ -40,6 +41,7 @@ function Choice<T extends string>({ label, options, value, onChange, isNarrow }:
                     </button>
                 );
             })}
+            {children}
         </div>
     );
 }
