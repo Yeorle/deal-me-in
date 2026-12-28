@@ -195,6 +195,7 @@ describe('what a phone may ask for', () => {
         ['sends no number', 'setTimeLeft', [null]],
         ['buys something else', 'buy', [2, 'beer', 0]],
         ['does not say how many there were', 'buy', [2, 'rebuy']],
+        ['has read something else than moves', 'markSeatMovesRead', ['all']],
     ])('is refused if it %s', (_what, name, args) => {
         const before = tournamentManager.getState();
         expect(() => runPhoneRequest(name, args, 7)).toThrow();

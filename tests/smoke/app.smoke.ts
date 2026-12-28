@@ -1319,6 +1319,29 @@ test('a phone controls the tournament, and comes back after losing the connectio
         expect((await remote()).phones).toMatchObject([{ isConnected: true }]);
         expect(phone.url()).not.toContain('#'); // the code does not stay in the address
 
+        // Two taps bust a player.
+        await button(phone, 'Players').click();
+        const { tables } = await state(page);
+        const victim = tables[0].seats[0].player!;
+        await phone.locator('li').getByRole('button', { name: victim.name }).click();
+        await phone.getByRole('dialog').getByRole('button', { name: 'Bust' }).click();
+        await expect.poll(async () => (await state(page)).bustedPlayers.map((p) => p.id)).toEqual([victim.id]);
+        await phone.getByRole('dialog').waitFor({ state: 'detached' });
+        // They come back with a rebuy, and Randomize gives them a seat.
+        await phone.locator('li').getByRole('button', { name: victim.name }).click();
+        await phone.getByRole('dialog').getByRole('button', { name: 'Rebuy' }).click();
+        await button(phone, 'Randomize').click();
+        // Announced with the phone, so nobody has to do it again at the computer.
+        await page.getByRole('dialog', { name: 'Seat changes' }).waitFor();
+        await phone.getByRole('dialog').getByRole('button', { name: 'OK' }).click();
+        await page.getByRole('dialog').waitFor({ state: 'detached' });
+        expect(await state(page)).toMatchObject({ playersRemaining: 10, unassignedPlayers: [], bustedPlayers: [] });
+        await button(phone, 'Undo: Randomize').click();
+        await phone.getByRole('dialog').getByRole('button', { name: 'Undo' }).click();
+        await expect.poll(async () => (await state(page)).unassignedPlayers).toHaveLength(1);
+        await phone.getByRole('dialog').waitFor({ state: 'detached' });
+        await button(phone, 'Clock').click();
+
         // It must never go on showing a time that may be wrong.
         network.die();
         await phone.getByText('No connection to the computer').waitFor();

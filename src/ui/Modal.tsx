@@ -16,7 +16,8 @@ interface ModalProps {
     children: React.ReactNode;
 }
 
-// Every dialog of the app. Render it only while it is open.
+// Every dialog of the app. Render it only while it is open. On a phone it is a sheet at the
+// bottom, where the thumb is.
 //
 // The browser's own modal dialog keeps the keyboard inside and everything behind it out of
 // reach, and gives the focus back afterwards. An element with data-autofocus gets the focus
@@ -53,7 +54,7 @@ const Modal: React.FC<ModalProps> = ({ title, subtitle, onEscape, error = null, 
             closedby={onEscape ? 'closerequest' : 'none'}
             onCancel={handleCancel}
             onClose={handleNativeClose}
-            className={`m-auto w-[calc(100%-2rem)] ${WIDTHS[size]} overflow-hidden rounded-xl bg-surface p-0 text-left text-ink shadow-panel outline-none backdrop:bg-ink/50`}
+            className={`m-auto w-[calc(100%-2rem)] ${WIDTHS[size]} max-sm:mb-0 max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none max-sm:rounded-t-[22px] max-sm:pb-[env(safe-area-inset-bottom)] overflow-hidden rounded-xl bg-surface p-0 text-left text-ink shadow-panel outline-none backdrop:bg-ink/50`}
         >
             <div className="flex max-h-[90vh] flex-col">
                 <div className="px-6 pt-5 pb-4">
