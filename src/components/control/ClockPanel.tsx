@@ -1,33 +1,21 @@
-import React, { useEffect, useId, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef } from 'react';
 import type { TournamentState } from '../../../shared/types';
-import { useAction } from '../../hooks/useAction';
 import { useSettings } from '../../i18n/useSettings';
 import Digits from '../../ui/Digits';
 import ErrorBanner from '../../ui/ErrorBanner';
-import { CLOCK_COLORS, type ClockColors, clockLabel, clockPhase } from '../../utils/clock';
+import { clockLabel } from '../../utils/clock';
 import { formatClock, formatHMS } from '../../utils/format';
-import { blindsToShow } from '../../utils/levels';
+import { PlayIcon, SkipIcon } from './ClockIcons';
 import TimeSlider from './TimeSlider';
-
-// While nothing asks for attention: the accent colour.
-const CALM: ClockColors = {
-    panel: 'var(--accent-panel)',
-    text: '#ffffff',
-    soft: 'var(--accent-panelSoft)',
-    raised: 'var(--accent-panelRaised)',
-    track: 'rgb(255 255 255 / 0.25)',
-};
+import { useClock } from './useClock';
 
 const ClockPanel: React.FC<{ state: TournamentState }> = ({ state }) => {
     const { t, tn, formatDuration } = useSettings();
-    const { error, run, clearError } = useAction();
+    const clock = useClock(state);
+    const { error, run, clearError, isRunning, waiting, phase, duration, timeLeft, main, following, untilBreak } =
+        clock;
     const waitingId = useId();
-    // What the slider shows while the operator drags it. It means nothing anymore once the
-    // level has changed.
-    const [drag, setDrag] = useState<{ level: number; timeLeft: number } | null>(null);
 
-    const isRunning = !state.isPaused;
-    const waiting = state.unassignedPlayers.length;
     // Randomize disappears once everyone has a seat. Play comes next.
     const play = useRef<HTMLButtonElement>(null);
     const hadWaiting = useRef(waiting > 0);
@@ -35,35 +23,9 @@ const ClockPanel: React.FC<{ state: TournamentState }> = ({ state }) => {
         if (hadWaiting.current && waiting === 0 && document.activeElement === document.body) play.current?.focus();
         hadWaiting.current = waiting > 0;
     }, [waiting]);
-    // Everyone needs a seat before the clock starts, but a running clock can always be paused.
-    const isPlayDisabled = waiting > 0 && !isRunning;
     const playLabel = t(isRunning ? 'controlPanel.pause' : 'controlPanel.play');
-    const duration = state.currentLevel?.duration ?? 0;
-    const timeLeft = drag?.level === state.currentLevelIndex ? drag.timeLeft : state.timeLeftInLevel;
     const isBreak = !!state.currentLevel?.isBreak;
     const isBreakNext = !isBreak && !!state.nextLevel?.isBreak;
-    const { main, following } = blindsToShow(state.levels, state.currentLevelIndex);
-    // Null without another break, and 0 during one.
-    const untilBreak = state.timeUntilNextBreak
-        ? state.timeUntilNextBreak + timeLeft - state.timeLeftInLevel
-        : undefined;
-
-    // Once on release, not for every step: each change is saved and sent to all windows.
-    const commitDrag = () => {
-        if (drag?.level === state.currentLevelIndex) void run(() => window.api.setTimeLeft(drag.timeLeft));
-        setDrag(null);
-    };
-
-    const phase = clockPhase(state);
-    const colors = CLOCK_COLORS[phase] ?? CALM;
-    const style = {
-        backgroundColor: colors.panel,
-        color: colors.text,
-        '--clock-text': colors.text,
-        '--clock-soft': colors.soft,
-        '--clock-raised': colors.raised,
-        '--clock-track': colors.track,
-    } as React.CSSProperties;
 
     return (
         <>
@@ -71,7 +33,7 @@ const ClockPanel: React.FC<{ state: TournamentState }> = ({ state }) => {
             <section
                 // The outline of the focus is the accent colour elsewhere, which vanishes here.
                 className="mb-4 rounded-xl px-5 pb-3 pt-3.5 shadow-panel min-[1260px]:px-7 min-[1260px]:pb-4 min-[1260px]:pt-5 [&_:focus-visible]:outline-offset-[3px] [&_:focus-visible]:outline-[color:var(--clock-text)]"
-                style={style}
+                style={clock.style}
             >
                 <div className="flex items-baseline justify-between gap-4 text-[color:var(--clock-soft)]">
                     <h3 className="text-sm font-bold min-[1260px]:text-base">{clockLabel(state, t)}</h3>
@@ -136,8 +98,8 @@ const ClockPanel: React.FC<{ state: TournamentState }> = ({ state }) => {
                             type="button"
                             title={playLabel}
                             aria-label={playLabel}
-                            onClick={() => run(() => (isRunning ? window.api.pauseTimer() : window.api.startTimer()))}
-                            disabled={isPlayDisabled}
+                            onClick={clock.toggle}
+                            disabled={clock.isPlayDisabled}
                             aria-describedby={waiting > 0 ? waitingId : undefined}
                             className={`flex min-h-12 flex-1 items-center justify-center rounded-lg transition-colors disabled:cursor-not-allowed disabled:bg-black/15 disabled:text-[color:var(--clock-soft)] disabled:shadow-well min-[1260px]:min-h-[60px] ${
                                 phase === 'paused'
@@ -145,7 +107,7 @@ const ClockPanel: React.FC<{ state: TournamentState }> = ({ state }) => {
                                     : 'bg-surface text-ink shadow-raised enabled:hover:bg-line-soft'
                             }`}
                         >
-                            <PlayIcon isRunning={isRunning} />
+                            <PlayIcon isRunning={isRunning} className="h-7 w-7 min-[1260px]:h-8 min-[1260px]:w-8" />
                         </button>
                         <SkipButton
                             label={t('controlPanel.nextLevel')}
@@ -158,8 +120,8 @@ const ClockPanel: React.FC<{ state: TournamentState }> = ({ state }) => {
                     label={t('controlPanel.adjustTime')}
                     duration={duration}
                     timeLeft={timeLeft}
-                    onChange={(timeLeft) => setDrag({ level: state.currentLevelIndex, timeLeft })}
-                    onRelease={commitDrag}
+                    onChange={clock.drag}
+                    onRelease={clock.release}
                 />
             </section>
         </>
@@ -201,14 +163,6 @@ const UntilBreak: React.FC<{ seconds?: number }> = ({ seconds }) => {
     );
 };
 
-// What the button does next, as on every player.
-const PlayIcon: React.FC<{ isRunning: boolean }> = ({ isRunning }) => (
-    <svg aria-hidden viewBox="0 0 16 16" fill="currentColor" className="h-7 w-7 min-[1260px]:h-8 min-[1260px]:w-8">
-        <path d={isRunning ? 'M3.5 2.5h3v11h-3zM9.5 2.5h3v11h-3z' : 'M4.5 2v12l9.5-6z'} />
-    </svg>
-);
-
-// The icon is drawn here: the characters ⏮ and ⏭ look different on every system, some in orange.
 const SkipButton: React.FC<{ label: string; onClick: () => void; iconClass?: string }> = ({
     label,
     onClick,
@@ -221,9 +175,7 @@ const SkipButton: React.FC<{ label: string; onClick: () => void; iconClass?: str
         onClick={onClick}
         className="flex w-12 shrink-0 items-center justify-center rounded-lg bg-[color:var(--clock-raised)] shadow-raised hover:brightness-110"
     >
-        <svg aria-hidden viewBox="0 0 16 16" fill="currentColor" className={`h-[18px] w-[18px] ${iconClass}`}>
-            <path d="M2 3v10l9-5zM12 3h2v10h-2z" />
-        </svg>
+        <SkipIcon className={`h-[18px] w-[18px] ${iconClass}`} />
     </button>
 );
 

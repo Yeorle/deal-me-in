@@ -25,6 +25,20 @@ const en = {
     'crash.message':
         'Your tournament is safe: it keeps running and is saved separately from this window. Reload to continue.',
     'crash.reload': 'Reload',
+
+    // On a phone that controls the tournament
+    'phone.connecting': 'Connecting…',
+    'phone.lostTitle': 'No connection to the computer',
+    'phone.lostText':
+        'The tournament goes on there. The phone shows nothing until it is connected again, because the time and the seats could be wrong.',
+    'phone.retrying': 'Trying again…',
+    'phone.lostHelp':
+        'Still here after a minute? Check that the phone is in the same Wi-Fi as the computer, or scan a new code there.',
+    'phone.scanTitle': 'Scan the code on the computer',
+    'phone.scanText':
+        'Click the phone at the top of the control panel, and scan the code with the camera of this phone. A code works once, and only until the app is closed.',
+    'phone.unsure': 'The connection was lost just after you tapped. Please check whether that was done.',
+    'phone.noTournamentText': 'Create or open one on the computer.',
     'common.loading': 'Loading…',
     'common.save': 'Save',
     'common.delete': 'Delete',
@@ -503,6 +517,20 @@ const fr: Record<TranslationKey, string> = {
     'crash.message':
         'Votre tournoi est en sécurité : il continue et est enregistré séparément de cette fenêtre. Rechargez pour continuer.',
     'crash.reload': 'Recharger',
+
+    // On a phone that controls the tournament
+    'phone.connecting': 'Connexion…',
+    'phone.lostTitle': "Pas de connexion avec l'ordinateur",
+    'phone.lostText':
+        "Le tournoi continue là-bas. Le téléphone n'affiche rien avant d'être reconnecté, car le temps et les places pourraient être faux.",
+    'phone.retrying': 'Nouvel essai…',
+    'phone.lostHelp':
+        "Toujours rien après une minute ? Vérifiez que le téléphone est sur le même Wi-Fi que l'ordinateur, ou scannez-y un nouveau code.",
+    'phone.scanTitle': "Scannez le code sur l'ordinateur",
+    'phone.scanText':
+        "Cliquez sur le téléphone en haut du tableau de bord et scannez le code avec l'appareil photo de ce téléphone. Un code fonctionne une seule fois, et seulement jusqu'à la fermeture de l'application.",
+    'phone.unsure': 'La connexion a été perdue juste après votre geste. Vérifiez si cela a été fait.',
+    'phone.noTournamentText': "Créez-en un ou ouvrez-en un sur l'ordinateur.",
     'common.loading': 'Chargement…',
     'common.save': 'Enregistrer',
     'common.delete': 'Supprimer',

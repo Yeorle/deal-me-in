@@ -2,6 +2,7 @@ import { test, expect, beforeEach, afterEach } from 'vitest';
 import type { ElectronApplication, Locator, Page } from 'playwright-core';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import Database from 'better-sqlite3';
@@ -1238,6 +1239,108 @@ test('a damaged database is replaced by a copy, and kept', async () => {
     await page.getByText('Friday Night').first().waitFor();
     expect(await state(page)).toMatchObject({ name: 'Friday Night', isPaused: true, playersRemaining: 11 });
     expect((await page.evaluate(() => window.api.getArchivedTournaments())).map((t) => t.name)).toEqual(['Long Ago']);
+});
+
+// The network between the phone and the app, which can stop working without a word, as when a
+// phone leaves the room.
+async function startNetwork(appPort: number) {
+    const sockets = new Set<net.Socket>();
+    let isDead = false;
+    const server = net.createServer((phone) => {
+        const app = net.connect(appPort, '127.0.0.1');
+        for (const [from, to] of [
+            [phone, app],
+            [app, phone],
+        ]) {
+            sockets.add(from);
+            from.on('data', (data) => !isDead && to.write(data));
+            from.on('close', () => to.destroy());
+            from.on('error', () => {});
+        }
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    return {
+        port: (server.address() as net.AddressInfo).port,
+        die: () => (isDead = true),
+        recover: () => {
+            isDead = false;
+            for (const socket of sockets) socket.destroy();
+        },
+        close: () => {
+            server.close();
+            for (const socket of sockets) socket.destroy();
+        },
+    };
+}
+
+test('a phone controls the tournament, and comes back after losing the connection', async () => {
+    const page = await launch();
+    await page.evaluate(async () => {
+        await window.api.createTournament({
+            name: 'Phone Night',
+            structureId: (await window.api.getStructures())[0].id,
+            playerIds: (await window.api.getPlayers()).map((p) => p.id),
+            tableCount: 2,
+            maxPlayersPerTable: 5,
+            autoBalance: true,
+            autoMerge: true,
+            shuffleFinalTable: true,
+            entryFee: 0,
+            lastEntryLevel: null,
+            rebuy: { price: 20, chips: 5000, lastLevel: null },
+            addOn: null,
+            prizes: [],
+        });
+        await window.api.randomizeSeating();
+        await window.api.showPhoneCode();
+    });
+    await button(page, 'OK').click(); // the draw
+    const remote = () => page.evaluate(() => window.api.getPhoneRemote());
+    const { port, code } = await remote();
+    const network = await startNetwork(port!);
+    try {
+        // A window of its own, because there is no other browser on every system. It has nothing of
+        // the app: no preload, and a page that came over the network.
+        const [phone] = await Promise.all([
+            app!.waitForEvent('window'),
+            app!.evaluate(({ BrowserWindow }, url) => {
+                const window = new BrowserWindow({ webPreferences: { partition: 'phone' } });
+                window.setContentSize(390, 750);
+                void window.loadURL(url);
+            }, `http://127.0.0.1:${network.port}/#${code}`),
+        ]);
+        phone.setDefaultTimeout(15_000);
+        await button(phone, 'Play').click();
+        await button(page, 'Pause').waitFor();
+        await button(phone, 'Next level').click();
+        await expect.poll(async () => (await state(page)).currentLevelIndex).toBe(1);
+        await button(page, 'Pause').click();
+        await button(phone, 'Play').waitFor();
+        expect((await remote()).phones).toMatchObject([{ isConnected: true }]);
+        expect(phone.url()).not.toContain('#'); // the code does not stay in the address
+
+        // It must never go on showing a time that may be wrong.
+        network.die();
+        await phone.getByText('No connection to the computer').waitFor();
+        expect(await button(phone, 'Play').count()).toBe(0);
+        await page.evaluate(() => window.api.nextLevel(1));
+        network.recover();
+        await phone.getByText(/^Level 3,/).waitFor();
+
+        // The page can be opened again, but not once the operator has disconnected the phone.
+        await phone.reload();
+        await phone.getByText(/^Level 3,/).waitFor();
+        const { phones } = await remote();
+        expect(phones).toHaveLength(1);
+        await page.evaluate((id) => window.api.disconnectPhone(id), phones[0].id);
+        await phone.getByText('Scan the code on the computer').waitFor();
+        await page.evaluate(() => window.api.stopPhoneRemote());
+        expect((await remote()).port).toBeNull();
+    } finally {
+        network.close();
+    }
+    // Losing the connection is an error in the console, and nothing else is.
+    expect(problems.filter((problem) => !/WebSocket|ERR_/.test(problem))).toEqual([]);
 });
 
 // Folders like this one are written differently in Node and Chromium addresses. The
