@@ -97,6 +97,9 @@ const en = {
     'controlPanel.adjustTime': 'Adjust time',
     'controlPanel.openProjector': 'Open projector',
     'controlPanel.closeProjector': 'Close projector',
+    'controlPanel.projectorShows': 'On the projector',
+    'controlPanel.projectorClock': 'Clock',
+    'controlPanel.projectorSeats': 'Seats',
     'controlPanel.unmute': 'Turn the sounds back on',
     'controlPanel.mute': 'Mute sounds',
     'controlPanel.terminate': 'Terminate',
@@ -185,6 +188,8 @@ const en = {
     'projector.players': 'Players',
     'projector.ofEntries': 'of {n}',
     'projector.avgStack': 'Average stack',
+    'projector.notDrawn': 'The seats have not been drawn yet.',
+    'projector.waiting': 'Waiting for a seat: {names}',
 
     // PlayerManagement
     'players.title': 'Player management',
@@ -616,6 +621,9 @@ const fr: Record<TranslationKey, string> = {
     'controlPanel.adjustTime': 'Ajuster le temps',
     'controlPanel.openProjector': 'Ouvrir le projecteur',
     'controlPanel.closeProjector': 'Fermer le projecteur',
+    'controlPanel.projectorShows': 'Sur le projecteur',
+    'controlPanel.projectorClock': 'Chrono',
+    'controlPanel.projectorSeats': 'Sièges',
     'controlPanel.unmute': 'Rétablir le son',
     'controlPanel.mute': 'Couper le son',
     'controlPanel.terminate': 'Terminer',
@@ -706,6 +714,8 @@ const fr: Record<TranslationKey, string> = {
     'projector.players': 'Joueurs',
     'projector.ofEntries': 'sur {n}',
     'projector.avgStack': 'Stack moyen',
+    'projector.notDrawn': "Les sièges n'ont pas encore été tirés au sort.",
+    'projector.waiting': 'Attendent un siège : {names}',
 
     // PlayerManagement
     'players.title': 'Gestion des joueurs',

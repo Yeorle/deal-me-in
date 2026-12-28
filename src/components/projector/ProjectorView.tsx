@@ -1,22 +1,30 @@
 import React, { useEffect, useState } from 'react';
 import type { ProjectorTheme } from '../../../shared/types';
+import { useProjectorView } from '../../hooks/useProjectorView';
 import { useTournamentState } from '../../hooks/useTournamentState';
 import { useSettings } from '../../i18n/useSettings';
 import LiveDisplay from './LiveDisplay';
 import Logo from './Logo';
 import ProjectorScreen from './ProjectorScreen';
+import SeatsDisplay from './SeatsDisplay';
 import { size } from './size';
 import { useWallClock } from './useWallClock';
 
 const ProjectorView: React.FC = () => {
     const { t, projector: theme } = useSettings();
     const { state } = useTournamentState();
+    const view = useProjectorView();
     const showKeys = useRecentMouseMove();
 
     return (
         <div className="h-screen w-screen" style={{ cursor: showKeys ? 'default' : 'none' }}>
             <ProjectorScreen theme={theme}>
-                {state?.isActive && <LiveDisplay state={state} theme={theme} />}
+                {state?.isActive &&
+                    (view === 'seats' ? (
+                        <SeatsDisplay state={state} theme={theme} />
+                    ) : (
+                        <LiveDisplay state={state} theme={theme} />
+                    ))}
                 {state && !state.isActive && <IdleDisplay theme={theme} />}
             </ProjectorScreen>
             {showKeys && (

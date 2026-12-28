@@ -1,16 +1,21 @@
 import type { Handlers } from '.';
 import {
     closeProjector,
-    isProjectorOpen,
+    getProjectorView,
     openProjector,
     openStructureEditor,
     setEditorHasUnsavedChanges,
+    setProjectorView,
 } from '../windows';
 
 export const windowHandlers = {
     openProjector,
     closeProjector,
-    isProjectorOpen,
+    getProjectorView,
+    setProjectorView(view) {
+        if (view !== 'clock' && view !== 'seats') throw new Error('Invalid view');
+        setProjectorView(view);
+    },
     openStructureEditor,
     setEditorHasUnsavedChanges,
 } satisfies Partial<Handlers>;

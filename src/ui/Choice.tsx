@@ -3,10 +3,11 @@ interface ChoiceProps<T extends string> {
     options: { value: T; label: string; color?: string }[];
     value: T;
     onChange: (value: T) => void;
+    isNarrow?: boolean; // in a small window, where every pixel counts
 }
 
 // One of a few options, all visible: tabs, a language, a colour.
-function Choice<T extends string>({ label, options, value, onChange }: ChoiceProps<T>) {
+function Choice<T extends string>({ label, options, value, onChange, isNarrow }: ChoiceProps<T>) {
     return (
         <div
             role="group"
@@ -21,7 +22,9 @@ function Choice<T extends string>({ label, options, value, onChange }: ChoicePro
                         type="button"
                         aria-pressed={isSelected}
                         onClick={() => onChange(option.value)}
-                        className={`flex min-h-10 items-center gap-2 rounded px-3.5 text-sm font-semibold transition-colors ${
+                        className={`flex min-h-10 items-center gap-2 rounded text-sm font-semibold transition-colors ${
+                            isNarrow ? 'px-2.5 min-[1260px]:px-3.5' : 'px-3.5'
+                        } ${
                             isSelected
                                 ? 'bg-surface text-ink shadow-raised ring-1 ring-accent'
                                 : 'text-ink-muted hover:text-ink'

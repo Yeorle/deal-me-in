@@ -980,6 +980,32 @@ test('the projector follows the app until it gets a design of its own, which can
     expect(problems).toEqual([]);
 });
 
+// The texts on the projector that do not fit where they are.
+const findCutOff = (projector: Page) =>
+    projector.evaluate(() => {
+        const texts = document.createTreeWalker(document.querySelector('#root')!, NodeFilter.SHOW_TEXT);
+        const isCutOff = (text: Node) => {
+            const element = text.parentElement!;
+            if (element.closest('.sr-only')) return false; // the same text is visible next to it
+            const range = document.createRange();
+            range.selectNodeContents(text);
+            const box = range.getBoundingClientRect();
+            const column = element.closest('section, aside')?.getBoundingClientRect();
+            if (!column) return false; // the hint about the keys
+            // The box of a text is higher than its letters.
+            const spare = 0.15 * parseFloat(getComputedStyle(element).fontSize);
+            return (
+                box.right > column.right + 1 ||
+                box.left < column.left - 1 ||
+                box.top < column.top - spare ||
+                box.bottom > column.bottom + spare
+            );
+        };
+        const cutOff = [];
+        while (texts.nextNode()) if (isCutOff(texts.currentNode)) cutOff.push(texts.currentNode.textContent);
+        return cutOff;
+    });
+
 test('long amounts fit on the projector', async () => {
     const page = await launch();
     const create = async (firstPrize: number) => {
@@ -1036,32 +1062,80 @@ test('long amounts fit on the projector', async () => {
             // The blinds now and next, and the time left of 200 minutes.
             expect(await projector.getByText(/^150\s000 \/ 300\s000$/).count()).toBe(2);
             expect(await projector.locator('body').innerText()).toContain('200:00');
-            const cutOff = await projector.evaluate(() => {
-                const texts = document.createTreeWalker(document.querySelector('#root')!, NodeFilter.SHOW_TEXT);
-                const isCutOff = (text: Node) => {
-                    const element = text.parentElement!;
-                    if (element.closest('.sr-only')) return false; // the same text is visible next to it
-                    const range = document.createRange();
-                    range.selectNodeContents(text);
-                    const box = range.getBoundingClientRect();
-                    const column = element.closest('section, aside')?.getBoundingClientRect();
-                    if (!column) return false; // the hint about the keys
-                    // The box of a text is higher than its letters.
-                    const spare = 0.15 * parseFloat(getComputedStyle(element).fontSize);
-                    return (
-                        box.right > column.right + 1 ||
-                        box.left < column.left - 1 ||
-                        box.top < column.top - spare ||
-                        box.bottom > column.bottom + spare
-                    );
-                };
-                const cutOff = [];
-                while (texts.nextNode()) if (isCutOff(texts.currentNode)) cutOff.push(texts.currentNode.textContent);
-                return cutOff;
-            });
-            expect(cutOff, `${width}x${height}`).toEqual([]);
+            expect(await findCutOff(projector), `${width}x${height}`).toEqual([]);
         }
     }
+});
+
+test('the projector shows the seats instead of the clock', async () => {
+    const page = await launch();
+    await page.evaluate(async () => {
+        await window.api.createTournament({
+            name: 'Seats Night',
+            structureId: (await window.api.getStructures())[0].id,
+            playerIds: (await window.api.getPlayers()).map((p) => p.id),
+            tableCount: 2,
+            maxPlayersPerTable: 5,
+            autoBalance: true,
+            autoMerge: true,
+            shuffleFinalTable: true,
+            entryFee: 0,
+            lastEntryLevel: null,
+            rebuy: null,
+            addOn: null,
+            prizes: [],
+        });
+    });
+    const [projector] = await Promise.all([app!.waitForEvent('window'), button(page, 'Open projector').click()]);
+    await resize('#/projector');
+    projector.setDefaultTimeout(10_000);
+    await projector.getByText('Average stack').waitFor();
+    await button(page, 'Seats').click();
+    await projector.getByText('The seats have not been drawn yet.').waitFor();
+    expect(await projector.getByText('Average stack').count()).toBe(0);
+    await button(page, 'Randomize').click();
+    await button(page, 'OK').click();
+
+    // Everyone, at their seat, on every shape of screen.
+    const { tables } = await state(page);
+    const expected = tables.flatMap((t) => t.seats.map((s) => `${s.seatNumber} ${s.player!.name}`));
+    for (const [width, height] of [
+        [1280, 720],
+        [1024, 768],
+        [1080, 1920],
+        [1920, 600],
+    ]) {
+        await app!.evaluate(
+            ({ BrowserWindow }, [w, h]) =>
+                BrowserWindow.getAllWindows()
+                    .find((x) => x.webContents.getURL().includes('#/projector'))
+                    ?.setContentSize(w, h),
+            [width, height],
+        );
+        await projector.waitForTimeout(200);
+        const shown = (await projector.getByRole('listitem').allInnerTexts()).map((text) => text.replace(/\s+/g, ' '));
+        expect(shown).toEqual(expected);
+        expect(await findCutOff(projector), `${width}x${height}`).toEqual([]);
+    }
+    expect(await projector.locator('body').innerText()).toContain('15:00');
+
+    // Someone who is out leaves, and someone without a seat is named.
+    const [first] = tables[0].seats.map((s) => s.player!);
+    await page.evaluate((id) => window.api.bustPlayer(id), first.id);
+    await expect.poll(() => projector.getByRole('listitem').count()).toBe(9);
+    await page.evaluate((id) => window.api.unbustPlayer(id), first.id);
+    await projector.getByText(`Waiting for a seat: ${first.name}`).waitFor();
+
+    // It starts with the clock again the next time.
+    await button(page, 'Clock').click();
+    await projector.getByText('Average stack').waitFor();
+    await button(page, 'Seats').click();
+    await button(page, 'Close projector').click();
+    await button(page, 'Open projector').waitFor();
+    await expectFocusIsKept(page);
+    const [again] = await Promise.all([app!.waitForEvent('window'), button(page, 'Open projector').click()]);
+    await again.getByText('Average stack').waitFor();
+    expect(problems).toEqual([]);
 });
 
 test('the structure editor never loses or overwrites work', async () => {
