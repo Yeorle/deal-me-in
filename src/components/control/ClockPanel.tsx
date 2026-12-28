@@ -12,8 +12,7 @@ import { useClock } from './useClock';
 const ClockPanel: React.FC<{ state: TournamentState }> = ({ state }) => {
     const { t, tn, formatDuration } = useSettings();
     const clock = useClock(state);
-    const { error, run, clearError, isRunning, waiting, phase, duration, timeLeft, main, following, untilBreak } =
-        clock;
+    const { error, clearError, isRunning, waiting, phase, duration, timeLeft, main, following, untilBreak } = clock;
     const waitingId = useId();
 
     // Randomize disappears once everyone has a seat. Play comes next.
@@ -90,7 +89,7 @@ const ClockPanel: React.FC<{ state: TournamentState }> = ({ state }) => {
                     <div className="flex w-52 shrink-0 gap-2 min-[1260px]:w-[216px]">
                         <SkipButton
                             label={t('controlPanel.prevLevel')}
-                            onClick={() => run(() => window.api.previousLevel(state.currentLevelIndex))}
+                            onClick={clock.previousLevel}
                             iconClass="rotate-180"
                         />
                         <button
@@ -109,10 +108,7 @@ const ClockPanel: React.FC<{ state: TournamentState }> = ({ state }) => {
                         >
                             <PlayIcon isRunning={isRunning} className="h-7 w-7 min-[1260px]:h-8 min-[1260px]:w-8" />
                         </button>
-                        <SkipButton
-                            label={t('controlPanel.nextLevel')}
-                            onClick={() => run(() => window.api.nextLevel(state.currentLevelIndex))}
-                        />
+                        <SkipButton label={t('controlPanel.nextLevel')} onClick={clock.nextLevel} />
                     </div>
                 </div>
 
@@ -122,6 +118,7 @@ const ClockPanel: React.FC<{ state: TournamentState }> = ({ state }) => {
                     timeLeft={timeLeft}
                     onChange={clock.drag}
                     onRelease={clock.release}
+                    onCancel={clock.cancelDrag}
                 />
             </section>
         </>

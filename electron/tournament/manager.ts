@@ -141,10 +141,19 @@ export class TournamentManager {
 
     // Stores the results in the order the operator confirmed (see rankPlayers) and archives.
     // Returns the id, or null if no tournament is loaded.
-    public finalize(survivorIds: number[], eliminatedIds: number[] = []): number | null {
+    // `seen` is what they confirmed it for, see shared/ipc.ts.
+    public finalize(
+        survivorIds: number[],
+        eliminatedIds: number[] = [],
+        seen?: Pick<TournamentState, 'undo' | 'elapsedTime'>,
+    ): number | null {
         const id = this.id;
         if (!id) return null;
         this.pauseTimer();
+        // Everything that changes the results is an action or takes time.
+        if (seen && (seen.undo?.id !== this.history.last?.id || seen.elapsedTime !== this.t.elapsedTime)) {
+            throw new UserError('tournament.changedBeforeSaving');
+        }
         const results = rankPlayers(this.t, survivorIds, eliminatedIds).map((r) => ({
             player_id: r.playerId,
             place: r.place,
@@ -260,7 +269,8 @@ export class TournamentManager {
         this.broadcastState();
     }
 
-    public setTimeLeftInLevel(seconds: number) {
+    public setTimeLeftInLevel(seconds: number, level = this.t.currentLevelIndex) {
+        if (level !== this.t.currentLevelIndex) return;
         const before = this.t.timeLeftInLevel;
         this.act('setTime', [], () =>
             this.clock.setTimeLeft(this.t, seconds) && this.t.timeLeftInLevel !== before ? [] : null,
@@ -277,10 +287,13 @@ export class TournamentManager {
         });
     }
 
-    public goToPreviousLevel(from = this.t.currentLevelIndex) {
-        this.act('previousLevel', [], () =>
-            from === this.t.currentLevelIndex && this.clock.previousLevel(this.t) ? [] : null,
-        );
+    public goToPreviousLevel(from = this.t.currentLevelIndex, timeLeft = this.t.timeLeftInLevel) {
+        this.act('previousLevel', [], () => {
+            // Someone has just restarted it. What the operator saw is never more than a moment old.
+            const isRestarted = Math.abs(timeLeft - this.t.timeLeftInLevel) > 5;
+            if (from !== this.t.currentLevelIndex || isRestarted) return null;
+            return this.clock.previousLevel(this.t) ? [] : null;
+        });
     }
 
     private tick() {
@@ -378,7 +391,9 @@ export class TournamentManager {
     // `bought` is how many of these the operator saw, see shared/ipc.ts.
     public buy(playerId: number, kind: PurchaseKind, bought = purchasesOf(this.t, playerId, kind).length) {
         this.act(kind, [playerId], () => {
-            if (bought !== purchasesOf(this.t, playerId, kind).length) return null;
+            const count = purchasesOf(this.t, playerId, kind).length;
+            if (bought < count) return null; // someone else has recorded it
+            if (bought > count) throw new UserError('tournament.purchaseUndone');
             if (!buy(this.t, playerId, kind)) return null;
             openTablesForWaiting(this.t);
             return [];

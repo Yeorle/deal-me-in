@@ -1,5 +1,5 @@
 import http from 'node:http';
-import type { AddressInfo } from 'node:net';
+import type { AddressInfo, Socket } from 'node:net';
 import { WebSocketServer, type RawData, type WebSocket } from 'ws';
 import type { ApiEvents } from '../../shared/ipc';
 import {
@@ -21,11 +21,16 @@ import { settingsForPhones, stateForPhones } from './requests';
 export const PORT = 4717;
 const PORTS_TO_TRY = 10;
 
-const MAX_CONNECTIONS = 100;
+// Anyone in the network can connect, also without the code. That must not stop the phones or the
+// app.
+const MAX_CONNECTIONS = 200;
+const MAX_CONNECTIONS_PER_ADDRESS = 20; // a browser opens six for a page
+const IDLE_TIMEOUT_MS = 10_000; // for a page that nobody reads
 const MAX_MESSAGE_BYTES = 256 * 1024; // from a phone: the seats of everyone, after a draw
 const MAX_WAITING_BYTES = 4 * 1024 * 1024; // for a phone that does not take them
 const GREETING_TIMEOUT_MS = 10_000;
 const MAX_SILENCES = 5; // times ALIVE_EVERY_MS
+const MAX_MESSAGES = 100; // from one phone, each ALIVE_EVERY_MS
 
 export interface PhoneRemoteOptions {
     getState: () => TournamentState;
@@ -37,20 +42,25 @@ export interface PhoneRemoteOptions {
     port?: number;
 }
 
+interface Secret {
+    bytes: Buffer;
+    name: string; // see nameOfSecret
+}
+
 interface Phone {
     id: number;
     name: string;
-    secret: Buffer;
+    secret: Secret;
     connections: Set<Connection>; // more than one when its browser shows the page twice
 }
 
 // What is on the screen of the computer. Whoever scans it gets a secret of their own, so that a
 // photo of the code is worth nothing afterwards.
 interface Code {
-    secret: Buffer;
+    secret: Secret;
     // One for each connection that used the code. The first phone to keep its own is the one that
     // is let in; the code and the others are then worth nothing.
-    offered: Buffer[];
+    offered: Secret[];
 }
 
 // Lets phones in the same network control the tournament: serves them the page, and talks to
@@ -74,7 +84,7 @@ export class PhoneRemote implements Viewer {
         return {
             port: this.server ? (this.server.address() as AddressInfo).port : null,
             addresses: this.server ? this.options.findAddresses() : [],
-            code: this.code?.secret.toString('base64url') ?? null,
+            code: this.code?.secret.bytes.toString('base64url') ?? null,
             phones: this.phones.map(({ id, name, connections }) => ({ id, name, isConnected: connections.size > 0 })),
         };
     }
@@ -105,6 +115,12 @@ export class PhoneRemote implements Viewer {
         this.announce();
     }
 
+    // The phones come back by themselves and get everything anew. What they had asked for and was
+    // not done yet is dropped.
+    restartConnections() {
+        for (const connection of this.connections) connection.end();
+    }
+
     // Disconnects every phone and leaves the network.
     stop() {
         this.isCodeWanted = false;
@@ -116,6 +132,7 @@ export class PhoneRemote implements Viewer {
         this.sockets?.close();
         this.sockets = null;
         this.server?.close();
+        this.server?.closeAllConnections();
         this.server = null;
         this.announce();
     }
@@ -143,8 +160,22 @@ export class PhoneRemote implements Viewer {
     }
 
     private async listen() {
-        const server = http.createServer((request, response) => void this.serve(request, response));
+        const answering = new WeakSet<Socket>();
+        const server = http.createServer((request, response) => {
+            // Browsers wait for an answer before they ask again. Thousands of requests at once
+            // would fill the memory.
+            const { socket } = request;
+            if (answering.has(socket)) {
+                socket.destroy();
+                return;
+            }
+            answering.add(socket);
+            response.on('close', () => answering.delete(socket));
+            void this.serve(request, response);
+        });
         server.maxConnections = MAX_CONNECTIONS;
+        server.timeout = IDLE_TIMEOUT_MS; // not for the connections of phones: ws switches it off
+        limitPerAddress(server);
         const first = this.options.port ?? PORT;
         for (let port = first; ; port++) {
             try {
@@ -164,6 +195,9 @@ export class PhoneRemote implements Viewer {
             path: '/connection',
             maxPayload: MAX_MESSAGE_BYTES,
             perMessageDeflate: false,
+            // Only from the page this app serves, and not from any other the browser has open.
+            verifyClient: ({ origin, req }: { origin?: string; req: http.IncomingMessage }) =>
+                origin === `http://${req.headers.host}`,
         });
         sockets.on('connection', (socket) => {
             const connection = new Connection(this, socket);
@@ -201,23 +235,23 @@ export class PhoneRemote implements Viewer {
     }
 
     // The secret with this name, if a phone may use it.
-    findSecret(name: string): Buffer | undefined {
+    findSecret(name: string): Secret | undefined {
         const known = this.phones.map((phone) => phone.secret);
         if (this.code) known.push(this.code.secret, ...this.code.offered);
-        return known.find((secret) => nameOfSecret(secret) === name);
+        return known.find((secret) => secret.name === name);
     }
 
     // A secret of its own for a phone that has just scanned the code. Undefined if it has one.
-    offerSecret(secret: Buffer): Buffer | undefined {
+    offerSecret(secret: Secret): Secret | undefined {
         if (this.code?.secret !== secret) return undefined;
-        const offered = newSecret();
+        const offered = createSecret();
         this.code.offered.push(offered);
         return offered;
     }
 
     // The phone has a secret of its own. If it is a new one, this is the moment the code is used
     // up: earlier, a connection lost at the wrong moment would leave the phone with nothing.
-    welcome(connection: Connection, secret: Buffer, device: string) {
+    welcome(connection: Connection, secret: Secret, device: string) {
         let phone = this.phones.find((p) => p.secret === secret);
         if (!phone) {
             if (!this.code?.offered.includes(secret)) return connection.refuse(); // someone was faster
@@ -239,7 +273,30 @@ export class PhoneRemote implements Viewer {
     }
 }
 
-const newCode = (): Code => ({ secret: newSecret(), offered: [] });
+function createSecret(): Secret {
+    const bytes = newSecret();
+    return { bytes, name: nameOfSecret(bytes) };
+}
+
+const newCode = (): Code => ({ secret: createSecret(), offered: [] });
+
+function limitPerAddress(server: http.Server) {
+    const counts = new Map<string, number>();
+    server.on('connection', (socket) => {
+        const address = socket.remoteAddress ?? '';
+        const count = (counts.get(address) ?? 0) + 1;
+        if (count > MAX_CONNECTIONS_PER_ADDRESS) {
+            socket.destroy();
+            return;
+        }
+        counts.set(address, count);
+        socket.on('close', () => {
+            const left = counts.get(address)! - 1;
+            if (left > 0) counts.set(address, left);
+            else counts.delete(address);
+        });
+    });
+}
 
 const listenOn = (server: http.Server, port: number) =>
     new Promise<void>((resolve, reject) => {
@@ -264,9 +321,10 @@ function toMessage(event: PhoneEvent, payload: ApiEvents[PhoneEvent]): AppMessag
 class Connection {
     phone: Phone | null = null; // once it may control the tournament
     private channel: Channel | null = null;
-    private secret: Buffer | null = null; // that of the code, until the phone has one of its own
+    private secret: Secret | null = null; // that of the code, until the phone has one of its own
     private device: string | null = null; // once it has said hello
     private silences = 0;
+    private messages = 0; // since the last checkAlive()
     private readonly timeout: NodeJS.Timeout;
 
     constructor(
@@ -278,7 +336,13 @@ class Connection {
         }, GREETING_TIMEOUT_MS);
         socket.on('message', (data, isBinary) => {
             try {
+                // What was on its way still arrives after the connection has ended.
+                if (socket.readyState !== socket.OPEN) {
+                    socket.terminate();
+                    return;
+                }
                 if (!isBinary) throw new Error('Not binary');
+                if (++this.messages > MAX_MESSAGES) throw new Error('Too many messages');
                 this.receive(toBuffer(data));
             } catch (e) {
                 console.error('A phone sent something wrong', e);
@@ -297,14 +361,19 @@ class Connection {
             const secret = this.remote.findSecret(greeting.secretName);
             if (!secret) return this.refuse();
             this.secret = secret;
-            this.channel = new Channel(secret, greeting.phoneNonce);
+            this.channel = new Channel(secret.bytes, greeting.phoneNonce);
             this.socket.send(this.channel.nonce);
             return;
         }
         const message = JSON.parse(this.channel.open(data)) as PhoneMessage;
         if (message.type === 'hello' && this.device === null) return this.hello(message.device);
         if (message.type === 'stored' && this.device !== null && !this.phone) {
-            return this.remote.welcome(this, this.secret!, this.device);
+            this.remote.welcome(this, this.secret!, this.device);
+            // It was told nothing since the first answer.
+            const { getState, getSettings } = this.remote.options;
+            this.sendMessage(toMessage('onSettingsUpdate', getSettings()));
+            this.sendMessage(toMessage('onTournamentState', getState()));
+            return;
         }
         if (message.type === 'request' && this.phone && Number.isSafeInteger(message.id)) return this.answer(message);
         throw new Error('Unexpected message');
@@ -318,7 +387,7 @@ class Connection {
         const { getState, getSettings } = this.remote.options;
         this.sendMessage({
             type: 'welcome',
-            secret: offered?.toString('base64url'),
+            secret: offered?.bytes.toString('base64url'),
             state: stateForPhones(getState()),
             settings: settingsForPhones(getSettings()),
         });
@@ -347,8 +416,13 @@ class Connection {
     // A phone that is switched off or out of reach does not say goodbye.
     checkAlive() {
         if (++this.silences > MAX_SILENCES) return this.socket.terminate();
+        this.messages = 0;
         this.socket.ping();
         if (this.device !== null) this.sendMessage({ type: 'alive' });
+    }
+
+    end() {
+        this.socket.terminate();
     }
 
     // This phone may not control the tournament, or not anymore.

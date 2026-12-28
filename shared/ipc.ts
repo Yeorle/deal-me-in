@@ -47,11 +47,13 @@ export interface ApiRequests {
     getTournamentState(): TournamentState;
     startTimer(): void;
     pauseTimer(): void;
-    setTimeLeft(seconds: number): void;
+    // `level` is the one the operator saw, as for the next two.
+    setTimeLeft(seconds: number, level: number): void;
     // From the level the operator saw (TournamentState.currentLevelIndex). Does nothing if it is
     // not that one anymore: two people skipping it at once must not skip two.
     nextLevel(from: number): void;
-    previousLevel(from: number): void;
+    // The first time this only restarts the level, so it also takes the time the operator saw.
+    previousLevel(from: number, timeLeft: number): void;
     enterPlayers(playerIds: number[]): void; // from the roster, while it runs
     randomizeSeating(): void;
     // On a free seat, whether they wait for one or sit somewhere else.
@@ -63,14 +65,20 @@ export interface ApiRequests {
     setOffers(offers: Offers): void;
     // Someone who is out comes back with a rebuy and waits for a seat. `bought` is how many of
     // this kind they had when the operator decided. Does nothing if that has changed: two people
-    // recording the same rebuy must not make two.
+    // recording the same rebuy must not make two. Throws if it was undone.
     buy(playerId: number, kind: PurchaseKind, bought: number): void;
     removePurchase(playerId: number, kind: PurchaseKind): void; // the last one, recorded by mistake
     // The operator has read them and told the players: closes the list everywhere.
     markSeatMovesRead(moves: SeatMove[]): void;
     getStandings(): StandingRow[];
-    // Both lists best place first. Returns the id of the archived tournament.
-    finalizeTournament(survivorIds: number[], eliminatedIds: number[]): number | null;
+    // Both lists best place first. Returns the id of the archived tournament. `seen` is the state
+    // the operator confirmed the places in. Throws if it is not like that anymore: the results of
+    // an archived tournament cannot be changed.
+    finalizeTournament(
+        survivorIds: number[],
+        eliminatedIds: number[],
+        seen: Pick<TournamentState, 'undo' | 'elapsedTime'>,
+    ): number | null;
     stopTournament(): void; // archives without results
 
     // Other tournaments

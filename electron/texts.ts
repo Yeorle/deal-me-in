@@ -77,6 +77,10 @@ const en = {
 
     'structure.unreadable': 'The levels of this structure cannot be read. Choose another one, or create it again.',
     'structure.missing': 'This structure does not exist anymore.',
+    'tournament.changedBeforeSaving':
+        'The tournament has changed in the meantime, for example with a phone. Nothing was saved. Check the places again.',
+    'tournament.seatTaken': 'Someone else has just been given this seat. Choose another one.',
+    'tournament.purchaseUndone': 'Someone has just undone a purchase of this player. Nothing was recorded.',
     'phone.cannotStart': 'Phones cannot connect: the app is not allowed to use the network.',
     'phone.otherTournament': 'The computer has opened another tournament. Nothing was changed.',
     'tournament.unreadable': 'The saved state of this tournament cannot be read.',
@@ -164,6 +168,10 @@ const fr: Record<TextKey, string> = {
     'structure.unreadable':
         'Les niveaux de cette structure ne peuvent pas être lus. Choisissez-en une autre, ou recréez-la.',
     'structure.missing': "Cette structure n'existe plus.",
+    'tournament.changedBeforeSaving':
+        "Le tournoi a changé entre-temps, par exemple depuis un téléphone. Rien n'a été enregistré. Vérifiez à nouveau les places.",
+    'tournament.seatTaken': "Quelqu'un d'autre vient de recevoir ce siège. Choisissez-en un autre.",
+    'tournament.purchaseUndone': "Quelqu'un vient d'annuler un achat de ce joueur. Rien n'a été enregistré.",
     'phone.cannotStart':
         "Les téléphones ne peuvent pas se connecter : l'application n'est pas autorisée à utiliser le réseau.",
     'phone.otherTournament': "L'ordinateur a ouvert un autre tournoi. Rien n'a été modifié.",

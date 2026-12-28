@@ -265,6 +265,15 @@ tournament on its screen, and is refused if the computer has opened another one.
 State and settings are sent without file paths (`stateForPhones()`, `settingsForPhones()`): a new
 field with a path or personal data has to be left out there.
 
+**Others act meanwhile.** With phones, a dialog no longer stops everyone else. So a dialog that decides
+something final says what it was about: `finalizeTournament` is refused if anything has happened since
+the places were shown, and the sheet of a player on the phone stops offering actions. After an import
+every connection starts again, because the ids of the new data can be the same.
+
+**Without the code** anyone in the network can still connect, so that must cost little: files are read
+once, connections are limited for each address, idle ones end, and only the page of the app may open a
+WebSocket.
+
 **Losing the connection.** The app sends something at least every two seconds. After six seconds of
 silence, or right after it is unlocked, the phone starts a new connection and shows nothing of the
 tournament until it has one. A request that was on its way is never sent again: the phone asks the

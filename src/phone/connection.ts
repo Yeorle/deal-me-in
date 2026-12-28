@@ -55,8 +55,7 @@ export class Connection {
     constructor() {
         // The app says later which language it uses.
         this.settings = { language: navigator.language.startsWith('fr') ? 'fr' : 'en' };
-        // A code that was just scanned counts more than what is known from before.
-        this.secrets = [location.hash.slice(1), readStorage() ?? ''].filter((secret) => readSecret(secret));
+        this.secrets = this.findSecrets();
     }
 
     start() {
@@ -73,9 +72,8 @@ export class Connection {
         window.addEventListener('online', wakeUp);
         // The same page was opened with a new code.
         window.addEventListener('hashchange', () => {
-            const scanned = location.hash.slice(1);
-            if (!readSecret(scanned)) return;
-            this.secrets = [scanned, ...this.secrets];
+            if (this.status === 'connected') return this.clearAddress();
+            this.secrets = this.findSecrets();
             this.drop();
             this.connect();
         });
@@ -89,8 +87,18 @@ export class Connection {
         };
     };
 
+    // The one this phone has already comes first: with a new code it would be in the list twice.
+    // If the app does not know it anymore, the code is next.
+    private findSecrets(): string[] {
+        return [readStorage() ?? '', location.hash.slice(1)].filter((secret) => readSecret(secret));
+    }
+
+    get canRetry() {
+        return this.findSecrets().length > 0;
+    }
+
     retryNow() {
-        if (this.status === 'refused') this.secrets = [readStorage() ?? ''].filter((secret) => readSecret(secret));
+        this.secrets = this.findSecrets();
         this.connect();
     }
 
@@ -191,7 +199,7 @@ export class Connection {
                 send({ type: 'stored' });
             }
             // The code is used up, and must not stay in the address or the history.
-            if (location.hash) history.replaceState(null, '', location.pathname);
+            this.clearAddress();
             this.publish('onSettingsUpdate', (this.settings = message.settings));
             this.publish('onTournamentState', (this.state = message.state));
             return this.setStatus('connected');
@@ -208,6 +216,10 @@ export class Connection {
             // As Electron passes on an error, see src/hooks/useAction.ts.
             else request?.reject(new Error(message.error ? `UserError: ${message.error}` : 'The app failed'));
         }
+    }
+
+    private clearAddress() {
+        if (location.hash) history.replaceState(null, '', location.pathname);
     }
 
     private publish<K extends PhoneEvent>(event: K, payload: ApiEvents[K]) {

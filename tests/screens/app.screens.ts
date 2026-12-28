@@ -282,7 +282,11 @@ async function addHistory({ page, dataDir }: Session, tournaments: Parameters<ty
         await buy(page);
         await page.evaluate(async (first) => {
             const ids = (await window.api.getStandings()).map((row) => row.playerId);
-            await window.api.finalizeTournament([...ids.slice(first), ...ids.slice(0, first)], []);
+            await window.api.finalizeTournament(
+                [...ids.slice(first), ...ids.slice(0, first)],
+                [],
+                await window.api.getTournamentState(),
+            );
         }, i * 2);
     }
     changeDatabase(dataDir, (db) =>
@@ -318,7 +322,7 @@ const moveClock = (page: Page, level: number, timeLeft: number) =>
         async ([level, timeLeft]) => {
             const { currentLevelIndex } = await window.api.getTournamentState();
             for (let i = currentLevelIndex; i < level; i++) await window.api.nextLevel(i);
-            await window.api.setTimeLeft(timeLeft);
+            await window.api.setTimeLeft(timeLeft, level);
         },
         [level, timeLeft],
     );
@@ -397,7 +401,10 @@ const mainWindow = (language: Language, sizes: Size[], editorSizes: Size[]) =>
         changeDatabase(dataDir, (db) =>
             db.exec("CREATE TRIGGER broken BEFORE UPDATE ON Tournaments BEGIN SELECT RAISE(ABORT, 'disk full'); END"),
         );
-        await page.evaluate(() => window.api.setTimeLeft(840));
+        await page.evaluate(async () => {
+            const { currentLevelIndex } = await window.api.getTournamentState();
+            await window.api.setTimeLeft(840, currentLevelIndex);
+        });
         await shoot(page, 'control-save-failed');
         changeDatabase(dataDir, (db) => db.exec('DROP TRIGGER broken'));
 

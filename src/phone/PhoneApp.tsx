@@ -20,7 +20,7 @@ const PhoneApp: React.FC<{ connection: Connection }> = ({ connection }) => {
     if (status === 'refused') {
         return (
             <PhoneMessage title={t('phone.scanTitle')} text={t('phone.scanText')}>
-                <Button onClick={() => connection.retryNow()}>{t('common.retry')}</Button>
+                {connection.canRetry && <Button onClick={() => connection.retryNow()}>{t('common.retry')}</Button>}
             </PhoneMessage>
         );
     }
