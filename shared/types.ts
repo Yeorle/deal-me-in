@@ -233,6 +233,9 @@ export interface PhoneRemoteState {
     phones: { id: number; name: string; isConnected: boolean }[];
 }
 
+// What the projector shows during a tournament.
+export type ProjectorView = 'clock' | 'seats';
+
 // The settings the operator can change.
 export type SettingKey = 'language' | 'accentColor' | 'currency' | 'projectorTheme' | 'sound';
 

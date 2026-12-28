@@ -9,6 +9,7 @@ import type {
     PlayerProfileData,
     PlayerRecord,
     Prize,
+    ProjectorView,
     PurchaseKind,
     RunningTournament,
     SeatMove,
@@ -106,7 +107,8 @@ export interface ApiRequests {
     // Windows
     openProjector(): void;
     closeProjector(): void;
-    isProjectorOpen(): boolean;
+    getProjectorView(): ProjectorView | null; // null: closed
+    setProjectorView(view: ProjectorView): void;
     openStructureEditor(id?: number): void;
     setEditorHasUnsavedChanges(hasChanges: boolean): void;
 }
@@ -121,7 +123,7 @@ export interface ApiEvents {
     onSoundCue: SoundCue; // control panel only, or every window would play it
     onSettingsUpdate: Record<string, string>;
     onStructuresUpdate: void;
-    onProjectorOpen: boolean;
+    onProjectorView: ProjectorView | null;
     onPhoneRemote: PhoneRemoteState;
     // To an editor window that is already open; null means a new structure.
     onOpenStructure: number | null;
@@ -184,7 +186,8 @@ export const REQUESTS: Record<keyof ApiRequests, true> = {
     stopPhoneRemote: true,
     openProjector: true,
     closeProjector: true,
-    isProjectorOpen: true,
+    getProjectorView: true,
+    setProjectorView: true,
     openStructureEditor: true,
     setEditorHasUnsavedChanges: true,
 };
@@ -196,7 +199,7 @@ export const EVENTS: Record<keyof ApiEvents, true> = {
     onSoundCue: true,
     onSettingsUpdate: true,
     onStructuresUpdate: true,
-    onProjectorOpen: true,
+    onProjectorView: true,
     onPhoneRemote: true,
     onOpenStructure: true,
 };

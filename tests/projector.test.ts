@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AccentName, ProjectorTheme } from '../shared/types';
+import { layOutTables, LINE, TABLE_PADDING, TABLES_GAP, TITLE_LINE } from '../src/components/projector/seatsLayout';
 import { fit } from '../src/components/projector/size';
 import { logoOf, mix, panelOf, panelOnColor, panelOnImage, softTextOf } from '../src/components/projector/theme';
 import { accentPalettes } from '../src/i18n/accents';
@@ -167,4 +168,45 @@ it('the logo of the app loses its tile on dark colours only', () => {
     expect(tileOn({ backgroundColor: '#f5f5f5' })).toBe('#232E3A');
     expect(tileOn({ backgroundType: 'image', backgroundImage: '/a.png' })).toBe('#232E3A');
     expect(logoOf(resolveDesign({ logoPath: '/mine.png' }, 'plum'))).toBe('media://local/%2Fmine.png');
+});
+
+describe('the tables on the projector', () => {
+    // In the units of size.ts: 16:9, 4:3, a screen that stands upright, and a very wide one.
+    const SCREENS = [
+        [95, 42],
+        [95, 60],
+        [95, 160],
+        [170, 42],
+    ];
+    const heightOf = (players: number[], columns: number, fontSize: number) => {
+        const rows = Array.from({ length: Math.ceil(players.length / columns) }, (_, i) =>
+            Math.max(...players.slice(i * columns, (i + 1) * columns)),
+        );
+        const lines = rows.map((most) => TITLE_LINE + LINE * most + 2 * TABLE_PADDING);
+        return lines.reduce((a, b) => a + b) * fontSize + (rows.length - 1) * TABLES_GAP;
+    };
+
+    it.each([[[1]], [[9]], [[10, 10]], [[9, 9, 8]], [[9, 9, 9, 9, 9]], [Array.from({ length: 24 }, () => 10)]])(
+        'fit on every screen: %j',
+        (players) => {
+            for (const [width, height] of SCREENS) {
+                const { columns, fontSize, nameWidth } = layOutTables(players, width, height);
+                expect(columns).toBeGreaterThanOrEqual(1);
+                expect(columns).toBeLessThanOrEqual(players.length);
+                expect(nameWidth).toBeGreaterThan(0);
+                expect(heightOf(players, columns, fontSize)).toBeLessThanOrEqual(height + 0.001);
+            }
+        },
+    );
+
+    it('are large enough to read across a room in a club', () => {
+        // A unit is 1% of the width: 1.6 are 31 pixels on a screen in Full HD.
+        expect(layOutTables([9, 9], 95, 42).fontSize).toBeGreaterThan(2.8);
+        expect(layOutTables([9, 9, 9, 9, 9], 95, 42).fontSize).toBeGreaterThan(1.6);
+    });
+
+    it('wait for the size of the screen', () => {
+        expect(layOutTables([9], 0, 0).fontSize).toBe(0);
+        expect(layOutTables([], 95, 42).columns).toBe(1);
+    });
 });

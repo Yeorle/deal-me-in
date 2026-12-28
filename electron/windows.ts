@@ -1,6 +1,7 @@
 import { app, BrowserWindow, Menu, screen, session } from 'electron';
 import path from 'node:path';
 import type { ApiEvents } from '../shared/ipc';
+import type { ProjectorView } from '../shared/types';
 import { getSettings, setSetting } from './db';
 import { chooseControlPanelPlace, chooseProjectorDisplay, type WindowPlace } from './display';
 import { chooseLanguage, setTextLanguage, text } from './texts';
@@ -22,6 +23,7 @@ const CONTROL_PANEL_PLACE_KEY = 'controlPanelPlace';
 // The app has at most one window of each kind.
 let controlPanel: BrowserWindow | null = null;
 let projector: BrowserWindow | null = null;
+let projectorView: ProjectorView = 'clock';
 let structureEditor: BrowserWindow | null = null;
 let editorHasUnsavedChanges = false;
 
@@ -196,7 +198,8 @@ export function openProjector() {
         fullscreen: true,
     });
     projector = window;
-    broadcast('onProjectorOpen', true);
+    projectorView = 'clock'; // whatever it showed last time
+    broadcast('onProjectorView', projectorView);
 
     // Open on the same display next time. With a single display there was no choice,
     // and remembering it would hide the control panel once a projector is connected.
@@ -213,7 +216,7 @@ export function openProjector() {
     });
     window.on('closed', () => {
         projector = null;
-        broadcast('onProjectorOpen', false);
+        broadcast('onProjectorView', null);
     });
     tournamentManager.addWindow(window);
 }
@@ -222,8 +225,14 @@ export function closeProjector() {
     projector?.close();
 }
 
-export function isProjectorOpen() {
-    return projector !== null;
+export function getProjectorView(): ProjectorView | null {
+    return projector && projectorView;
+}
+
+export function setProjectorView(view: ProjectorView) {
+    if (!projector) return; // closed meanwhile
+    projectorView = view;
+    broadcast('onProjectorView', view);
 }
 
 export function openStructureEditor(id?: number) {

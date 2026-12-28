@@ -2,6 +2,7 @@
 // screen, where the height is the limit. So nothing is cut off on any screen shape. They are
 // measured on ProjectorScreen and not on the window, so the preview is the same, but smaller.
 export const UNIT = 'min(1cqw, 1.78cqh)';
+export const UNITS_HIGH = 100 / 1.78; // or more, on a less wide screen
 
 export const size = (n: number) => `calc(var(--u) * ${n})`;
 

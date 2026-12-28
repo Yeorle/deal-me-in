@@ -175,8 +175,10 @@ Click **Open projector** at the top of the **Control panel** to open a full-scre
 
 It updates live and needs no interaction. While no tournament is running, it shows your logo and the time.
 
+**Show the seats.** While the projector is open, the control panel has a switch for it: **Clock** or **Seats**. **Seats** shows who sits where, table by table, so everyone finds their place after a draw. Players without a seat are named at the bottom. The time and the blinds stay at the top. Switch back with **Clock**.
+
 - **Wrong screen?** Press **Esc** on the projector window to leave full screen, drag it to the right screen, and press **F11** (**Ctrl+Cmd+F** on a Mac). The app remembers the screen for next time.
-- **Close it** with **Close projector** on the **Control panel**. The tournament keeps running.
+- **Close it** with the **×** beside **Clock** and **Seats** on the **Control panel**. The tournament keeps running.
 - **Your own design:** the projector has the colors of the app, and changes with the accent color. Under **Projector** in the sidebar you can choose your own background, text color and logo, and add a shadow or an outline to the texts. The preview shows the result. What you don't choose goes on following the app: with a light background, for example, the text turns dark.
 - **Going back:** **Reset** beside a setting takes back only that one, and **Reset everything** the whole design.
 

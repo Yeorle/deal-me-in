@@ -567,6 +567,10 @@ const projectorWindow = (language: Language) =>
         }
         await page.evaluate((name) => window.api.setSetting('accentColor', name), accent || 'slate');
 
+        await page.evaluate(() => window.api.setProjectorView('seats'));
+        await shoot(projector, 'seats');
+        await page.evaluate(() => window.api.setProjectorView('clock'));
+
         const prizes = toPrizes([400, 250, 160, 100, 75, 50, 40, 30, 20, 15]);
         await createTournament(page, { structureId, prizes });
         await shoot(projector, 'ten-prizes');

@@ -24,7 +24,7 @@ your first tournament.
 - **Your phone as a remote:** scan a code and run the clock and the players from anywhere in the
   room, over your own Wi-Fi. No app to install.
 - **Projector display** for a second screen: time left, blinds, next break, players, average
-  stack and prizes. Choose the colours, background and logo.
+  stack and prizes, or who sits where. Choose the colours, background and logo.
 - **Prizes and results:** entry fees, payouts per place, final standings, and a history with
   statistics for every player.
 - **Safe on the night:** every action is saved at once. After a crash or a flat battery, the
