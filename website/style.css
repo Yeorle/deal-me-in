@@ -393,6 +393,31 @@ main > .wide h2 {
     flex: 1 1 300px;
 }
 
+/* On a phone the pictures share the width of the page. */
+.beside .phones {
+    display: flex;
+    flex: 1 1 480px;
+    justify-content: center;
+    gap: clamp(12px, 3vw, 32px);
+    min-width: 0;
+}
+
+.phones img {
+    width: calc(50% - 16px);
+    max-width: 270px;
+    height: auto;
+    border-radius: clamp(16px, 3vw, 28px);
+    box-shadow: 0 0 0 clamp(4px, 1vw, 8px) #10161d;
+}
+
+.night .beside p {
+    color: var(--night-soft);
+}
+
+.beside p + p {
+    margin-top: 18px;
+}
+
 /* ----- Download */
 
 .night {
