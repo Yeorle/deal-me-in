@@ -3,6 +3,7 @@ import path from 'node:path';
 import { closeDB } from './db';
 import { registerHandlers } from './ipc';
 import { registerMediaScheme, serveMedia } from './media';
+import { phoneRemote } from './phone';
 import { openOrRecoverDatabase } from './recovery';
 import { chooseLanguage, setTextLanguage, text } from './texts';
 import { tournamentManager } from './tournament';
@@ -34,7 +35,10 @@ app.on('before-quit', (event) => {
     if (askEditorBeforeQuitting()) event.preventDefault();
 });
 
-app.on('will-quit', closeDB);
+app.on('will-quit', () => {
+    phoneRemote.stop();
+    closeDB();
+});
 
 app.whenReady()
     .then(async () => {

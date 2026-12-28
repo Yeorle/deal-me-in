@@ -2,6 +2,7 @@ import type { Handlers } from '.';
 import type { SettingKey } from '../../shared/types';
 import { getSettings, setSetting } from '../db';
 import { deleteMedia, importMedia } from '../media';
+import { phoneRemote } from '../phone';
 import { applyLanguage, broadcast, getPageSettings } from '../windows';
 
 // The settings the page may change. The database also holds some of the app's own.
@@ -38,7 +39,9 @@ export const settingsHandlers = {
                 if (!stillUsed.includes(image)) deleteMedia(image);
             }
         }
-        broadcast('onSettingsUpdate', getPageSettings());
+        const settings = getPageSettings();
+        broadcast('onSettingsUpdate', settings);
+        phoneRemote.send('onSettingsUpdate', settings);
     },
 
     importProjectorImage: (sourcePath) => importMedia(sourcePath, 'projector'),

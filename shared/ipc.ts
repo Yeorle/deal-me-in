@@ -3,6 +3,7 @@ import type {
     BackupOperationResult,
     CreateTournamentConfig,
     NewStructure,
+    PhoneRemoteState,
     Offers,
     PlayerForm,
     PlayerProfileData,
@@ -84,6 +85,14 @@ export interface ApiRequests {
     exportData(): BackupOperationResult;
     importData(): BackupOperationResult;
 
+    // Controlling the tournament from phones
+    getPhoneRemote(): PhoneRemoteState;
+    // Lets phones connect, and shows the code for the next one (PhoneRemoteState.code).
+    showPhoneCode(): void;
+    hidePhoneCode(): void; // turns it all off if no phone has scanned it
+    disconnectPhone(id: number): void;
+    stopPhoneRemote(): void;
+
     // Windows
     openProjector(): void;
     closeProjector(): void;
@@ -102,6 +111,7 @@ export interface ApiEvents {
     onSettingsUpdate: Record<string, string>;
     onStructuresUpdate: void;
     onProjectorOpen: boolean;
+    onPhoneRemote: PhoneRemoteState;
     // To an editor window that is already open; null means a new structure.
     onOpenStructure: number | null;
 }
@@ -155,6 +165,11 @@ export const REQUESTS: Record<keyof ApiRequests, true> = {
     importProjectorImage: true,
     exportData: true,
     importData: true,
+    getPhoneRemote: true,
+    showPhoneCode: true,
+    hidePhoneCode: true,
+    disconnectPhone: true,
+    stopPhoneRemote: true,
     openProjector: true,
     closeProjector: true,
     isProjectorOpen: true,
@@ -169,5 +184,6 @@ export const EVENTS: Record<keyof ApiEvents, true> = {
     onSettingsUpdate: true,
     onStructuresUpdate: true,
     onProjectorOpen: true,
+    onPhoneRemote: true,
     onOpenStructure: true,
 };

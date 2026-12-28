@@ -1,9 +1,10 @@
 import { dialog, type BrowserWindow } from 'electron';
 import type { Handlers } from '.';
 import { exportAllData, importAllData, MediaExtractionError } from '../backup';
+import { phoneRemote } from '../phone';
 import { text } from '../texts';
 import { tournamentManager } from '../tournament';
-import { applyLanguage, getControlPanel, reloadAllWindowsSoon } from '../windows';
+import { applyLanguage, getControlPanel, getPageSettings, reloadAllWindowsSoon } from '../windows';
 
 const errorMessage = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -17,6 +18,7 @@ async function showImportedData(parent: BrowserWindow, warning?: string) {
         console.error('Failed to load the imported tournament', e);
     }
     applyLanguage();
+    phoneRemote.send('onSettingsUpdate', getPageSettings()); // the windows reload instead
     // Not on the page, which is about to be reloaded.
     if (warning) {
         await dialog.showMessageBox(parent, { type: 'warning', message: text('backup.imported'), detail: warning });

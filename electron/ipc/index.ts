@@ -2,6 +2,7 @@ import { ipcMain } from 'electron';
 import type { ApiRequests } from '../../shared/ipc';
 import { isFromAppPage } from '../windows';
 import { backupHandlers } from './backup';
+import { phoneHandlers } from './phone';
 import { playerHandlers } from './players';
 import { settingsHandlers } from './settings';
 import { structureHandlers } from './structures';
@@ -21,6 +22,7 @@ const handlers: Handlers = {
     ...tournamentHandlers,
     ...settingsHandlers,
     ...backupHandlers,
+    ...phoneHandlers,
     ...windowHandlers,
 };
 

@@ -219,6 +219,20 @@ export interface BackupOperationResult {
     error?: string;
 }
 
+// An address of this computer, and the name the system has for the network it is in.
+export interface NetworkAddress {
+    address: string;
+    network: string;
+}
+
+// Controlling the tournament from phones. A phone opens http://<address>:<port>/#<code>.
+export interface PhoneRemoteState {
+    port: number | null; // null: off, nothing listens
+    addresses: NetworkAddress[]; // where phones may reach it, most likely first
+    code: string | null; // for the next phone, while it is on the screen
+    phones: { id: number; name: string; isConnected: boolean }[];
+}
+
 // The settings the operator can change.
 export type SettingKey = 'language' | 'accentColor' | 'currency' | 'projectorTheme' | 'sound';
 
