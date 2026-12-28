@@ -7,6 +7,7 @@ import Button from '../../ui/Button';
 import ErrorBanner from '../../ui/ErrorBanner';
 import LoadError from '../../ui/LoadError';
 import Page from '../../ui/Page';
+import PhoneButton from '../phones/PhoneButton';
 import TournamentCreator from '../creator/TournamentCreator';
 import LiveTournament from './LiveTournament';
 import OtherTournaments from './OtherTournaments';
@@ -45,16 +46,17 @@ const Panel: React.FC<PanelProps> = ({ state, hasFailed, reload }) => {
     return (
         <Page width="full">
             {/* Not the header of Page: a long name must not push the players off a small screen. */}
-            <div className="mb-4 flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            <div className="mb-4 flex min-h-11 flex-wrap items-center justify-between gap-x-2 gap-y-2">
                 <h2
                     ref={heading}
                     tabIndex={-1}
-                    className="line-clamp-2 min-w-28 flex-1 [outline-style:none] break-words text-xl font-bold leading-6 tracking-tight min-[1260px]:text-2xl min-[1260px]:leading-7"
+                    className="line-clamp-2 min-w-20 flex-1 [outline-style:none] break-words text-xl font-bold leading-6 tracking-tight min-[1260px]:text-2xl min-[1260px]:leading-7"
                     title={title}
                 >
                     {title}
                 </h2>
                 <div className="flex flex-wrap gap-2">
+                    {state && <PhoneButton />}
                     {state?.isActive && <TournamentActions run={run} />}
                     {/* With nothing running it is in the middle of the page instead. */}
                     {(!state || state.isActive) && newTournament}

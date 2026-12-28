@@ -12,6 +12,7 @@ const MuteButton: React.FC<MuteButtonProps> = ({ run }) => {
     return (
         <Button
             size="icon"
+            className="-mr-2"
             variant={isMuted ? 'secondary' : 'quiet'}
             aria-pressed={isMuted}
             aria-label={t('controlPanel.mute')}

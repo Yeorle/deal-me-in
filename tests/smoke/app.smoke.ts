@@ -1292,9 +1292,10 @@ test('a phone controls the tournament, and comes back after losing the connectio
             prizes: [],
         });
         await window.api.randomizeSeating();
-        await window.api.showPhoneCode();
     });
     await button(page, 'OK').click(); // the draw
+    await button(page, 'Control it from a phone').click();
+    await page.getByRole('img', { name: 'QR code for' }).waitFor();
     const remote = () => page.evaluate(() => window.api.getPhoneRemote());
     const { port, code } = await remote();
     const network = await startNetwork(port!);
@@ -1310,6 +1311,11 @@ test('a phone controls the tournament, and comes back after losing the connectio
             }, `http://127.0.0.1:${network.port}/#${code}`),
         ]);
         phone.setDefaultTimeout(15_000);
+        await page.getByRole('status').getByText('Connected', { exact: true }).waitFor();
+        expect((await remote()).code).not.toBe(code); // the next phone needs another one
+        await button(page, 'Close').click();
+        await button(page, 'Control it from a phone (1 connected)').waitFor();
+        expect((await remote()).code).toBeNull();
         await button(phone, 'Play').click();
         await button(page, 'Pause').waitFor();
         await button(phone, 'Next level').click();
@@ -1355,10 +1361,11 @@ test('a phone controls the tournament, and comes back after losing the connectio
         await phone.getByText(/^Level 3,/).waitFor();
         const { phones } = await remote();
         expect(phones).toHaveLength(1);
-        await page.evaluate((id) => window.api.disconnectPhone(id), phones[0].id);
+        await button(page, 'Control it from a phone (1 connected)').click();
+        await button(page, 'Disconnect: ' + phones[0].name).click();
         await phone.getByText('Scan the code on the computer').waitFor();
-        await page.evaluate(() => window.api.stopPhoneRemote());
-        expect((await remote()).port).toBeNull();
+        await button(page, 'Close').click();
+        await expect.poll(async () => (await remote()).port).toBeNull(); // nothing listens anymore
     } finally {
         network.close();
     }

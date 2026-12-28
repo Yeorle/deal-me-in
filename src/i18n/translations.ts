@@ -26,6 +26,28 @@ const en = {
         'Your tournament is safe: it keeps running and is saved separately from this window. Reload to continue.',
     'crash.reload': 'Reload',
 
+    // Connecting a phone
+    'phones.title': 'Control it from a phone',
+    'phones.subtitle': 'Scan the code with the camera of a phone on the same Wi-Fi. It needs no app and no internet.',
+    'phones.count': '{n} connected',
+    'phones.code': 'QR code for {address}',
+    'phones.codeHint': 'For one phone. Once it is scanned, a new code appears for the next one.',
+    'phones.network': 'Network of the phone',
+    'phones.noNetwork':
+        'This computer is not on a network. Connect it to the Wi-Fi, or to the hotspot of the phone, and open this again.',
+    'phones.list': 'Phones',
+    'phones.none': 'No phone is connected yet.',
+    'phones.connected': 'Connected',
+    'phones.away': 'Out of reach or locked. It connects again by itself.',
+    'phones.disconnect': 'Disconnect',
+    'phones.stop': 'Disconnect all',
+    'phones.helpTitle': 'The phone cannot open the page?',
+    'phones.helpWindows': 'If Windows asks, allow Deal me in on private and public networks.',
+    'phones.helpMac': 'If macOS asks, allow Deal me in to accept incoming connections.',
+    'phones.helpLinux': 'If there is a firewall, it must allow connections to port {port} (TCP).',
+    'phones.helpNetwork':
+        'Some guest networks keep devices apart. Connect the computer to the hotspot of the phone instead.',
+
     // On a phone that controls the tournament
     'phone.connecting': 'Connecting…',
     'phone.lostTitle': 'No connection to the computer',
@@ -33,7 +55,7 @@ const en = {
         'The tournament goes on there. The phone shows nothing until it is connected again, because the time and the seats could be wrong.',
     'phone.retrying': 'Trying again…',
     'phone.lostHelp':
-        'Still here after a minute? Check that the phone is in the same Wi-Fi as the computer, or scan a new code there.',
+        'Still here after a minute? Check that the phone is on the same Wi-Fi as the computer, or scan a new code there.',
     'phone.scanTitle': 'Scan the code on the computer',
     'phone.scanText':
         'Click the phone at the top of the control panel, and scan the code with the camera of this phone. A code works once, and only until the app is closed.',
@@ -520,6 +542,29 @@ const fr: Record<TranslationKey, string> = {
     'crash.message':
         'Votre tournoi est en sécurité : il continue et est enregistré séparément de cette fenêtre. Rechargez pour continuer.',
     'crash.reload': 'Recharger',
+
+    // Connecting a phone
+    'phones.title': 'Commander depuis un téléphone',
+    'phones.subtitle':
+        "Scannez le code avec l'appareil photo d'un téléphone sur le même Wi-Fi. Aucune application ni connexion internet n'est nécessaire.",
+    'phones.count': 'connectés : {n}',
+    'phones.code': 'Code QR pour {address}',
+    'phones.codeHint': "Pour un seul téléphone. Une fois scanné, un nouveau code s'affiche pour le suivant.",
+    'phones.network': 'Réseau du téléphone',
+    'phones.noNetwork':
+        "Cet ordinateur n'est sur aucun réseau. Connectez-le au Wi-Fi ou au partage de connexion du téléphone, puis rouvrez cette fenêtre.",
+    'phones.list': 'Téléphones',
+    'phones.none': "Aucun téléphone n'est connecté.",
+    'phones.connected': 'Connecté',
+    'phones.away': 'Hors de portée ou verrouillé. Il se reconnecte tout seul.',
+    'phones.disconnect': 'Déconnecter',
+    'phones.stop': 'Tout déconnecter',
+    'phones.helpTitle': "Le téléphone n'arrive pas à ouvrir la page ?",
+    'phones.helpWindows': 'Si Windows le demande, autorisez Deal me in sur les réseaux privés et publics.',
+    'phones.helpMac': 'Si macOS le demande, autorisez Deal me in à accepter les connexions entrantes.',
+    'phones.helpLinux': "S'il y a un pare-feu, il doit autoriser les connexions au port {port} (TCP).",
+    'phones.helpNetwork':
+        "Certains réseaux pour invités isolent les appareils. Connectez alors l'ordinateur au partage de connexion du téléphone.",
 
     // On a phone that controls the tournament
     'phone.connecting': 'Connexion…',
