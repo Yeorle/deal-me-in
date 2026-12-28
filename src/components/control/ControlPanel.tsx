@@ -38,7 +38,8 @@ const Panel: React.FC<PanelProps> = ({ state, hasFailed, reload }) => {
 
     const title = (state?.isActive && state.name) || t('controlPanel.title');
     const newTournament = (
-        <Button variant="primary" onClick={() => setIsCreatorOpen(true)}>
+        // The next thing to do with nothing open, and rarely needed during a tournament.
+        <Button variant={state && !state.isActive ? 'primary' : 'secondary'} onClick={() => setIsCreatorOpen(true)}>
             {t('controlPanel.newTournament')}
         </Button>
     );
