@@ -57,6 +57,7 @@ Use these skills; they name every place that has to change together:
 - Earnings are `prize − entry_fee − extra_paid`, computed when shown and never stored. Never add up different currencies.
 - **Never edit a released migration** (`electron/db/migrations.ts`); add one.
 - A deleted player's row stays, without a name (`is_deleted = 1`), so joins must tolerate it. Keep personal data out of the state: only what `toPlayer()` copies, never `email`.
+- **Phones are shown the tournament as well.** A new field with a path or personal data has to be left out in `stateForPhones()` (`electron/phone/requests.ts`), and what a phone may ask for is only what `shared/phone.ts` lists.
 - Delete images only with `deleteMedia()`: paths can come from an imported backup.
 - The order of steps in an import protects the data ([ARCHITECTURE.md](docs/ARCHITECTURE.md#backups)). Older backups must always import. Do not use `app.relaunch()`.
 - `better-sqlite3` is a native module: it stays `external` in `vite.config.ts`.
