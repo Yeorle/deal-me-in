@@ -269,8 +269,10 @@ const bust = (page: Page, howMany: number) =>
 const buy = (page: Page) =>
     page.evaluate(async () => {
         const ids = (await window.api.getStandings()).map((row) => row.playerId);
-        for (const i of [0, 0, 3]) await window.api.buy(ids[i], 'rebuy');
-        await window.api.buy(ids[0], 'addOn');
+        await window.api.buy(ids[0], 'rebuy', 0);
+        await window.api.buy(ids[0], 'rebuy', 1);
+        await window.api.buy(ids[3], 'rebuy', 0);
+        await window.api.buy(ids[0], 'addOn', 0);
     });
 
 // Tournaments that were played to the end, each with another winner.
@@ -315,7 +317,7 @@ const moveClock = (page: Page, level: number, timeLeft: number) =>
     page.evaluate(
         async ([level, timeLeft]) => {
             const { currentLevelIndex } = await window.api.getTournamentState();
-            for (let i = currentLevelIndex; i < level; i++) await window.api.nextLevel();
+            for (let i = currentLevelIndex; i < level; i++) await window.api.nextLevel(i);
             await window.api.setTimeLeft(timeLeft);
         },
         [level, timeLeft],
@@ -453,7 +455,7 @@ async function controlPanelParts({ page, t }: Session, shoot: Shoot, playerName:
     await page.evaluate(async () => {
         const { tables } = await window.api.getTournamentState();
         const { id } = tables[0].seats.find((seat) => seat.player)!.player!;
-        await window.api.buy(id, 'rebuy');
+        await window.api.buy(id, 'rebuy', 0);
         await window.api.bustPlayer(id);
     });
     await shoot(page, `${prefix}control-busted-after-rebuy`);

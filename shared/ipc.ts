@@ -47,8 +47,10 @@ export interface ApiRequests {
     startTimer(): void;
     pauseTimer(): void;
     setTimeLeft(seconds: number): void;
-    nextLevel(): void;
-    previousLevel(): void;
+    // From the level the operator saw (TournamentState.currentLevelIndex). Does nothing if it is
+    // not that one anymore: two people skipping it at once must not skip two.
+    nextLevel(from: number): void;
+    previousLevel(from: number): void;
     enterPlayers(playerIds: number[]): void; // from the roster, while it runs
     randomizeSeating(): void;
     // On a free seat, whether they wait for one or sit somewhere else.
@@ -58,8 +60,10 @@ export interface ApiRequests {
     undo(actionId: number): void; // TournamentState.undo.id; does nothing if it is not the last one
     setPrizes(prizes: Prize[]): void;
     setOffers(offers: Offers): void;
-    // Someone who is out comes back with a rebuy and waits for a seat.
-    buy(playerId: number, kind: PurchaseKind): void;
+    // Someone who is out comes back with a rebuy and waits for a seat. `bought` is how many of
+    // this kind they had when the operator decided. Does nothing if that has changed: two people
+    // recording the same rebuy must not make two.
+    buy(playerId: number, kind: PurchaseKind, bought: number): void;
     removePurchase(playerId: number, kind: PurchaseKind): void; // the last one, recorded by mistake
     getStandings(): StandingRow[];
     // Both lists best place first. Returns the id of the archived tournament.

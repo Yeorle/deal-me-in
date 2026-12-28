@@ -53,6 +53,11 @@ import { isClockAction, UndoHistory, withClockOf } from './undo';
 // Moves the operator did not ask for. Nobody may miss a hand because of them.
 const PAUSING: SeatMove['reason'][] = ['merge', 'balance', 'final-table', 'undo'];
 
+// Whoever is shown the tournament without being a window. It must not throw: play goes on.
+export interface Viewer {
+    send<K extends keyof ApiEvents>(event: K, payload: ApiEvents[K]): void;
+}
+
 // The tournament that is loaded: applies the operator's actions to it with the rules in
 // this folder, keeps the clock going, and after every change saves it and shows it in all
 // windows. Other running tournaments wait in the database.
@@ -68,6 +73,7 @@ export class TournamentManager {
     private keepingDisplayAwake: number | null = null;
 
     private readonly windows = new Set<BrowserWindow>();
+    private readonly viewers = new Set<Viewer>();
     private soundWindow: BrowserWindow | null = null;
 
     constructor(now: () => number = () => performance.now()) {
@@ -261,16 +267,20 @@ export class TournamentManager {
         );
     }
 
-    public goToNextLevel() {
+    // `from` is the level the operator saw, see shared/ipc.ts.
+    public goToNextLevel(from = this.t.currentLevelIndex) {
         this.act('nextLevel', [], () => {
+            if (from !== this.t.currentLevelIndex) return null;
             if (!this.clock.nextLevel(this.t)) return null;
             this.playSound(this.t.levels[this.t.currentLevelIndex]?.isBreak ? 'break-start' : 'level-start');
             return [];
         });
     }
 
-    public goToPreviousLevel() {
-        this.act('previousLevel', [], () => (this.clock.previousLevel(this.t) ? [] : null));
+    public goToPreviousLevel(from = this.t.currentLevelIndex) {
+        this.act('previousLevel', [], () =>
+            from === this.t.currentLevelIndex && this.clock.previousLevel(this.t) ? [] : null,
+        );
     }
 
     private tick() {
@@ -365,8 +375,10 @@ export class TournamentManager {
     }
 
     // Someone who still plays keeps their seat; someone who is out comes back and needs one.
-    public buy(playerId: number, kind: PurchaseKind) {
+    // `bought` is how many of these the operator saw, see shared/ipc.ts.
+    public buy(playerId: number, kind: PurchaseKind, bought = purchasesOf(this.t, playerId, kind).length) {
         this.act(kind, [playerId], () => {
+            if (bought !== purchasesOf(this.t, playerId, kind).length) return null;
             if (!buy(this.t, playerId, kind)) return null;
             openTablesForWaiting(this.t);
             return [];
@@ -431,6 +443,7 @@ export class TournamentManager {
         for (const window of this.windows) {
             if (!window.isDestroyed()) window.webContents.send(event, payload);
         }
+        for (const viewer of this.viewers) viewer.send(event, payload);
     }
 
     // A copy: whoever gets it can keep it.
@@ -490,6 +503,10 @@ export class TournamentManager {
             if (this.soundWindow === window) this.soundWindow = null;
         });
         window.webContents.send('onTournamentState', this.getState());
+    }
+
+    public addViewer(viewer: Viewer) {
+        this.viewers.add(viewer);
     }
 
     // The one window that plays sounds, or they would come from every window at once.
